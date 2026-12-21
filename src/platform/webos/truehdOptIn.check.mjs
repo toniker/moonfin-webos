@@ -10,7 +10,7 @@ const STUBS = {
         onSuccess(service === 'luna://com.webos.settingsservice' ? { settings: globalThis.__sound } : {})
       }
     }`,
-  'lunaDeviceInfo.js': `export default (cb) => cb({ modelName: 'OLED65C4AUA', sdkVersion: '10.3.1', version: '10.3.1', uhd: true })`,
+  'lunaDeviceInfo.js': `export default (cb) => cb({ modelName: 'OLED65C55LA', sdkVersion: '11.2.0', version: '43.21.73', uhd: true })`,
   serverLogger: `export default { playback() {} }`,
   videoRange: `export const videoRangeTypeOf = (s) => s?.VideoRangeType`,
 }
@@ -32,7 +32,7 @@ const store = {}
 globalThis.window = { localStorage: { getItem: (k) => store[k] ?? null } }
 globalThis.document = { createElement: () => ({ canPlayType: () => '' }) }
 const { getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
-const { isAudioStreamPlayable } = await import('./video.js')
+const { isAudioStreamPlayable, getPlayMethod } = await import('./video.js')
 
 const mkvAudio = async (options = {}) =>
   (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').flatMap((p) => p.AudioCodec.split(','))
@@ -40,7 +40,18 @@ const truehd = { Codec: 'truehd' }
 
 // A stock set, sound to a receiver over eARC: no TrueHD, as before.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'passThrough' }
-assert.equal((await getDeviceCapabilities()).truehd, false)
+const c5 = await getDeviceCapabilities()
+assert.equal(c5.webosVersion, 26)
+assert.equal(c5.mkv, true)
+assert.equal(c5.webm, true)
+assert.equal(c5.truehd, false)
+const movie = {
+  Container: 'mkv', SupportsDirectPlay: true,
+  MediaStreams: [{Type:'Video', Codec:'hevc', BitRate: 55_000_000}, {Type:'Audio', Codec:'aac'}],
+}
+assert.equal(getPlayMethod(movie, c5), 'DirectPlay')
+assert.equal(getPlayMethod(movie, c5, {maxBitrate: 40_000_000}), 'Transcode')
+assert.equal(getPlayMethod({...movie, MediaStreams:[movie.MediaStreams[0],{Type:'Audio',Codec:'truehd'}]}, c5), 'Transcode')
 assert.ok(!(await mkvAudio()).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), false)
 

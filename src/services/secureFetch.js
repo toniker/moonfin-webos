@@ -4,12 +4,11 @@
 // carries its own CA bundle.
 
 import {untrack} from 'solid-js';
-import {abortError, fetchWithTimeout} from '../utils/fetchTimeout';
-import {classifyError, INSECURE_CERT, DNS_OR_NETWORK, TIMEOUT} from '../utils/connectionErrors';
+import {fetchWithTimeout} from '../utils/fetchTimeout';
+import {classifyError, INSECURE_CERT, DNS_OR_NETWORK} from '../utils/connectionErrors';
 import {traceRequest} from '../utils/networkLogSink';
-import {isVega, isWebOS, isXbox} from '../platform';
+import {isWebOS} from '../platform';
 import * as settings from '../state/settings.js';
-import {loadShellBridge} from './shellBridge';
 
 const SERVICE_URI = 'luna://org.moonfin.webos.service/fetch';
 
@@ -43,24 +42,6 @@ const makeResponse = ({status, body, headers}) => {
 const ACCOUNT_SERVICE = /[/.](plex\.tv|emby\.media)(:\d+)?$/;
 // Read untracked, so an effect that starts a request doesn't run again on every settings change.
 const allowInsecureFor = (url) => !!untrack(() => settings.get('allowInsecureCerts')) && !ACCOUNT_SERVICE.test(originOf(url));
-
-// The WebView on Fire TV and on Xbox refuses a certificate it can't verify and the
-// page only sees a network error. With the setting on, the shell is told to
-// accept the host and the request is tried once more.
-const shellAllowedHosts = new Set();
-
-const httpsHostOf = (url) => (/^https:\/\/([^/?#]+)/i.exec(url || '') || [])[1];
-
-const allowHostInShell = async (url) => {
-	const host = httpsHostOf(url);
-	if (!host || shellAllowedHosts.has(host)) return false;
-	const bridge = await loadShellBridge();
-	if (!bridge) return false;
-	if (!allowInsecureFor(url)) return false;
-	bridge.allowInsecureHost(host);
-	shellAllowedHosts.add(host);
-	return true;
-};
 
 // Sends the request through the webOS Luna service, outside the WebView's TLS stack. It
 // resolves with a Response-like object, or rejects with a connectionType of INSECURE_CERT
@@ -149,9 +130,6 @@ export const platformFetch = async (url, options = {}, timeoutMs) => {
 		if (classifyError(err) !== DNS_OR_NETWORK) {
 			throw err;
 		}
-		if (isHttps(url) && await allowHostInShell(url)) {
-			return fetchWithTimeout(url, options, timeoutMs);
-		}
 		if (!canProxy) {
 			throw err;
 		}
@@ -169,26 +147,4 @@ export const originFreeFetch = (url, options = {}, timeoutMs) => {
 	return canProxy ? proxyRequest(url, options, timeoutMs, false) : fetch(url, options);
 };
 
-// A Plex server only lets app.plex.tv read its answers across origins, Silo sends no CORS
-// headers, and the page on Fire TV sits at file:// and on Xbox at http://moonfin.internal,
-// so the shell makes those requests there. The shell can't stop a request it has sent, so a
-// caller that gives up only stops one that hasn't gone out yet. One already sent is waited
-// for and keeps its place in the queue.
-export const corsFreeFetch = async (url, options = {}, timeoutMs) => {
-	const bridge = isVega() || isXbox() ? await loadShellBridge() : null;
-	if (!bridge?.requestThroughShell) return platformFetch(url, options, timeoutMs);
-	if (options.signal?.aborted) throw abortError();
-	return traceRequest(`${options.method || 'GET'} (shell)`, url, async () => {
-		let answer = await bridge.requestThroughShell(url, options, timeoutMs);
-		// When the shell refused the certificate and the setting allows it, try once more, even if another request already
-		// let the host through. Only the Xbox host reports this, and never after a redirect, since that server already acted.
-		if (!answer.status && answer.failure === 'certificate' && !answer.redirected && (shellAllowedHosts.has(httpsHostOf(url)) || await allowHostInShell(url))) {
-			if (options.signal?.aborted) throw abortError();
-			answer = await bridge.requestThroughShell(url, options, timeoutMs);
-		}
-		if (answer.status) return makeResponse(answer);
-		const err = new Error(answer.failure === 'timeout' ? 'Shell request timed out' : 'Shell request failed');
-		err.connectionType = answer.failure === 'timeout' ? TIMEOUT : answer.failure === 'certificate' ? INSECURE_CERT : DNS_OR_NETWORK;
-		throw err;
-	});
-};
+export const corsFreeFetch = platformFetch;

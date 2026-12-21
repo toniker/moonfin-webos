@@ -205,9 +205,6 @@ jobs:
 
             const rows = [
               { platform: 'webOS', job: 'webos', artifact: 'webos', files: 'Moonfin_webOS_*.ipk' },
-              { platform: 'Tizen', job: 'tizen', artifact: 'tizen', files: 'Moonfin_Tizen_*.wgt (Regular, Oblong)' },
-              { platform: 'Vega',  job: 'vega',  artifact: 'vega',  files: 'Moonfin_Vega_*.vpkg' },
-              { platform: 'Xbox',  job: 'xbox',  artifact: 'xbox',  files: 'Moonfin_Xbox_*.zip' },
             ];
 
             // Without outcomes.json, an artifact still proves its build passed,
@@ -229,7 +226,7 @@ jobs:
             const statuses = rows.map(statusOf);
             const buildsPassed = Boolean(buildRunId) && statuses.every(s => s === 'success');
             const buildResultsMissing = Boolean(buildRunId) && !outcomes;
-            const lintClean = lint?.es5 === 'success';
+            const lintClean = lint?.build === 'success';
             const checksPassed = checks === 'success' && Boolean(tests) && lintClean;
             const passed = buildsPassed && checksPassed;
 
@@ -261,10 +258,10 @@ jobs:
               } else if (lintClean) {
                 testLines.push('**Lint** ✅ clean');
               } else {
-                // Skipped means the install or the legacy build failed first.
-                testLines.push(lint.es5 === 'failure'
-                  ? "**Lint** ❌ the legacy bundles have code the oldest TVs can't parse, see the Checks run"
-                  : '**Lint** ❌ the legacy bundle check did not run, see the Checks run');
+                // Skipped means the install or the webOS build failed first.
+                testLines.push(lint.build === 'failure'
+                  ? "**Lint** ❌ the webOS build failed, see the Checks run"
+                  : '**Lint** ❌ the webOS build did not run, see the Checks run');
               }
             }
 

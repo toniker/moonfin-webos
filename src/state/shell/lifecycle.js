@@ -1,13 +1,10 @@
 // Platform glue that no screen owns, beside App's setupPlatformLifecycle:
-// - Samsung's Smart Hub preview tiles (platform/tizen/smarthub.js, Tizen above 3 only), and the title
-//   a tile opens, held until someone is signed in and past the gates to open it for.
 // - The video let go when the page goes away or the app closes itself, and paused while another
 //   app is in front.
 // - webOS Developer Mode renewed once per launch, or later if someone turns Keep Developer Mode on.
 import { createEffect, createSignal, untrack } from 'solid-js'
 import { cleanupVideoElement, initVideo, setupVisibilityHandler } from '../../services/video.js'
 import { renewDevMode } from '../../utils/appLifecycle.js'
-import { isTizen } from '../../platform.js'
 import { router } from '../../app/router.js'
 import * as settings from '../settings.js'
 import { getStore } from '../store.js'
@@ -37,7 +34,6 @@ export const startLifecycle = (ready) => {
     untrack(() => openDeepLink(l))
   })
   // After the listener, since a launch from a tile raises its link as soon as this runs.
-  if (isTizen()) import('@moonfin/platform-tizen/smarthub').then((m) => m.initSmartHub()).catch(() => {})
 
   window.addEventListener('beforeunload', releaseVideos)
   window.addEventListener('pagehide', (e) => e.persisted || releaseVideos())

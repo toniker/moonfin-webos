@@ -1,9 +1,5 @@
-// Ships inside sideloaded TV packages and stays there, so it can never change for a TV that has it.
-// It boots a newer signed release from IndexedDB when one is ready, otherwise this package's own
-// bundle. Each package carries a modern and a legacy bundle, the boot page's probe picks one for
-// this engine, and an update stores and boots only that one, plus the other package files it changed,
-// which the app finds by package path in window.__moonfinOta.files. The app asks the loader to check
-// for and download an update, nothing happens on its own. Plain ES5 for Chrome 38.
+// Launch the installed bundle or a verified update from IndexedDB.
+// Older manifests can carry both engines. The C5 package only declares modern.
 ;(function () {
   var C = window.MOONFIN_OTA
   var DB = 'moonfin_update'
@@ -30,7 +26,7 @@
     wav: 'audio/wav',
     mp3: 'audio/mpeg',
   }
-  var engine = window.__moonfinModern === 1 ? 'modern' : 'legacy'
+  var engine = !C.boot.legacy || window.__moonfinModern === 1 ? 'modern' : 'legacy'
   var running = null
   var dbPromise = null
   window.__moonfinBundle = engine

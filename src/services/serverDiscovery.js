@@ -6,15 +6,11 @@
 import {detectServerType} from '../utils/connectionErrors';
 import {normalizeServerBaseUrl} from '../utils/serverUrl';
 import {resolvePlatformModule} from './platformModule';
-import {isVega, isXbox} from '../platform';
-import {loadShellBridge} from './shellBridge';
 import {plexVersion} from './plexMapper';
 import {isSiloSystemInfo} from './siloMapper';
 
 const REQUEST_TIMEOUT = 1200;
-// Fire TV probes fewer addresses at once, since the probes share its one slow thread with the UI and each Plex or
-// Silo probe goes through the shell.
-const MAX_IN_FLIGHT = isVega() ? 8 : 16;
+const MAX_IN_FLIGHT = 16;
 const COMMON_PORTS = [8096, 8920];
 // Plex answers on its own port, over plain http on a LAN, since its certificate names a plex.direct host and not the address.
 const PLEX_PORT = 32400;
@@ -158,16 +154,9 @@ const requestJson = (url, live) => new Promise((resolve) => {
 	}
 });
 
-// On Fire TV and Xbox the shell asks instead, since the page there can't read a Plex or Silo server's answer.
-const inShell = () => isVega() || isXbox();
-const requestJsonInShell = async (url) => {
-	const answer = await (await loadShellBridge()).requestThroughShell(url, {headers: {Accept: 'application/json'}, quiet: true}, REQUEST_TIMEOUT);
-	return answer.status ? jsonAnswer(answer.status, answer.body, url) : SILENT;
-};
-
 const probePlex = async (base, state) => {
 	const url = base + '/identity';
-	const response = await (inShell() ? requestJsonInShell(url) : requestJson(url, state.live));
+	const response = await requestJson(url, state.live);
 	const identity = response.ok ? response.data.MediaContainer : null;
 	if (!identity || !identity.machineIdentifier) return null;
 	return {
@@ -182,7 +171,7 @@ const probePlex = async (base, state) => {
 // A Silo answers its public system info with its API version, and its identity and branding with its id and name. Null
 // when something else answered, undefined when nothing did.
 const probeSilo = async (base, state) => {
-	const read = (path) => (inShell() ? requestJsonInShell(base + path) : requestJson(base + path, state.live));
+	const read = (path) => requestJson(base + path, state.live);
 	const info = await read('/api/v2/system/info');
 	// Nothing listening: there's nothing else to ask either.
 	if (!info.answered) return undefined;
@@ -379,11 +368,8 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 	const names = Object.keys(prefixes);
 	if (names.length === 0) return [];
 
-	// Fire TV asks only plain http on 8096, Plex's and Silo's ports, which is four addresses a host instead of seven:
-	// https and 8920 take a TLS handshake each and rarely answer on a home network.
-	const vega = isVega();
-	const schemes = vega ? ['http'] : String(originScheme || '').toLowerCase() === 'https' ? ['https'] : ['http', 'https'];
-	const ports = vega ? [COMMON_PORTS[0]] : COMMON_PORTS;
+	const schemes = String(originScheme || '').toLowerCase() === 'https' ? ['https'] : ['http', 'https'];
+	const ports = COMMON_PORTS;
 	const candidates = [];
 	const seen = {};
 

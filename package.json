@@ -5,18 +5,13 @@
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-renderer.mjs && node scripts/reader-assets.mjs && node scripts/subtitle-assets.mjs",
-    "build:webos": "node scripts/vite.mjs webos legacy build",
-    "build:webos:modern": "node scripts/vite.mjs webos modern build",
-    "build:tizen": "node scripts/vite.mjs tizen modern build",
-    "build:tizen:legacy": "node scripts/vite.mjs tizen legacy build",
-    "package:webos": "npm run build:webos && npm run build:webos:modern && node scripts/package.mjs webos",
-    "package:tizen": "npm run build:tizen:legacy && npm run build:tizen && node scripts/package.mjs tizen",
-    "package:vega": "node vega/build.mjs",
-    "package:xbox": "node xbox/build.mjs",
+    "build:webos": "vite build",
+    "package:webos": "npm run build:webos && node scripts/package.mjs",
     "fonts": "node scripts/fonts.mjs",
     "icons": "node scripts/icons.mjs",
     "check": "node scripts/checks.mjs",
-    "dev": "node scripts/vite.mjs webos modern"
+    "dev": "vite",
+    "test:tv": "MOONFIN_FLAVOR=test MOONFIN_TV_CHECK=1 npm run package:webos && node tools/validate-tv.mjs"
   },
   "dependencies": {
     "@solidjs/router": "0.16.3",
@@ -31,16 +26,12 @@
     "libpgs": "0.8.1",
     "pdfjs-dist": "2.6.347",
     "qrcode-generator": "2.0.4",
-    "solid-js": "1.9.20",
-    "whatwg-fetch": "3.6.20"
+    "solid-js": "1.9.20"
   },
   "devDependencies": {
-    "@babel/core": "7.29.13",
-    "@babel/preset-env": "7.29.14",
     "@lightningjs/msdf-generator": "1.4.0",
     "@vitejs/plugin-legacy": "8.2.4",
     "opentype.js": "2.0.0",
-    "terser": "5.51.4",
     "vite": "8.3.8",
     "vite-plugin-solid": "2.11.17"
   },

@@ -1,4 +1,3 @@
-import {getPlatform} from '../platform';
 import {resolvePlatformModule} from './platformModule';
 
 let impl;
@@ -24,7 +23,6 @@ export const canRenderEmbeddedPgsInBand = (...args) => impl.canRenderEmbeddedPgs
 export const isAudioStreamPlayable = (...args) => impl.isAudioStreamPlayable(...args);
 // Tizen holds some audio back inside a video, and the other platforms answer as they do for audio alone.
 export const isVideoAudioPlayable = (...args) => (impl.isVideoAudioPlayable || impl.isAudioStreamPlayable)(...args);
-export const setDisplayWindow = (...args) => impl.setDisplayWindow(...args);
 export const registerAppStateObserver = (...args) => impl.registerAppStateObserver(...args);
 export const keepScreenOn = (...args) => impl.keepScreenOn(...args);
 export const cleanupVideoElement = (...args) => impl.cleanupVideoElement(...args);
@@ -54,8 +52,6 @@ export const giveControllerToGame = (given) => impl?.giveControllerToGame?.(give
 // Only webOS has a service bridge to bring up before the player can use it.
 export const initPlayerPlatform = () => (impl.initLunaAPI ? impl.initLunaAPI() : Promise.resolve(false));
 
-const LIFECYCLE_SETUP = {tizen: 'setupTizenLifecycle', webos: 'setupWebOSLifecycle', vega: 'setupVegaLifecycle', xbox: 'setupXboxLifecycle'};
-
 // Asked for before the platform module has loaded, so a caller that tears down first is
 // caught by the flag rather than by a remover for a handler that never went on.
 export const setupPlatformLifecycle = (onRelaunch) => {
@@ -64,8 +60,7 @@ export const setupPlatformLifecycle = (onRelaunch) => {
 
 	loadImpl().then((loaded) => {
 		if (cancelled) return;
-		const setup = LIFECYCLE_SETUP[getPlatform()];
-		remove = setup && loaded[setup]?.(onRelaunch);
+		remove = loaded.setupWebOSLifecycle?.(onRelaunch);
 	}).catch(() => {});
 
 	return () => {

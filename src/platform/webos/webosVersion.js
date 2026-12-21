@@ -1,7 +1,7 @@
 // Which webOS a set is running, named the way LG markets it.
 
 const CHROME_TO_WEBOS = [
-	[120, 25], [108, 24], [94, 23], [87, 22], [79, 6], [68, 5], [53, 4], [38, 3], [34, 2], [26, 1]
+	[132, 26], [120, 25], [108, 24], [94, 23], [87, 22], [79, 6], [68, 5], [53, 4], [38, 3], [34, 2], [26, 1]
 ];
 
 const getWebOSVersionFromChrome = (chromeVersion) => {

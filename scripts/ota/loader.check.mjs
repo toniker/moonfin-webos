@@ -128,7 +128,7 @@ const TAGS = {
     '<script id="vite-legacy-polyfill" src="./assets/poly-legacy1.js"></script>' +
     '<script id="vite-legacy-entry" data-src="./assets/entry-legacy1.js">System.import(1)</script>',
 }
-const launch = ({ version = '1.0.0', modern = false, key } = {}) => {
+const launch = ({ version = '1.0.0', modern = false, single = false, key } = {}) => {
   const page = { written: [], ran: [], held: 0, warnings: [], intervals: [] }
   const app = { firstChild: null }
   const body = {
@@ -153,7 +153,7 @@ const launch = ({ version = '1.0.0', modern = false, key } = {}) => {
     return el
   }
   const ctx = {
-    MOONFIN_OTA: { platform: 'webos', version, shell: SHELL, url: URL_BASE, key, boot: TAGS },
+    MOONFIN_OTA: { platform: 'webos', version, shell: SHELL, url: URL_BASE, key, boot: single ? {modern:TAGS.modern} : TAGS },
     __moonfinModern: modern ? 1 : undefined,
     localStorage: {
       getItem: (k) => (local.has(k) ? local.get(k) : null),
@@ -511,12 +511,12 @@ publish('1.6.0', { tamper: true })
 // The modern bundle: only its own files are stored, decoded as UTF-8, and they boot inline.
 {
   reset()
-  const page = launch({ key: KEY, modern: true })
+  const page = launch({ key: KEY, single: true })
   assert.deepEqual(page.written, [TAGS.modern])
   assert.equal(page.bundle, 'modern')
   await fetchUpdate(page, '1.1.0')
   assert.deepEqual(stored(), ['1.1.0/assets/index-M110.js', '1.1.0/boot'])
-  const next = launch({ key: KEY, modern: true })
+  const next = launch({ key: KEY, single: true })
   await settle()
   assert.deepEqual(next.inline(), ['modern 1.1.0 café …'])
   next.draw()

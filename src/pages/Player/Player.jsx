@@ -60,7 +60,6 @@ import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
 import { router } from '../../app/router.js'
-import { getPlatform, isRoku, isVega } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
@@ -76,7 +75,7 @@ import { canBrowseEpisodes } from '../../utils/episodeBrowser.js'
 import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrackDetail } from '../../utils/trackLabels.js'
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
 import { kidsSubtitle, resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
-import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
+import { resolveSeriesAudio } from './initialAudio.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
 import { remoteShortcut } from '../../utils/keys.js'
@@ -137,8 +136,6 @@ const SLIDESHOW_ERROR_DELAY = 2500
 const SILO_RENEWAL_CHECK_MS = 15000
 // A paused player closes instead of resuming once it's been in the background this long.
 const PAUSED_BACKGROUND_EXIT_MS = 15000
-// AVPlay logs every read of a live range, which only grows a segment at a time.
-const LIVE_RANGE_READ_MS = 2000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
 const CINEMA_SHOW_SECONDS = 10
 // How long Wait for ASS/SSA holds the start, and how long the fetch indicator waits on an ASS track.
@@ -493,11 +490,9 @@ export default function Player(props) {
     my.startReported = false
     my.reReport = false
     my.burnIn = null
-    my.nativeSub = false
     my.reopened = false
     my.ending = null
     my.liveLag = null
-    my.liveReadAt = 0
     s.liveWindow = null
     my.cinemaWanted = true
     my.cinemaFrom = null
@@ -532,7 +527,6 @@ export default function Player(props) {
     my.popups.reset()
     setPrompt(null)
     setNextUp(false)
-    const tizen = getPlatform() === 'tizen'
     const PM = playback.PlayMethod
     try {
       const read = await apiOf(props.server).getItem(itemId)
@@ -613,10 +607,6 @@ export default function Player(props) {
         selectPreferredAudioStream(audioStreams, { ...st, originalLanguage: item?.OriginalLanguage }) ||
         audioStreams.find((a) => a.index === info.defaultAudioStreamIndex) ||
         fileDefault
-      // AVPlay leaves a track the set can't decode out of its list, so direct play starts on the server's pick instead.
-      if (tizen && autoAudio && info.playMethod === PM.DirectPlay && !transcodesAudioCodec(st, autoAudio.codec)) {
-        autoAudio = await directPlayAudio(autoAudio, audioStreams, info.selectedAudioStreamIndex, (x) => playback.canPlayAudioStreamNatively(asServerAudioStream(x)))
-      }
       const startingAudio = picks.audioStreamIndex != null ? audioStreams.find((a) => a.index === picks.audioStreamIndex) : autoAudio
       // A remux or transcode carries only the track the server built it around, and a codec the server converts
       // can't be switched to in the player either, so those are asked of the server. Direct play switches in the
@@ -626,7 +616,7 @@ export default function Player(props) {
         picks.audioStreamIndex == null &&
         autoAudio &&
         !s.isLive &&
-        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, autoAudio.codec) || (!tizen && isVega())) &&
+        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, autoAudio.codec)) &&
         autoAudio.index !== info.selectedAudioStreamIndex
       ) {
         try {
@@ -641,34 +631,11 @@ export default function Player(props) {
       // Silo's original file has every track, so the player puts on a pick, or a track it negotiated that Silo answered
       // with the file for.
       const siloOriginal = (x) => x.playMethod === PM.DirectPlay && !!(x.mediaSource && x.mediaSource.SiloDelivery)
-      const putOn = s.isLive || !siloOriginal(info) ? null : picks.audioStreamIndex != null ? startingAudio : negotiated ? autoAudio : null
-      let keepStartTrack = false
-      // A track AVPlay can't decode freezes the picture once put on, so one the set can't play itself is asked of Silo as
-      // not native, as the audio menu does. Should that fail, or Silo still answer with the original file, the file plays
-      // on the track it starts on.
-      const undecodable = tizen && putOn && !(await playback.canPlayAudioStreamNatively(asServerAudioStream(putOn)))
-      if (mine !== my.startGen || gone) return
-      if (undecodable) {
-        // Kept in opts, so a later ask in this start (a burn-in subtitle, the prepare fallback) says so too.
-        const notNative = { ...opts, audioStreamIndex: putOn.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true }
-        try {
-          const sent = await playback.getPlaybackInfo(itemId, notNative)
-          info = sent
-          // Kept only when Silo moved off the original file, since on it the flag turns a later ask into a recovery.
-          if (siloOriginal(sent)) keepStartTrack = true
-          else opts = notNative
-        } catch (e) {
-          if (playback.isEndedOnServer(e)) throw e
-          keepStartTrack = true
-        }
-        if (mine !== my.startGen || gone) return
-      }
-      // The track the file starts on, which stays when the TV can't decode the one it was asked for and Silo couldn't send it.
-      // Read from the answer, since Silo can have moved to another original file, whose indexes are its own.
       const answered = info.audioStreams || audioStreams
       const startsOn = answered.find((a) => a.isDefault) || answered[0]
+      if (mine !== my.startGen || gone) return
       // The subtitle is settled before the url plays, since a burn-in one needs the stream again.
-      let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, keepStartTrack && startsOn ? startsOn : startingAudio)
+      let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, startingAudio)
       if (choice && choice.isBurnIn) {
         let baked = choice.index === picks.subtitleStreamIndex
         if (!baked) {
@@ -688,21 +655,15 @@ export default function Player(props) {
       }
       if (mine !== my.startGen || gone) return
       my.info = info
-      my.audioIndex = keepStartTrack && startsOn
-        ? startsOn.index
-        : picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
+      my.audioIndex = picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
       s.audioAt = my.audioIndex
-      // Silo is told the file plays its start track, not the one asked for, so later plans and the stop report name it.
-      if (keepStartTrack && startsOn && siloOriginal(info)) playback.updateCurrentSession({ audioStreamIndex: startsOn.index })
       // Direct play always sets the picked track, since the TV can start on another one whatever the file flags.
       // A negotiated track is in the stream, unless Silo answered with the original file.
-      my.startAudio = keepStartTrack
-        ? null
-        : picks.audioStreamIndex != null
-          ? picks.audioStreamIndex
-          : autoAudio && (negotiated ? siloOriginal(info) : info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
-            ? autoAudio.index
-            : null
+      my.startAudio = picks.audioStreamIndex != null
+        ? picks.audioStreamIndex
+        : autoAudio && (negotiated ? siloOriginal(info) : info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
+          ? autoAudio.index
+          : null
       // Silo planned the original file for a track other than the one it starts on, trusting the player to put it on,
       // so a TV that can't has the server send it. A track Silo wasn't asked for (a preference the player chose itself)
       // couldn't come from the server either, so it keeps the TV's own handling.
@@ -769,10 +730,9 @@ export default function Player(props) {
         }
       )
       // Tizen reads an embedded track out of the file itself, unless a transcode leaves it out.
-      my.nativeSub = !!(tizen && choice && choice.isEmbeddedNative && info.playMethod !== PM.Transcode)
       // Wait for ASS/SSA: the track's renderer gets up to 15 s before the stream starts, so the first lines aren't
       // missed.
-      if (choice && my.burnIn == null && !my.nativeSub && choice.isAss && bitmapSubs.canDrawAss() && st.waitForAssSubtitles) {
+      if (choice && my.burnIn == null && choice.isAss && bitmapSubs.canDrawAss() && st.waitForAssSubtitles) {
         await selectSubtitle(choice.index, true)
         await bitmapSubs.ready(ASS_READY_WAIT, () => mine === my.startGen && !gone)
         if (mine !== my.startGen || gone) return
@@ -806,7 +766,6 @@ export default function Player(props) {
         // The transcode carries only the chosen audio and no embedded subtitles, so the subtitle is drawn here or burnt in.
         if (choice) choice = (info.subtitleStreams || []).find((x) => x.index === choice.index) || choice
         if (choice && choice.isBurnIn) my.burnIn = choice.index
-        my.nativeSub = false
         my.startAudio = null
         my.startMustApply = false
         my.isHdr = isHdrOutput(info.mediaSource, info.playMethod === PM.Transcode)
@@ -841,26 +800,19 @@ export default function Player(props) {
       s.error = playbackErrorMessage(e)
     }
   }
-  // The tracks a new stream puts on in the player: the picked audio on direct play, and Tizen's embedded subtitle.
+  // The tracks a new stream puts on in the player: the picked audio on direct play.
   function startTracks(info, choice) {
     const direct = info.playMethod === playback.PlayMethod.DirectPlay
-    const streams = info.subtitleStreams || []
-    const sub = my.nativeSub && choice ? streams.find((x) => x.index === choice.index) || choice : null
     return {
       audio: my.startAudio != null && direct ? { streamIndex: my.startAudio, audioStreams: info.audioStreams || [], mustApply: my.startMustApply } : null,
-      nativeSub: sub ? { stream: sub, streams } : null,
     }
   }
   // A stream opened again on the same item keeps the tracks it had: the audio afresh on direct play, which the TV
-  // can otherwise start on its default track, and Tizen's embedded subtitle.
+  // can otherwise start on its default track.
   function keptTracks(info) {
     const direct = info.playMethod === playback.PlayMethod.DirectPlay
-    const streams = info.subtitleStreams || []
-    const sub = my.nativeSub && info.playMethod !== playback.PlayMethod.Transcode ? streams.find((x) => x.index === my.subIndex) : null
-    if (my.nativeSub && !sub) my.nativeSub = false
     return {
       audio: my.audioIndex != null && direct ? { streamIndex: my.audioIndex, audioStreams: info.audioStreams || [], afterReload: true } : null,
-      nativeSub: sub ? { stream: sub, streams } : null,
     }
   }
   // The top bar's titles and logo for a channel, an episode or anything else.
@@ -953,7 +905,6 @@ export default function Player(props) {
       // Silo burns the planned subtitle into the new stream itself, and any other one is drawn here again below.
       my.burnIn = stream && stream.isBurnIn ? movedSub : null
       my.subIndex = movedSub
-      my.nativeSub = false
     } else if (silo && my.burnIn == null && my.subIndex >= 0) {
       // A reopen asks Silo for the subtitle drawn here, and a transcode can burn it in: then only the picture shows it.
       const stream = (info.subtitleStreams || []).find((x) => x.index === my.subIndex)
@@ -1112,7 +1063,7 @@ export default function Player(props) {
   // already in the picture, and Tizen's embedded one is put on by the engine once AVPlay lists it.
   function applyInitialSubtitle(choice) {
     if (!choice || my.subEarly === choice.index) return
-    if (my.burnIn === choice.index || my.nativeSub) {
+    if (my.burnIn === choice.index) {
       my.subIndex = choice.index
       s.subOn = true
       return
@@ -1167,9 +1118,6 @@ export default function Player(props) {
   // The rewindable stretch of a live stream. The live point sits as far behind the range's end as playback first
   // started.
   function updateLiveWindow(t) {
-    const now = Date.now()
-    if (engine.usesAvplay() && now - my.liveReadAt < LIVE_RANGE_READ_MS) return
-    my.liveReadAt = now
     const range = engine.liveRange()
     if (range && my.liveLag == null && !s.paused && t > range.start) my.liveLag = Math.max(0, range.end - t)
     const w = nextLiveWindow(s.liveWindow, liveWindowFor(range, my.liveLag))
@@ -1636,8 +1584,6 @@ export default function Player(props) {
   }
 
   function updateCue(t) {
-    // AVPlay hands its own track's lines over as they come ('cue').
-    if (my.nativeSub) return
     const events = my.cues
     if (!events) {
       if (s.cue) s.cue = ''
@@ -1823,25 +1769,10 @@ export default function Player(props) {
     if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues) {
-      if (drawFromFile(stream)) return
       serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: fetching text track failed', { stream: describeSubtitleStream(stream) })
       if (!quiet) toast($L('Subtitles could not be loaded'))
       return false
     }
-  }
-  // A server that can't take text tracks out of the file, like Remux with a remote source, leaves AVPlay to draw them
-  // from the file it's playing. That goes for every text track in the file from then on.
-  function drawFromFile(stream) {
-    const inFile = (x) => x.isTextBased && !x.isBurnIn && !x.isExternal && x.deliveryMethod !== 'External'
-    if (!engine.usesAvplay() || my.info.playMethod === playback.PlayMethod.Transcode || !inFile(stream)) return false
-    const streams = my.info.subtitleStreams
-    streams.forEach((x) => {
-      if (inFile(x)) x.isEmbeddedNative = true
-    })
-    if (!engine.selectNativeSubtitle(stream, streams)) return false
-    my.nativeSub = true
-    serverLogger.playback("Subtitle: the server couldn't send the track, so AVPlay draws it from the file", { stream: describeSubtitleStream(stream) })
-    return true
   }
   // An SRT track left inside the file is read out of it near the playhead, and only a track that can't be read
   // that way is asked of the server.
@@ -1881,9 +1812,6 @@ export default function Player(props) {
     clearSubtitleFetch()
     bitmapSubs.stop()
     disposeTextSource()
-    my.nativeSub = false
-    if (engine.usesAvplay()) engine.silenceNativeSubtitles()
-    else engine.showHostSubtitle(-1)
   }
   // dvd and dvb bitmaps have no renderer here, so the server burns them into the picture, which needs the stream
   // again whenever one is picked or dropped.
@@ -1899,7 +1827,6 @@ export default function Player(props) {
     if (index >= 0 && index === my.secIndex) selectSecondary(-1)
     const streams = (my.info && my.info.subtitleStreams) || []
     const stream = index >= 0 ? streams.find((x) => x.index === index) : null
-    const tizen = engine.usesAvplay()
     const previous = my.subIndex
     const burned = my.burnIn
     my.subIndex = index
@@ -1919,10 +1846,6 @@ export default function Player(props) {
         if (my.subIndex !== index) return
       }
       if (!stream) return
-      if (tizen && stream.isEmbeddedNative && engine.selectNativeSubtitle(stream, streams)) {
-        my.nativeSub = true
-        return
-      }
       if (stream.isBurnIn) {
         if (my.burnIn !== index) {
           await reloadWithSubtitle(index)
@@ -1945,9 +1868,7 @@ export default function Player(props) {
       if (!quiet) toast($L('Could not switch subtitles'))
       return false
     }
-    if (!tizen && stream.hostRendered && engine.showHostSubtitle(index)) return
     const pgsOn = settings.get('enablePgsRendering') !== false
-    if (tizen && stream.isEmbeddedNative && stream.isImageBased && pgsOn) return startPgs(stream, quiet)
     if (stream.isAss && bitmapSubs.canDrawAss()) {
       const onError = (err) => {
         serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: ass renderer errored during playback, falling back to text', { stream: describeSubtitleStream(stream), error: String((err && err.message) || err) })
@@ -1965,8 +1886,8 @@ export default function Player(props) {
       }
       return
     }
-    if (!tizen && stream.inBandText) return startInBandText(stream)
-    if (stream.isTextBased || (tizen && stream.isEmbeddedNative)) return loadCues(stream, quiet)
+    if (stream.inBandText) return startInBandText(stream)
+    if (stream.isTextBased) return loadCues(stream, quiet)
     if (stream.isImageBased && pgsOn) return startPgs(stream, quiet)
     serverLogger.warn(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: no client renderer available for this stream', { stream: describeSubtitleStream(stream), pgsOn })
   }
@@ -2010,15 +1931,6 @@ export default function Player(props) {
       return false
     }
   }
-  // AVPlay never put the embedded track on, so the same track is drawn here instead.
-  function nativeFallback(stream) {
-    if (my.subIndex !== stream.index) return
-    my.nativeSub = false
-    engine.silenceNativeSubtitles()
-    if (stream.isImageBased && settings.get('enablePgsRendering') !== false) startPgs(stream, true)
-    else if (stream.isTextBased) loadCues(stream, true)
-  }
-
   function openPanel(kind) {
     if (!my.info) return
     if (MODALS[kind]) openModal(kind)
@@ -2318,10 +2230,9 @@ export default function Player(props) {
     })
     const ms = ((info && info.MediaSources) || []).find((m) => m.Id === sourceId) || ((info && info.MediaSources) || [])[0]
     if (my.item !== item) return null
-    // Tizen keeps the embedded tracks AVPlay reads itself.
     my.info = {
       ...my.info,
-      subtitleStreams: mapSubtitleStreamsFromMediaSource(ms, item._serverUrl || getServerUrl(), { includeEmbeddedNative: engine.usesAvplay() }),
+      subtitleStreams: mapSubtitleStreamsFromMediaSource(ms, item._serverUrl || getServerUrl(), { includeEmbeddedNative: false }),
     }
     s.subCount = my.info.subtitleStreams.length
     closePanel()
@@ -2407,7 +2318,7 @@ export default function Player(props) {
       isLiveTV: s.isLive,
       item: my.item,
       liveProgram: s.liveProgram,
-      isTizen: getPlatform() === 'tizen',
+      isTizen: false,
       hostAudioOutput,
       hostDisplay: getHostDisplay(),
       // Only where the platform says the web player's count is worth reading.
@@ -2486,13 +2397,9 @@ export default function Player(props) {
     let notNative = false
     // Only direct play has every track, since a remux carries the one the server built it around.
     if (my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
-      // A track AVPlay can't decode freezes the picture once switched to, so Tizen asks first.
-      const playable = !engine.usesAvplay() || (await playback.canPlayAudioStreamNatively(asServerAudioStream(target)))
-      if (index !== my.audioIndex) return
-      notNative = !playable
       try {
         // A track Silo is still being asked for moves its plan, so it's told about this one too.
-        if (playable && !my.audioAsk && engine.switchAudio(index, streams)) {
+        if (!my.audioAsk && engine.switchAudio(index, streams)) {
           playback.updateCurrentSession({ audioStreamIndex: index })
           return
         }
@@ -2644,7 +2551,7 @@ export default function Player(props) {
   }
   // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting. Roku has no Stretch.
   function toggleZoom() {
-    const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' && !isRoku() ? 'stretch' : 'fit'
+    const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' ? 'stretch' : 'fit'
     s.zoomMode = next
     settings.set('playerZoomMode', zoomSettingFromInternal(next))
     engine.setZoom(next, my.aspect)
@@ -2939,14 +2846,13 @@ export default function Player(props) {
     }
   }
   async function handleError(err) {
-    const tizen = engine.usesAvplay()
     const PM = playback.PlayMethod
     const info = my.info || {}
     const session = playback.getCurrentSession()
     const source = (session && session.mediaSource) || info.mediaSource
-    const hlsSupported = !tizen && info.playMethod === PM.Transcode ? (await import('hls.js')).default.isSupported() : false
+    const hlsSupported = info.playMethod === PM.Transcode ? (await import('hls.js')).default.isSupported() : false
     const step = errorStep({
-      tizen,
+      tizen: false,
       paused: s.paused,
       elementPaused: engine.elementPaused(),
       readyState: engine.readyState(),
@@ -2986,14 +2892,14 @@ export default function Player(props) {
       position: my.pos,
     })
     // An Xbox WebView that won't open an HEVC file says so, and the profile remembers it.
-    if (!tizen) notePlaybackError(err, source, info.playMethod)
+    notePlaybackError(err, source, info.playMethod)
     try {
       if (step.step === 'reopen') {
         my.reopened = true
         if ((await reloadHere()) !== false) return
       }
       if (step.step === 'reopen' || step.step === 'transcode') {
-        if (await fallbackStream(tizen, false)) return
+        if (await fallbackStream(false, false)) return
       } else if (step.step === 'h264') {
         if (!step.tier2) my.hlsRetries++
         if (await fallbackStream(false, true)) return
@@ -3033,12 +2939,6 @@ export default function Player(props) {
     })
     if (gone || !info || !info.url) return false
     if (h264) my.forceHlsJs = true
-    // A transcode carries no embedded tracks, so a native subtitle is drawn here from now on.
-    if (my.nativeSub) {
-      const stream = (info.subtitleStreams || []).find((x) => x.index === my.subIndex)
-      my.nativeSub = false
-      if (stream) nativeFallback(stream)
-    }
     await restart(info, at, {})
     // The server's stream gets its own wait for a first frame.
     if (s.isLive) my.recovery.tuned()
@@ -3121,7 +3021,7 @@ export default function Player(props) {
   my.sleep = createSleepTimer(() => exit())
   my.recovery = createLiveRecovery({
     reResolve: (route) => reResolveLive(route),
-    reload: getPlatform() === 'tizen' ? undefined : () => reloadLive(),
+    reload: () => reloadLive(),
     release: () => stopSession(),
     onLost: () => liveFailed(),
     onStatus: (st) => {
@@ -3162,11 +3062,6 @@ export default function Player(props) {
       socketOpen = open
     }),
     engine.on('time', (t) => {
-      // AVPlay's time moving is what says the stream plays.
-      if (engine.usesAvplay()) {
-        my.recovery.update({ playing: true })
-        my.reconnect.playing()
-      }
       onTime(t)
     }),
     engine.on('duration', (d) => {
@@ -3216,10 +3111,6 @@ export default function Player(props) {
       engine.setMediaPlaybackState(true)
       if (my.startReported && !my.stopped) playback.reportProgress(posTicks(), { isPaused: true, eventName: 'pause' })
     }),
-    engine.on('cue', (text) => {
-      if (my.nativeSub && text !== s.cue) s.cue = text
-    }),
-    engine.on('subFallback', (stream) => nativeFallback(stream)),
     // The TV's own track list didn't match, so the server sends a stream with only the picked track in it. Silo is
     // told the TV couldn't play it from the file, as the audio menu does, or it could send the same file back.
     engine.on('audioMismatch', (index) => {
@@ -3312,56 +3203,12 @@ export default function Player(props) {
     playback.consumeBackgroundStopFired()
     if (my.hiddenWasPlaying) engine.play()
   }
-  // Tizen: the stop goes out and AVPlay suspends. The stream opens again where it was on return, and
-  // pauses again if it was paused, since the background stop ended the session and a restore can hang.
-  function tizenBackground() {
-    if (my.suspended) return
-    playback.reportBackgroundStop(posTicks())
-    my.startReported = false
-    my.reReport = true
-    my.hiddenAt = Date.now()
-    my.suspended = engine.suspend()
-  }
-  function tizenForeground() {
-    const stoppedOnServer = playback.consumeBackgroundStopFired()
-    const sus = my.suspended
-    my.suspended = null
-    if (!sus || gone || my.stopped) return
-    // A paused player left in the background has already sent its stop, and reporting again later would overwrite
-    // progress made on another device since.
-    if (!sus.wasPlaying && Date.now() - my.hiddenAt > PAUSED_BACKGROUND_EXIT_MS && !party.inPartyOrGroup()) {
-      playback.discardCurrentSession()
-      exit()
-      return
-    }
-    const mine = my.startGen
-    const reload = () =>
-      reloadHere().then((ok) => {
-        if (mine !== my.startGen || gone) return
-        if (ok === false) showError('Playback failed. The file format may not be supported.')
-        else if (ok && !sus.wasPlaying) engine.pause()
-      })
-    if (sus.suspended && stoppedOnServer) return reload()
-    if (stoppedOnServer) {
-      my.reReport = false
-      reportStartAt(posTicks())
-    }
-    if (sus.suspended) {
-      engine.restore(sus).then((ok) => {
-        if (!ok && mine === my.startGen && !gone) reload()
-      })
-      return
-    }
-    if (sus.wasPlaying) engine.play()
-  }
   function setupLifecycle() {
-    const tizen = getPlatform() === 'tizen'
-    const offState = tizen ? registerAppStateObserver(tizenForeground, tizenBackground) : registerAppStateObserver(null, () => engine.pause())
-    const offVisibility = tizen ? null : setupVisibilityHandler(onHidden, onVisible)
+    const offState = registerAppStateObserver(null, () => engine.pause())
+    const offVisibility = setupVisibilityHandler(onHidden, onVisible)
     // Backing out of the app never reaches the cleanup, so the stop goes out here or the session stays open.
     const appExit = () => {
       if (playback.reportStopBeacon(posTicks())) playback.discardCurrentSession()
-      if (tizen) engine.release()
     }
     window.addEventListener('pagehide', appExit)
     window.addEventListener('beforeunload', appExit)

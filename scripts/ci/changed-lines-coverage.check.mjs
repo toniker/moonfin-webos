@@ -2,7 +2,7 @@
 //   node scripts/ci/changed-lines-coverage.check.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { realpathSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,7 +35,7 @@ try {
   const coverage = join(dir, 'coverage')
   const run = spawnSync(process.execPath, [file], { env: { ...process.env, NODE_V8_COVERAGE: coverage } })
   assert.equal(run.status, 0)
-  const url = pathToFileURL(file).href
+  const url = pathToFileURL(realpathSync(file)).href
   const scripts = readdirSync(coverage)
     .flatMap((name) => JSON.parse(readFileSync(join(coverage, name), 'utf8')).result)
     .filter((s) => s.url === url)

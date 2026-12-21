@@ -1,6 +1,6 @@
 name: Checks
 
-# The fast tier: the legacy bundle check and the *.check.mjs suite, on Ubuntu
+# The fast tier: the webOS build and the *.check.mjs suite, on Ubuntu
 # only. It reports on a pull request in a few minutes, while Build is still
 # building. The PR Comment workflow reads its results from here.
 on:
@@ -24,11 +24,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The app draws on a canvas, so there's no stylesheet for the oldest TV
-  # engines to drop. What breaks them is script syntax Chrome 38 can't parse,
-  # which stops the app before it draws anything. Both legacy bundles are
-  # built and parsed as ES5 here, so a failure shows as lint rather than as
-  # failed builds.
   lint:
     runs-on: ubuntu-26.04
     steps:
@@ -42,27 +37,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build the legacy bundles
+      - name: Build for the LG C5
         id: build
-        run: |
-          npm run build:webos
-          npm run build:tizen:legacy
-
-      - name: Check the legacy bundles against the oldest TV engines
-        id: es5
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node scripts/check-legacy-js.mjs dist/webos-legacy dist/tizen-legacy
+        run: npm run build:webos
 
       - name: Write lint-results.json
         if: always()
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ES5: ${{ steps.es5.outcome }}
+          BUILD: ${{ steps.build.outcome }}
         run: |
           node -e '
-          const {PR_NUMBER, SHA, ES5} = process.env;
-          const out = {pr_number: PR_NUMBER ? Number(PR_NUMBER) : null, sha: SHA, es5: ES5};
+          const {PR_NUMBER, SHA, BUILD} = process.env;
+          const out = {pr_number: PR_NUMBER ? Number(PR_NUMBER) : null, sha: SHA, build: BUILD};
           require("fs").writeFileSync("lint-results.json", JSON.stringify(out));
           console.log(out);'
 
@@ -95,12 +83,6 @@ jobs:
           node scripts/checks.mjs > "$RUNNER_TEMP/checks.txt" 2>&1 || status=1
           cat "$RUNNER_TEMP/checks.txt"
           echo "$status" > "$RUNNER_TEMP/run-status"
-
-      # scripts/checks.mjs walks src and scripts only.
-      - name: Check the Vega and Xbox build helpers
-        run: |
-          node vega/package-files.check.mjs
-          node xbox/probe.check.mjs
 
       # The counts and failing check names, for the PR comment. Each check file
       # counts as one test. A run with no summary line crashed before it

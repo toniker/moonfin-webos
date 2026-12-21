@@ -1,6 +1,4 @@
-import serverLogger from '@moonfin/app/src/services/serverLogger';
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
-import {detectWebOSVersion} from './webosVersion';
 
 let lunaClient = null;
 let isLunaAvailable = false;
@@ -165,17 +163,15 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	const videoOk = !videoCodec || supportedVideoCodecs.includes(videoCodec);
 	const audioOk = hasCompatibleAudio;
 	// The container can be a list like mov,mp4,m4a, and any match counts
-	let containerOk = !container || containerParts.some(c => supportedContainers.includes(c));
+	const containerOk = !container || containerParts.some(c => supportedContainers.includes(c));
 
 	let hdrOk = true;
-	let isDolbyVision = false;
 	const videoRangeType = videoRangeTypeOf(videoStream);
 	if (videoRangeType) {
 		const rangeType = videoRangeType.toUpperCase();
 		if (rangeType === 'DOVI') {
 			// Dolby Vision with no fallback layer needs native support
 			hdrOk = capabilities.dolbyVision;
-			isDolbyVision = true;
 		} else if (rangeType.includes('DOVIWITH')) {
 			if (capabilities.dolbyVision) {
 				hdrOk = true;
@@ -188,10 +184,8 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 			} else {
 				hdrOk = false;
 			}
-			isDolbyVision = true;
 		} else if (rangeType.includes('DOLBY') || rangeType.includes('DV')) {
 			hdrOk = capabilities.dolbyVision;
-			isDolbyVision = true;
 		} else if (rangeType.includes('HDR10+') || rangeType === 'HDR10PLUS') {
 			hdrOk = capabilities.hdr10Plus || capabilities.hdr10;
 		} else if (rangeType.includes('HDR') || rangeType === 'HDR10') {
@@ -201,31 +195,17 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 		}
 	}
 
-	if(hdrOk && isDolbyVision){
-		if(container.includes("mkv") || container.includes("matroska")){
-			// Before webOS 25 Dolby Vision doesn't play from MKV
-			if(capabilities.webosVersion<25){
-				containerOk = false;
-			}
-		}
-	}
-
 	// LG's limits by codec and panel resolution
 	let bitrateOk = true;
 	if (videoStream?.BitRate) {
 		let maxBitrate;
-		const isHevc = ['hevc', 'h265', 'hev1', 'hvc1'].includes(videoCodec);
 		const isH264 = ['h264', 'avc'].includes(videoCodec);
 		if (options.maxBitrate > 0) {
 			maxBitrate = options.maxBitrate;
 		} else if (capabilities.uhd8K) {
 			maxBitrate = 100_000_000;
 		} else if (capabilities.uhd) {
-			if (capabilities.webosVersion === 3) {
-				maxBitrate = 50_000_000;
-			} else {
-				maxBitrate = isHevc ? 60_000_000 : isH264 ? 50_000_000 : 60_000_000;
-			}
+			maxBitrate = isH264 ? 50_000_000 : 60_000_000;
 		} else {
 			maxBitrate = 40_000_000;
 		}
@@ -290,110 +270,6 @@ export const canRenderEmbeddedPgsInBand = () =>
 	typeof ReadableStream === 'function' &&
 	typeof Response === 'function' &&
 	typeof fetch === 'function';
-
-// Before webOS 6 the TV keeps the picture's shape inside the video element's box, so a box the size
-// of the screen can't stretch it. The TV's video output service can, given the id of the playing
-// pipeline, which the WebView puts on the element as mediaId.
-const PIPELINE_NOT_READY = 53;
-const outputWindow = {video: null, rect: null, active: false, inFlight: false, rerun: false, failures: 0, refreshes: 0, timer: null};
-
-const callOutputWindow = async (video, rect) => {
-	const width = video.videoWidth;
-	const height = video.videoHeight;
-	if (!video.mediaId || !width || !height) return 'pending';
-
-	const output = {x: rect.destX, y: rect.destY, width: rect.destWidth, height: rect.destHeight};
-	// The TV letterboxes a source to its own shape, so Stretch hands it one the shape of the output.
-	const original = rect.mode === 'stretch'
-		? {x: 0, y: 0, width, height: Math.round((width * output.height) / output.width)}
-		: {x: 0, y: 0, width, height};
-	const source = rect.mode === 'stretch' ? original : {x: rect.x, y: rect.y, width: rect.width, height: rect.height};
-	try {
-		await lunaCall('com.webos.service.videooutput', 'display/setDisplayWindow', {
-			context: video.mediaId,
-			sourcePort: 3,
-			originalInput: original,
-			sourceInput: source,
-			displayOutput: output,
-			fullScreen: false
-		});
-		return 'ok';
-	} catch (e) {
-		return e.errorCode === PIPELINE_NOT_READY ? 'pending' : 'failed';
-	}
-};
-
-const stopOutputWindow = () => {
-	clearTimeout(outputWindow.timer);
-	Object.assign(outputWindow, {video: null, rect: null, active: false, failures: 0, refreshes: 0, timer: null});
-};
-
-const sendOutputWindow = async () => {
-	if (outputWindow.inFlight) {
-		outputWindow.rerun = true;
-		return;
-	}
-	const {video, rect} = outputWindow;
-	if (!video) return;
-
-	clearTimeout(outputWindow.timer);
-	outputWindow.inFlight = true;
-	const result = await callOutputWindow(video, rect);
-	outputWindow.inFlight = false;
-	if (outputWindow.rerun || outputWindow.rect !== rect) {
-		outputWindow.rerun = false;
-		sendOutputWindow();
-		return;
-	}
-
-	if (result === 'ok') {
-		if (!outputWindow.active && rect.mode === 'stretch') serverLogger.playback('Playback: the TV took the Stretch window');
-		outputWindow.failures = 0;
-		outputWindow.active = rect.mode === 'stretch';
-		if (!outputWindow.active) {
-			stopOutputWindow();
-			return;
-		}
-		// The TV can drop the window, so it's sent again now and then while Stretch is on.
-		outputWindow.timer = setTimeout(sendOutputWindow, outputWindow.refreshes++ < 5 ? 3000 : 30000);
-		return;
-	}
-
-	outputWindow.failures++;
-	if (outputWindow.failures < (result === 'pending' ? 40 : 5)) {
-		outputWindow.timer = setTimeout(sendOutputWindow, 500);
-		return;
-	}
-	serverLogger.playback('Playback: the TV refused the zoom window', {mode: rect.mode, mediaId: Boolean(video.mediaId)});
-	stopOutputWindow();
-};
-
-// Added once per element and left there, since it does nothing unless that element holds a Stretch window.
-const resendOutputWindow = (event) => {
-	if (outputWindow.active && outputWindow.video === event.currentTarget) sendOutputWindow();
-};
-
-export const setDisplayWindow = async (rect) => {
-	const video = rect?.video;
-	if (!isLunaAvailable || !video || detectWebOSVersion() >= 6) return false;
-
-	// The element's box already shows Fit and Zoom to Fill, so the TV is only told while Stretch is on,
-	// and once more after to take it back.
-	const live = outputWindow.video === video && (outputWindow.active || outputWindow.inFlight);
-	if (rect.mode !== 'stretch' && !live) {
-		stopOutputWindow();
-		return false;
-	}
-	if (outputWindow.video !== video) {
-		stopOutputWindow();
-		outputWindow.video = video;
-	}
-	video.addEventListener('playing', resendOutputWindow);
-	outputWindow.rect = rect;
-	outputWindow.failures = 0;
-	sendOutputWindow();
-	return true;
-};
 
 export const registerAppStateObserver = (onForeground, onBackground) => {
 	if (typeof document === 'undefined') return () => {};
@@ -538,7 +414,6 @@ export const getSharedVideoElement = () => {
 export const cleanupVideoElement = async (videoElement) => {
 	if (!videoElement) return false;
 
-	if (outputWindow.video === videoElement) stopOutputWindow();
 	try { videoElement.pause(); } catch (e) { /* ignore */ }
 
 	while (videoElement.firstChild) {

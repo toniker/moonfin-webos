@@ -4,7 +4,7 @@
 import $L, {stringFiles} from './i18n.js';
 
 import {getFromStorage, saveToStorage} from './storage';
-import {isTizen, isVega, isWebOS, isXbox} from '../platform';
+import {isWebOS} from '../platform';
 import packageJson from '../../package.json';
 const APP_VERSION = packageJson.version;
 
@@ -80,9 +80,6 @@ export const dismissVersion = async (version) => {
 
 const getPlatformAssetExtension = () => {
 	if (isWebOS()) return '.ipk';
-	if (isTizen()) return '.wgt';
-	if (isVega()) return '.vpkg';
-	if (isXbox()) return '.msix';
 	return '';
 };
 

@@ -1,4 +1,3 @@
-// Self-check for the JPEG requests legacy engines make in helpers.js: node src/utils/jpegFormat.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
@@ -12,29 +11,12 @@ registerHooks({
     return next(url, url.endsWith('.json') ? { ...ctx, importAttributes: { type: 'json' } } : ctx)
   },
 })
-// Node has no createImageBitmap, so this runs as a legacy engine.
-assert.equal(typeof createImageBitmap, 'undefined')
-const { getImageUrl, jpegFormat } = await import('./helpers.js')
-
-// Landscape art is always opaque, with or without an index.
-assert.equal(jpegFormat('Backdrop'), 'Jpg')
-assert.equal(jpegFormat('Backdrop/2'), 'Jpg')
-assert.equal(jpegFormat('Thumb'), 'Jpg')
-// A logo, clear art or disc keeps its transparency.
-assert.equal(jpegFormat('Logo'), undefined)
-assert.equal(jpegFormat('Art'), undefined)
-assert.equal(jpegFormat('Disc'), undefined)
-// Primary only for items whose Primary is a photo or cover art, never a channel's or studio's logo.
-assert.equal(jpegFormat('Primary', 'Movie'), 'Jpg')
-assert.equal(jpegFormat('Primary', 'Episode'), 'Jpg')
-assert.equal(jpegFormat('Primary', 'TvChannel'), undefined)
-assert.equal(jpegFormat('Primary', 'Studio'), undefined)
-assert.equal(jpegFormat('Primary'), undefined)
-
+// Allow the server to negotiate WebP on the C5. Explicit requests still win.
+const { getImageUrl } = await import('./helpers.js')
 const S = 'http://jf'
-assert.equal(getImageUrl(S, 'm', 'Backdrop', { maxWidth: 1280, tag: 't' }), 'http://jf/Items/m/Images/Backdrop?maxWidth=1280&tag=t&format=Jpg')
-assert.equal(getImageUrl(S, 'm', 'Logo', { maxWidth: 600, tag: 't' }), 'http://jf/Items/m/Images/Logo?maxWidth=600&tag=t')
-assert.equal(getImageUrl(S, 'm', 'Primary', { maxHeight: 360, tag: 't', format: jpegFormat('Primary', 'Series') }), 'http://jf/Items/m/Images/Primary?maxHeight=360&tag=t&format=Jpg')
+for (const type of ['Backdrop','Backdrop/2','Thumb','Primary','Logo','Art','Disc']) {
+  assert.equal(getImageUrl(S,'m',type,{maxWidth:1280,tag:'t'}), `http://jf/Items/m/Images/${type}?maxWidth=1280&tag=t`)
+}
 // A caller's own format wins.
 assert.equal(getImageUrl(S, 'm', 'Backdrop', { format: 'Png' }), 'http://jf/Items/m/Images/Backdrop?format=Png')
 console.log('jpegFormat ok')

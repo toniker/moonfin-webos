@@ -92,9 +92,9 @@ export const applyOta = ({ dir, platform, version, tags, files, extraRoots = [],
   const shell = shellHash([[dir, ''], ...extraRoots], version)
   const engines = {
     modern: { tags: withHook(tags.modern), files: files.modern },
-    legacy: { tags: withHook(tags.legacy), files: files.legacy },
+    ...(tags.legacy ? { legacy: { tags: withHook(tags.legacy), files: files.legacy } } : {}),
   }
-  const boot = { modern: engines.modern.tags, legacy: engines.legacy.tags }
+  const boot = Object.fromEntries(Object.entries(engines).map(([name, engine]) => [name, engine.tags]))
   const config = { platform, version, shell, url: process.env.MOONFIN_OTA_URL.replace(/\/+$/, ''), key: pemBody(publicKey), boot }
   const indexPath = join(dir, 'index.html')
   const html = readFileSync(indexPath, 'utf8')
@@ -110,7 +110,7 @@ export const applyOta = ({ dir, platform, version, tags, files, extraRoots = [],
   // One .bin per release keeps the release page to two update files per platform. Both bundles, every
   // language and every asset go in it, and a TV keeps only the bundle its engine runs, its own language
   // and the assets that differ from its package.
-  const names = [...new Set([...files.modern, ...files.legacy, ...listFiles(dir).filter((n) => STRINGS.test(n)), ...assets])].sort()
+  const names = [...new Set([...files.modern, ...(files.legacy || []), ...listFiles(dir).filter((n) => STRINGS.test(n)), ...assets])].sort()
   for (const name of names) if (SHELL.test(name) || NOT_SHELL.test(name)) throw new Error(`OTA: ${name} is part of the shell`)
   const parts = names.map((name) => readFileSync(join(dir, name)))
   const bin = Buffer.concat(parts)

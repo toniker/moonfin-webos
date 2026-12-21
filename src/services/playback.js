@@ -10,13 +10,11 @@ import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '
 import {findNextInSeason, findNextSeason, firstPlayableEpisode} from '../utils/nextEpisode';
 import {isVideoCopiedTranscode, videoRangeTypeOf} from '../utils/videoRange';
 import {getVolumeState, lastVolumeState} from './systemVolume';
-import {loadShellBridge} from './shellBridge';
 import {linkBitrate} from './linkBitrate';
 import {canRetryWithoutMediaSourceId, isStreamlessStaticSource, isUnprobedPlaceholder, probedSources} from '../utils/placeholderSource';
 import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
-import {isTizen} from '../platform';
 import {siloEndedOnServer} from './siloPlayback';
 import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
@@ -36,14 +34,13 @@ const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m
 	(serverType === 'plex' && mediaSource.TranscodingSubProtocol === 'hls');
 
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
-// into a transcode. Tizen's player reads every embedded track itself except dvd and dvb bitmaps, and PGS with its
+// into a transcode. PGS with its
 // rendering turned off is burned in too.
 const plexReadsFromFile = (stream, container, pgsOff = false) => {
 	const codec = stream.Codec?.toLowerCase();
 	if (stream.IsExternal) return true;
 	if (pgsOff && isPgsSubtitleCodec(codec)) return false;
-	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec) ||
-		isInBandSubtitleTrack(codec, {container, canStreamInBand: canRenderEmbeddedPgsInBand()});
+	return isInBandSubtitleTrack(codec, {container, canStreamInBand: canRenderEmbeddedPgsInBand()});
 };
 
 const findSubtitleStreamByIndex = (index, ...streamSets) => {
@@ -1450,23 +1447,6 @@ const stopRequest = (positionTicks) => {
 	};
 };
 
-// Page scripts freeze once the app is in the background on Fire TV and on Xbox,
-// so the shell that hosts the page gets what it needs to end the session itself.
-let shellBridge = null;
-loadShellBridge().then((mod) => {
-	shellBridge = mod;
-});
-
-const shareStopWithShell = (positionTicks) => {
-	if (!shellBridge) return;
-	const request = stopRequest(positionTicks);
-	shellBridge.postToShell('PLAYBACK_SESSION', request && {
-		stopUrl: request.endpoint,
-		headers: {'Content-Type': 'application/json'},
-		body: request.json
-	});
-};
-
 export const reportStart = async (positionTicks = 0) => {
 	if (!currentSession) return;
 	// Once playback starts again, a stop at the same position is a new one.
@@ -1517,7 +1497,6 @@ export const reportProgress = async (positionTicks, options = {}) => {
 			info.EventName = options.eventName;
 		}
 
-		shareStopWithShell(positionTicks);
 		await api.reportPlaybackProgress(info);
 	} catch (e) {
 		// Only the session still playing closes the player: a report the viewer retired (a stop, another item)
@@ -1609,7 +1588,6 @@ let backgroundStopFired = false;
 
 export const reportBackgroundStop = (positionTicks) => {
 	if (!currentSession) return;
-	shareStopWithShell(positionTicks);
 	reportStopBeacon(positionTicks);
 	// The reporting loop stops, so it can't revive the session the server was just told to end.
 	stopProgressReporting();
@@ -1628,7 +1606,6 @@ export const consumeBackgroundStopFired = () => {
 // went out, so nothing reports on it again.
 export const discardCurrentSession = () => {
 	currentSession = null;
-	shareStopWithShell(null);
 	stopProgressReporting();
 };
 

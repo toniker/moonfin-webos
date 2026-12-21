@@ -1,34 +1,22 @@
-// One playback interface over the platforms' video paths. webOS, Fire TV and Xbox play through the
-// shared <video> element under the transparent canvas, natively or through hls.js. Tizen plays
-// through AVPlay, which draws on a hardware plane under the page. Both report time in seconds, on
-// the title's timeline: a Silo remux opened mid-title counts from where it starts.
-import { getPlatform, isVega } from '../platform.js'
+// Playback through webOS HTML video and hls.js on the title timeline.
 import {
   initVideo,
   getSharedVideoElement,
   cleanupVideoElement,
   initPlayerPlatform,
   keepScreenOn,
-  chooseHostReader,
-  setDisplayWindow,
   waitForDecoderRelease,
   resumesAfterFirstFrame,
-  showHostSubtitle as hostSubtitle,
   isAudioStreamPlayable,
 } from '../services/video.js'
 import { getCurrentSession } from '../services/playback.js'
 import serverLogger from '../services/serverLogger.js'
-import { getVolumeState, setMuted as setSystemMuted } from '../services/systemVolume.js'
-import { getZoomDisplayRect, matchDecodedOrientation } from '../pages/Player/aspectRatioUtils.js'
+import { matchDecodedOrientation } from '../pages/Player/aspectRatioUtils.js'
 import { createHls } from '../pages/Player/hlsSetup.js'
 import { copyBufferSeconds } from '../pages/Player/copyBuffer.js'
 import { copyReaches } from '../pages/Player/copySeek.js'
 import { bufferedAheadSeconds } from '../utils/syncStarve.js'
 import { matchAudioTrack } from '../pages/Player/webosTrackUtils.js'
-import { panelRect, zoomWindow } from '../pages/Player/zoomWindow.js'
-import { avplaySubtitleText } from '../utils/subtitleText.js'
-import { isPlexUrl } from '../utils/plexUrls.js'
-import { describeAvplayTracks, describeSubtitleStream } from '../pages/Player/playbackLog.js'
 
 const listeners = {}
 const emit = (name, data) => (listeners[name] || []).forEach((fn) => fn(data))
@@ -42,12 +30,7 @@ export const on = (name, fn) => {
 
 // A start that shows nothing for this long is an error, and the fallbacks take it from there.
 const START_TIMEOUT_MS = 120000
-// AVPlay says PLAYING as soon as play is issued, so a position that moved is the proof, with this
-// as the backstop for a stream whose position sits still.
-const SETTLE_MS = 2000
-const RESUME_CHECK_MS = 5000
 const MUST_APPLY_LIST_MS = 3000
-const AVPLAY_SCREEN = { width: 1920, height: 1080 }
 
 let mode = null
 let video = null
@@ -59,11 +42,6 @@ let rebuffers = 0
 let playedSinceSeek = false
 let loadedBytes = 0
 let loadingFrags = []
-let tz = null
-let tzTracks = null
-let avPaused = false
-let avTime = 0
-let avDuration = 0
 let ended = false
 // Each open counts up, so a listener or timer left from the last stream does nothing.
 let gen = 0
@@ -79,9 +57,8 @@ let screenOn = false
 let zoom = { mode: 'fit', aspect: null }
 let timers = []
 // A stream opened for a group that hasn't started yet: it loads and stops on its first frame until
-// play(). Tizen keeps what play has to do once it comes.
+// play().
 let holding = false
-let heldPlay = null
 let serverSeekFn = null
 let lastOpts = null
 // webOS's own player sometimes answers a seek in a transcode by putting its clock on the stream's
@@ -107,7 +84,6 @@ const watchEnd = () => {
   else seekWatch = null
 }
 
-const isTizen = () => getPlatform() === 'tizen'
 const later = (fn, ms) => {
   const id = setTimeout(fn, ms)
   timers.push(id)
@@ -155,7 +131,7 @@ const mountVideo = () => {
 let subCanvas = null
 
 // The canvas ASS and PGS tracks draw on. It shares the video's layer and comes after it in the
-// page, so it paints over the video and under the app. AVPlay draws below the whole page.
+// page, so it paints over the video and under the app.
 export const subtitleCanvas = () => {
   if (!subCanvas) {
     subCanvas = document.createElement('canvas')
@@ -193,7 +169,7 @@ const videoRects = () => {
   const wide = target >= sw / sh
   const fit = wide ? { x: 0, y: Math.round((sh - hFull) / 2), w: sw, h: hFull } : { x: Math.round((sw - wFull) / 2), y: 0, w: wFull, h: sh }
   const fill = wide ? { x: -Math.round((wFull - sw) / 2), y: 0, w: wFull, h: sh } : { x: 0, y: -Math.round((hFull - sh) / 2), w: sw, h: hFull }
-  return { sw, sh, fit, fill, decoded }
+  return { sw, sh, fit, fill }
 }
 
 // ASS and PGS lines belong to the picture, so their canvas covers it in every zoom mode (#235).
@@ -221,19 +197,7 @@ const applyVideoGeometry = () => {
   contentRect = zoom.mode === 'fill' ? r.fill : r.fit
   placeSubtitleCanvas()
   emit('geometry', contentRect)
-  // webOS 3 to 5 draw Stretch only when the TV is told the window, and the Xbox console player
-  // takes its box from the element. Every other host ignores this.
-  setDisplayWindow({
-    ...zoomWindow({
-      screen: panelRect(window),
-      zoom: zoom.mode,
-      declared: zoom.aspect,
-      decoded: r.decoded,
-      videoWidth: video.videoWidth,
-      videoHeight: video.videoHeight,
-    }),
-    video,
-  })
+
 }
 
 const onResize = () => (mode === 'video' ? applyVideoGeometry() : null)
@@ -283,7 +247,7 @@ const firstTimes = () => {
   } else if (p.mustApply && (!list || list.length <= 1)) {
     // Silo sent the original file for a pick it trusted the player with (mustApply), so a TV that lists no tracks, or
     // one that isn't the pick, has the server send the track instead of playing the file's default. A list can still
-    // fill after playback starts (the Xbox host sends its tracks later), so an empty or unmatched one gets a few seconds.
+    // fill after playback starts, so an empty or unmatched one gets a few seconds.
     const at = list && list.length === 1 ? matchAudioTrack(list, p.audioStreams, p.streamIndex, playsNatively) : -1
     if (at === 0) list[0].enabled = true
     else if (list) {
@@ -378,10 +342,7 @@ const openVideo = async (o) => {
   // resume waits for that frame.
   const afterFrame = startAt > 0 && !isHls && resumesAfterFirstFrame(source)
   const src = startAt > 0 && !afterFrame ? `${url}#t=${streamStart}` : url
-  // The Fire TV WebView's own HLS player keeps what it has played, so a high bitrate remux or a live channel runs the
-  // stick out of memory. hls.js can't read a Plex stream there though. A Silo copy grows as it's
-  // copied, and webOS's own player takes it for live and can't start or seek it.
-  const nativeHlsOk = !o.forceHlsJs && !(isVega() && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
+  const nativeHlsOk = !o.forceHlsJs && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
   const growingCopy = isHls && !!source.SiloDelivery && line.viaServer
   while (video.firstChild) video.removeChild(video.firstChild)
   video.removeAttribute('src')
@@ -395,7 +356,6 @@ const openVideo = async (o) => {
       {
         url,
         isLive: !!o.isLive,
-        vega: isVega(),
         copyBuffer: growingCopy ? copyBufferSeconds(source.Bitrate) : null,
         // hls.js takes its start from here, not a #t= in the address.
         startPosition: streamStart,
@@ -418,9 +378,6 @@ const openVideo = async (o) => {
       loadingFrags.push({ frag: data.frag, counted: 0 })
     })
   } else {
-    // The Xbox console player opens the stream as the src is set, in Dolby Vision or with
-    // passthrough when the session calls for it. Every other element ignores this.
-    chooseHostReader(video, getCurrentSession())
     video.src = src
     if (o.mimeType) video.type = o.mimeType
     video.load()
@@ -462,351 +419,9 @@ const openVideo = async (o) => {
   }
 }
 
-let avReady = false
-let avPlayIssuedAt = 0
-let avSeekAt = 0
-let avLastMs = null
-let pausedError = null
-let nativeCues = false
-let nativeSub = null
-let pendingTracks = null
-let cueTimer = null
-
-const avStreamMs = (titleMs) => Math.max(0, titleMs - line.offset * 1000)
-
-// AVPlay shapes its letterbox from the decoded frame, so anamorphic rips come out squeezed. Fit
-// hands it a box of the shape the stream declares instead. The rect goes after the method, which
-// is what makes the scaler pick up a change mid playback.
-const applyAvDisplay = () => {
-  if (!tz) return
-  if (zoom.mode === 'fit' && zoom.aspect) {
-    tz.avplaySetDisplayMethod('PLAYER_DISPLAY_MODE_FULL_SCREEN')
-    tz.setDisplayWindow(getZoomDisplayRect(AVPLAY_SCREEN, zoom.aspect, 'fit'))
-    return
-  }
-  tz.avplaySetDisplayMethod(zoom.mode === 'stretch' ? 'PLAYER_DISPLAY_MODE_FULL_SCREEN' : zoom.mode === 'fill' ? 'PLAYER_DISPLAY_MODE_CROPPED_FULL' : 'PLAYER_DISPLAY_MODE_LETTER_BOX')
-  tz.setDisplayWindow({ x: 0, y: 0, width: 1920, height: 1080 })
-}
-
-// An embedded track picked by its stream index. Text arrives through onsubtitlechange and draws
-// on the page, PGS draws on AVPlay's own plane. The silent flag is flipped once so the cue engine
-// starts delivering, and has to end unsilenced or no cue arrives at all.
-const applyNativeSubtitle = (stream, streams, trackInfo) => {
-  const embedded = (streams || []).filter((s) => s.isEmbeddedNative)
-  const at = tzTracks.mapJellyfinTrackToTizen(trackInfo || tz.avplayGetTracks(), embedded, 'TEXT', stream.index)
-  if (at == null) return false
-  tz.avplaySelectTrack('TEXT', at)
-  tz.avplaySetSilentSubtitle(true)
-  tz.avplaySetSilentSubtitle(false)
-  nativeCues = !stream.isImageBased
-  nativeSub = { stream, streams }
-  return true
-}
-
-// Firmware drops the selection after a buffer flush and ignores ones made early, and both recover
-// by putting it on again.
-const reassertNativeSubtitle = () => {
-  if (!nativeSub) return
-  try {
-    applyNativeSubtitle(nativeSub.stream, nativeSub.streams)
-  } catch (e) {
-    // the next seek or pass tries again
-  }
-}
-
-// The picked audio and subtitle tracks, which only take while playing (text also paused) and
-// against a track list that can be short right after play, so this retries from several events
-// until they land or 5 s after play.
-const applyPendingTracks = () => {
-  const p = pendingTracks
-  if (!p || (p.audioApplied && p.subApplied)) return
-  const state = tz.avplayGetState()
-  if (state !== 'PLAYING' && state !== 'PAUSED') return
-  const expired = p.deadline != null && Date.now() > p.deadline
-  const info = tz.avplayGetTracks()
-  if (!p.audioApplied && state === 'PLAYING') {
-    try {
-      const at = tzTracks.mapJellyfinTrackToTizen(info, p.audioStreams, 'AUDIO', p.audioIndex)
-      if (at != null) {
-        const now = (tz.avplayGetCurrentTracks().find((t) => t.type === 'AUDIO') || {}).index
-        if (now !== at) tz.avplaySelectTrack('AUDIO', at)
-        p.audioApplied = true
-        serverLogger.playback('Audio: initial track set', { jellyfinIndex: p.audioIndex, tizenIndex: at, playingIndex: now, switched: now !== at })
-      } else if (expired && p.audioMustApply) {
-        // Silo sent the original file for a pick it trusted the player with, so the server sends the track rather
-        // than AVPlay guessing at its own numbering.
-        p.audioApplied = true
-        emit('audioMismatch', p.audioIndex)
-      } else if (expired) {
-        // AVPlay's own pick is silence when the set can't decode it, so the stream index is tried,
-        // but only when AVPlay listed that index itself.
-        const direct = (info || []).some((t) => t.type === 'AUDIO' && t.index === p.audioIndex)
-        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Audio: no matching AVPlay track', {
-          jellyfinIndex: p.audioIndex,
-          usedDirectIndex: direct,
-          requestedCodec: ((p.audioStreams || []).find((s) => s.index === p.audioIndex) || {}).codec,
-          avplayAudioTracks: describeAvplayTracks(info, 'AUDIO'),
-        })
-        if (direct) {
-          try {
-            tz.avplaySelectTrack('AUDIO', p.audioIndex)
-          } catch (e) {
-            // nothing more to try
-          }
-        }
-        p.audioApplied = true
-      }
-    } catch (e) {
-      if (expired && !p.audioApplied) {
-        p.audioApplied = true
-        if (p.audioMustApply) emit('audioMismatch', p.audioIndex)
-      }
-    }
-  }
-  if (!p.subApplied && p.subStream) {
-    let ok = false
-    try {
-      ok = applyNativeSubtitle(p.subStream, p.subtitleStreams, info)
-    } catch (e) {
-      ok = false
-    }
-    if (ok) p.subApplied = true
-    else if (expired) {
-      p.subApplied = true
-      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: no matching AVPlay TEXT track for embedded stream', {
-        stream: describeSubtitleStream(p.subStream),
-        avplayTextTracks: describeAvplayTracks(info, 'TEXT'),
-      })
-      emit('subFallback', p.subStream)
-    }
-  }
-}
-
-const avError = (type) => {
-  lastError = { code: null, message: String(type || ''), type: String(type || '') }
-  emit('error', { ...lastError, kind: 'avplay' })
-}
-
-// AVPlay can freeze on a direct stream the set can't keep up with and never report it, so time that sits still this
-// long while playing goes to the player as a stall.
-const STALL_MS = 20000
-const watchStall = (mine) => {
-  let at = avTime
-  let since = Date.now()
-  const id = setInterval(() => {
-    if (mine !== gen) return clearInterval(id)
-    if (avPaused || ended || avTime !== at || tz.avplayGetState() !== 'PLAYING') {
-      at = avTime
-      since = Date.now()
-    } else if (Date.now() - since >= STALL_MS) {
-      clearInterval(id)
-      lastError = { code: null, message: 'stalled' }
-      emit('error', { ...lastError, kind: 'stall' })
-    }
-  }, 1000)
-  timers.push(id)
-}
-
-const openAvplay = async (o) => {
-  const mine = gen
-  tz = tz || (await import('../platform/tizen/video.js'))
-  tzTracks = tzTracks || (await import('../pages/Player/tizenTrackUtils.js'))
-  await tz.initTizenAPI()
-  tz.cleanupAVPlay()
-  avReady = false
-  const url = o.url
-  const source = o.mediaSource || {}
-  const isHls = url.indexOf('.m3u8') >= 0
-  const isTranscode = o.playMethod === 'Transcode'
-  // Opening against a playlist the server hasn't written yet errors out the whole pipeline.
-  if (isTranscode && isHls) {
-    await tz.waitForHlsManifest(url)
-    if (mine !== gen) return
-  }
-  tz.avplayOpen(url)
-  applyAvDisplay()
-  const buffering = tz.avplaySetBufferingParams({ bitrate: source.Bitrate })
-  serverLogger.playback('Playback: opening the stream', { playMethod: o.playMethod, hls: isHls, buffering })
-  // AVPlay turns some transcode endpoints away with the system User-Agent.
-  // shortcut: the wrapper swallows its own errors, so a USERAGENT retry for old firmware can't run
-  // here. Give the wrapper a return value if an old set turns out to need it.
-  tz.avplaySetStreamingProperty('USER_AGENT', 'JellyfinTizenClient')
-  const vs = (source.MediaStreams || []).find((s) => s.Type === 'Video') || {}
-  const srcW = vs.Width || 0
-  const srcH = vs.Height || 0
-  // Deprecated from Tizen 5, where FIXED_MAX_RESOLUTION carries the cap instead.
-  if (isTranscode && (srcW > 1920 || (source.Bitrate || 0) > 20000000) && tz.getTizenVersion() < 5) {
-    tz.avplaySetStreamingProperty('SET_MODE_4K', 'TRUE')
-  }
-  if (o.isLive || isHls) {
-    // ADAPTIVE_INFO takes only these keys, and unknown ones break playback on older firmware.
-    const caps = (getCurrentSession() || {}).capabilities || {}
-    const pw = caps.screenWidth || 3840
-    const ph = caps.screenHeight || 2160
-    tz.avplaySetStreamingProperty(
-      'ADAPTIVE_INFO',
-      `FIXED_MAX_RESOLUTION=${srcW > 0 ? Math.min(srcW, pw) : pw}x${srcH > 0 ? Math.min(srcH, ph) : ph}|STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST`
-    )
-  }
-  // The start goes in while IDLE, where it's taken reliably. A fresh HLS transcode refuses seeks
-  // until playback moves, and a pending native subtitle needs play from zero or its cue parser stays
-  // stuck at the start, so those seek after play instead.
-  let deferredMs = null
-  let postPlayMs = 0
-  if (!o.isLive && o.startSeconds > 0) {
-    const ms = Math.floor(o.startSeconds * 1000)
-    if (isTranscode && isHls) deferredMs = ms
-    else if (o.nativeSub || !tz.avplaySeekIdle(avStreamMs(ms))) postPlayMs = ms
-  }
-  let playIssued = false
-  let latch
-  const filled = new Promise((resolve) => (latch = resolve))
-  const runDeferred = () => {
-    if (!playIssued || deferredMs == null || mine !== gen) return
-    const ms = deferredMs
-    deferredMs = null
-    avSeekAt = Date.now()
-    tz.avplaySeek(avStreamMs(ms)).catch(() => {})
-  }
-  let lastTrackTry = 0
-  let bufferingSince = 0
-  let bufferingAtMs = 0
-  tz.avplaySetListener({
-    onbufferingstart: () => {
-      if (mine !== gen) return
-      bufferingSince = Date.now()
-      bufferingAtMs = Math.round(avTime * 1000)
-      emit('buffering', true)
-    },
-    onbufferingcomplete: () => {
-      if (mine !== gen) return
-      if (bufferingSince) {
-        const context = { positionMs: bufferingAtMs, waitedMs: Date.now() - bufferingSince, bandwidth: tz.avplayGetBandwidth() }
-        if (!playIssued) serverLogger.playback('Playback: first buffer filled', context)
-        else if (bufferingSince - avSeekAt < 3000) serverLogger.playback('Playback: buffered after a seek', context)
-        else serverLogger.warn(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: stalled to buffer', context)
-        bufferingSince = 0
-      }
-      emit('buffering', false)
-      latch()
-      runDeferred()
-      applyPendingTracks()
-    },
-    oncurrentplaytime: (ms) => {
-      if (mine !== gen) return
-      pausedError = null
-      const streamMs = Number(ms) || 0
-      avTime = streamMs / 1000 + line.offset
-      if (!moved && tz.avplayGetState() === 'PLAYING') {
-        const advanced = avLastMs != null && streamMs > avLastMs
-        avLastMs = streamMs
-        if (advanced || Date.now() - avPlayIssuedAt > SETTLE_MS) settle()
-      }
-      emit('time', avTime)
-      const now = Date.now()
-      if (now - lastTrackTry >= 500) {
-        lastTrackTry = now
-        applyPendingTracks()
-      }
-    },
-    onstreamcompleted: () => {
-      if (mine !== gen) return
-      ended = true
-      emit('ended')
-    },
-    onerror: (type) => {
-      if (mine !== gen) return
-      // The platform throws spurious errors after sitting in pause, so those wait for the resume.
-      if (avPaused || tz.avplayGetState() === 'PAUSED') {
-        pausedError = type
-        return
-      }
-      avError(type)
-    },
-    onevent: () => {},
-    onsubtitlechange: (dur, text, type) => {
-      if (mine !== gen || !nativeCues || type === 1 || type === '1') return
-      clearTimeout(cueTimer)
-      emit('cue', avplaySubtitleText(text))
-      if (text && dur > 0) cueTimer = setTimeout(() => emit('cue', ''), parseInt(dur, 10))
-    },
-    ondrmevent: () => {},
-  })
-  let prepTimer
-  const prepAt = Date.now()
-  try {
-    await Promise.race([tz.avplayPrepare(), new Promise((_, reject) => (prepTimer = setTimeout(() => reject(new Error('Stream preparation timed out')), START_TIMEOUT_MS)))])
-  } finally {
-    clearTimeout(prepTimer)
-  }
-  if (mine !== gen) return
-  avReady = true
-  // Some firmware resets the display during prepare.
-  applyAvDisplay()
-  const durMs = tz.avplayGetDuration() || 0
-  serverLogger.playback('Playback: stream prepared', { waitedMs: Date.now() - prepAt, durationMs: durMs })
-  // A Silo copy's playlist lists only what Silo has made so far, so the title's runtime stands.
-  avDuration = line.viaServer && line.runTime > 1 ? line.runTime : durMs > 0 ? durMs / 1000 + line.offset : 0
-  emit('duration', avDuration)
-  // A network stream opens on a moving picture when play waits for the first buffer fill, capped
-  // since the event isn't guaranteed.
-  if (isTranscode || isHls) await Promise.race([filled, wait(3000)])
-  if (o.startDelayMs > 0) await wait(o.startDelayMs)
-  if (mine !== gen) return
-  const start = () => {
-    playIssued = true
-    moved = false
-    avLastMs = null
-    avPlayIssuedAt = Date.now()
-    tz.avplayPlay()
-    avPaused = false
-    screen(true)
-    serverLogger.playback('Playback: play issued', { state: tz.avplayGetState() })
-    if (!o.isLive && !isTranscode && !line.viaServer) watchStall(mine)
-    later(() => {
-      if (mine === gen && !moved && tz.avplayGetState() === 'PLAYING') settle()
-    }, SETTLE_MS + 500)
-    // A set can take the play and never start, which would leave the spinner up for good.
-    later(() => {
-      if (mine !== gen || moved || lastError) return
-      lastError = { code: null, message: `never started, AVPlay ${tz.avplayGetState()}` }
-      emit('error', { ...lastError, kind: 'start' })
-    }, STALL_MS)
-    if (pendingTracks) pendingTracks.deadline = Date.now() + 5000
-    if (deferredMs != null) later(runDeferred, 1500)
-    if (postPlayMs > 0 && !o.hold) {
-      avSeekAt = Date.now()
-      tz.avplaySeek(avStreamMs(postPlayMs)).catch(() => {})
-    }
-    applyPendingTracks()
-    // One more pass, since some firmware drops selections made this early.
-    later(() => {
-      if (mine !== gen) return
-      reassertNativeSubtitle()
-      applyPendingTracks()
-    }, 4000)
-  }
-  if (postPlayMs > 0 && o.hold) tz.avplaySeek(avStreamMs(postPlayMs)).catch(() => {})
-  if (o.hold) {
-    // The group's position is the group's call, so the resume that would race its seek is dropped.
-    deferredMs = null
-    avPaused = true
-    heldPlay = start
-    emit('held')
-    return
-  }
-  start()
-}
-
-const settle = () => {
-  if (moved) return
-  moved = true
-  playing()
-}
-
 // opts: url, mimeType, playMethod, mediaSource, startSeconds, isLive, runTimeSeconds, startDelayMs,
 // forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload, mustApply }: a pick to put
-// on in the player), nativeSub ({ stream, streams }: Tizen's embedded track), hold (load and wait on
+// on in the player), hold (load and wait on
 // the first frame for play(), with 'held' once it's there).
 export const open = async (opts) => {
   const mine = ++gen
@@ -815,18 +430,13 @@ export const open = async (opts) => {
   lastOpts = opts
   seekWatch = null
   holding = !!opts.hold
-  heldPlay = null
   ended = false
   moved = false
   playedSinceSeek = false
   lastTick = null
   timedOut = false
   lastError = null
-  pausedError = null
   resumeAt = 0
-  nativeCues = false
-  nativeSub = null
-  clearTimeout(cueTimer)
   const source = opts.mediaSource || {}
   line = {
     offset: (source.SiloTimelineOffsetTicks || 0) / 10000000,
@@ -844,39 +454,12 @@ export const open = async (opts) => {
   if (mine !== gen) return
   screen(true)
   window.removeEventListener('resize', onResize)
-  if (isTizen()) {
-    mode = 'avplay'
-    // The caller only passes audio for direct play, the one stream with every track in it.
-    const a = opts.audio
-    const sub = opts.nativeSub
-    pendingTracks =
-      a || sub
-        ? {
-            audioIndex: a ? a.streamIndex : null,
-            audioApplied: !a,
-            audioMustApply: !!(a && a.mustApply && !a.afterReload),
-            audioStreams: (a && a.audioStreams) || [],
-            subStream: sub ? sub.stream : null,
-            subApplied: !sub,
-            subtitleStreams: (sub && sub.streams) || [],
-            deadline: null,
-          }
-        : null
-    await openAvplay(opts)
-    if (mine !== gen) return
-    tz.avplaySetPostSeekHook(reassertNativeSubtitle)
-    // Nothing drawn natively, so the firmware mustn't turn the first embedded track on by itself. A track the
-    // viewer put on while the stream opened stays.
-    if (!opts.nativeSub && !nativeSub) silenceNativeSubtitles()
-  } else {
-    mode = 'video'
-    pendingAudio = opts.audio || null
-    // webOS 4's decoder pool is small and a just closed stream may still hold one.
-    await waitForDecoderRelease()
-    if (mine !== gen) return
-    window.addEventListener('resize', onResize)
-    await openVideo(opts)
-  }
+  mode = 'video'
+  pendingAudio = opts.audio || null
+  await waitForDecoderRelease()
+  if (mine !== gen) return
+  window.addEventListener('resize', onResize)
+  await openVideo(opts)
 }
 
 // A play asked for while the element is still seeking waits for the seek to land. webOS's own
@@ -906,51 +489,23 @@ const playVideo = () => {
 
 export const play = () => {
   holding = false
-  if (mode === 'avplay' && heldPlay) {
-    const start = heldPlay
-    heldPlay = null
-    start()
-    return
-  }
-  if (mode === 'avplay') {
-    tz.avplayPlay()
-    avPaused = false
-    playing()
-    // An error swallowed during the pause can mean a dead pipeline, so it surfaces if this doesn't move.
-    if (pausedError) {
-      const mine = gen
-      later(() => {
-        if (mine === gen && pausedError && tz.avplayGetState() !== 'PLAYING') {
-          const type = pausedError
-          pausedError = null
-          avError(type)
-        }
-      }, RESUME_CHECK_MS)
-    }
-  } else if (video) playVideo()
+  if (video) playVideo()
 }
 
 export const pause = () => {
-  if (mode === 'avplay') {
-    // AVPlay throws PLAYER_ERROR_INVALID_STATE on a pause before it plays, so OK while it's still
-    // loading does nothing.
-    if (tz.avplayGetState() !== 'PLAYING') return
-    tz.avplayPause()
-    avPaused = true
-    paused()
-  } else if (video) {
+  if (video) {
     dropPlayOnSeeked()
     video.pause()
   }
 }
 
-export const isPaused = () => (mode === 'avplay' ? avPaused : !video || (video.paused && !playOnSeeked))
+export const isPaused = () => !video || (video.paused && !playOnSeeked)
 
 export const toggle = () => (isPaused() ? play() : pause())
 
-export const currentTime = () => (mode === 'avplay' ? avTime : videoTime())
+export const currentTime = () => videoTime()
 
-export const duration = () => (mode === 'avplay' ? avDuration : videoDuration())
+export const duration = () => videoDuration()
 
 // Whether the open stream's time has moved, which is what makes a later failure a lost stream
 // rather than one the set can't play.
@@ -960,7 +515,7 @@ export const startTimedOut = () => timedOut
 
 export const readyState = () => (mode === 'video' && video ? video.readyState : 0)
 export const elementPaused = () => (mode === 'video' && video ? video.paused : false)
-export const usesAvplay = () => mode === 'avplay'
+export const usesAvplay = () => false
 
 // Whether the open stream's seeks go back to Silo, and whether its copy already lists a title
 // position, which a seek there reaches without a reload.
@@ -973,13 +528,8 @@ export const copyHolds = (seconds) => {
 // Seconds the <video> element has buffered past the playhead.
 export const bufferedAhead = () => (mode === 'video' && video ? bufferedAheadSeconds(video.buffered, video.currentTime) : 0)
 
-// A live stream's rewindable range in seconds on the player's clock, or null: the element's
-// seekable range, or AVPlay's GET_LIVE_DURATION for live HLS.
+// A live stream's rewindable range in seconds on the player's clock, or null: the element's seekable range.
 export const liveRange = () => {
-  if (mode === 'avplay') {
-    const r = tz && tz.avplayGetLiveRange()
-    return r ? { start: r.start / 1000 + line.offset, end: r.end / 1000 + line.offset } : null
-  }
   if (!video || !video.seekable || !video.seekable.length) return null
   try {
     return { start: video.seekable.start(0) + line.offset, end: video.seekable.end(video.seekable.length - 1) + line.offset }
@@ -1004,7 +554,7 @@ const countLoaded = () => {
 export const resetPlaybackStats = () => {
   rebuffers = 0
 }
-// What the playback stats overlay shows, or null on AVPlay, which reports none of it. The device's
+// What the playback stats overlay shows, when available. The device's
 // own player says what it has buffered but not what it downloads or how far it will buffer, so
 // `bytes` and `bufferCeiling` are null without hls.js.
 export const playbackStats = () => {
@@ -1016,7 +566,7 @@ export const playbackStats = () => {
   }
   return { bufferAhead: bufferedAhead(), bufferCeiling, bytes: hls ? loadedBytes : null, rebuffers }
 }
-// The picture's box on the page, which the ASS renderer sizes itself to. Null on Tizen.
+// The picture's box on the page, which the ASS renderer sizes itself to.
 export const subtitleRect = () => (mode === 'video' ? contentRect : null)
 
 // Seeks in title time. A Silo stream that can't reach the spot itself asks the player to have Silo
@@ -1029,12 +579,7 @@ const viaServer = (to) => {
 }
 export const seek = async (seconds) => {
   const to = Math.max(0, seconds)
-  if (mode === 'avplay') {
-    avTime = to
-    if (line.viaServer) return viaServer(to)
-    avSeekAt = Date.now()
-    await tz.avplaySeek(avStreamMs(to * 1000))
-  } else if (video) {
+  if (video) {
     if (line.viaServer && !copyHolds(to)) return viaServer(to)
     const v = video
     const mine = gen
@@ -1065,7 +610,7 @@ export const setServerSeek = (fn) => {
 export const hasEnded = () => ended
 
 // How far the <video> element has buffered past a position, in seconds, for the seek bar's buffered
-// part. AVPlay reports no ranges.
+// part.
 export const bufferedEnd = (at) => {
   if (mode !== 'video' || !video || !video.buffered) return 0
   const local = at - line.offset
@@ -1083,73 +628,19 @@ export const bufferedEnd = (at) => {
   return end + line.offset
 }
 
-// The Zoom setting's fit, fill and stretch from the stream's declared aspect: the element's box on
-// the <video> path, and AVPlay's display method. Kept for every stream that opens after.
+// The Zoom setting's fit, fill and stretch from the stream's declared aspect: the video element's box. Kept for every stream that opens after.
 export const setZoom = (mode0, aspect) => {
   zoom = { mode: mode0 || 'fit', aspect: aspect || null }
-  if (mode === 'avplay') applyAvDisplay()
-  else applyVideoGeometry()
+  applyVideoGeometry()
 }
 
 // Switches the audio to a stream index in the player itself, without the server. True when it took.
 // The caller checks the play method and whether the set decodes the track.
 export const switchAudio = (index, streams) => {
-  if (mode === 'avplay') {
-    if (!avReady) return false
-    const at = tzTracks.mapJellyfinTrackToTizen(tz.avplayGetTracks(), streams, 'AUDIO', index)
-    if (at == null) return false
-    tz.avplaySelectTrack('AUDIO', at)
-    return true
-  }
   return enableAudioTrack(index, streams) >= 0
 }
 
-// Tizen: an embedded track AVPlay reads out of the file itself. False when it can't be matched.
-export const selectNativeSubtitle = (stream, streams) => {
-  if (mode !== 'avplay' || !avReady) return false
-  clearTimeout(cueTimer)
-  emit('cue', '')
-  return applyNativeSubtitle(stream, streams)
-}
-
-// Tizen: no track drawn by AVPlay.
-export const silenceNativeSubtitles = () => {
-  nativeCues = false
-  nativeSub = null
-  clearTimeout(cueTimer)
-  if (mode === 'avplay' && tz) tz.avplaySetSilentSubtitle(true)
-}
-
-export const nativeSubtitleOn = () => !!nativeSub
-
-// Xbox: a DVD or DVB track the console player draws itself, by stream index, -1 for none.
-export const showHostSubtitle = (index) => mode === 'video' && !!video && hostSubtitle(video, index)
-
-// Tizen pauses and lets go of the decoder while the app is away. What comes back says how to pick it
-// up again: whether it was playing, and whether AVPlay suspended.
-export const suspend = () => {
-  if (mode !== 'avplay' || !tz) return null
-  const wasPlaying = tz.avplayGetState() === 'PLAYING'
-  if (wasPlaying) {
-    tz.avplayPause()
-    avPaused = true
-    paused()
-  }
-  const positionMs = avStreamMs(avTime * 1000)
-  const suspended = avReady && !!line.url && tz.avplaySuspend()
-  return { url: line.url, positionMs, wasPlaying, suspended }
-}
-
-export const restore = async (s) => {
-  if (mode !== 'avplay' || !tz || !s || !s.suspended) return false
-  const ok = await tz.avplayRestore(s.url, s.positionMs)
-  if (ok && s.wasPlaying) play()
-  return ok
-}
-
-// The system's own transport controls, which on Fire TV is how Alexa and the shell's media keys
-// reach the player. handlers holds play, pause, seekforward, seekbackward and stop. Gives back the
-// undo.
+// Register the system media controls for this session.
 const MEDIA_ACTIONS = ['play', 'pause', 'seekforward', 'seekbackward', 'stop']
 const mediaSession = () => (typeof navigator !== 'undefined' && navigator.mediaSession) || null
 const setAction = (session, action, fn) => {
@@ -1177,37 +668,14 @@ export const setMediaPlaybackState = (pausedNow) => {
   if (session) session.playbackState = pausedNow ? 'paused' : 'playing'
 }
 
-// A slideshow video that starts without sound. AVPlay has no mute of its own, so there the TV is
-// muted until the video is done, unless it was muted already.
-let mutedTv = false
-const unmuteTv = () => {
-  if (!mutedTv) return
-  mutedTv = false
-  setSystemMuted(false)
-}
 export const setMuted = (onNow) => {
-  if (mode === 'video' && video) {
-    video.muted = !!onNow
-    return
-  }
-  if (mode !== 'avplay') return
-  if (!onNow) return unmuteTv()
-  getVolumeState()
-    .then((st) => {
-      if (!st || st.muted || mode !== 'avplay') return
-      return setSystemMuted(true).then((ok) => {
-        mutedTv = !!ok
-        if (mutedTv) window.addEventListener('pagehide', unmuteTv)
-      })
-    })
-    .catch(() => {})
+  if (video) video.muted = !!onNow
 }
 
 // Lets go of the stream at once, as an app exit needs.
 export const release = () => {
   gen++
   clearTimers()
-  if (mode === 'avplay' && tz) tz.cleanupAVPlay()
 }
 
 export const stop = async () => {
@@ -1215,21 +683,12 @@ export const stop = async () => {
   clearTimers()
   dropPlayOnSeeked()
   seekWatch = null
-  clearTimeout(cueTimer)
   startTimer = null
   pendingAudio = null
-  pendingTracks = null
-  nativeCues = false
-  nativeSub = null
-  unmuteTv()
   screen(false)
   removeSubtitleCanvas()
   window.removeEventListener('resize', onResize)
-  if (mode === 'avplay' && tz) {
-    tz.avplaySetPostSeekHook(null)
-    tz.cleanupAVPlay()
-    avReady = false
-  } else if (video) {
+  if (video) {
     unbindVideo()
     destroyHls()
     await cleanupVideoElement(video)

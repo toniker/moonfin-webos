@@ -148,32 +148,20 @@ export const clearCapabilitiesCache = () => {
 	cachedCapabilities = null;
 };
 
-const getDocumentedContainerSupport = (webosVersion) => {
-	const supported = {
-		mp4: true,
-		m4v: true,
-		ts: true,
-		mov: true,
-		avi: true,
-		'3gp': true,
-		mpg: true,
-		vob: true,
-		asf: true,
-		wmv: true,
-		webm: false,
-		mkv: false,
-		hls: true
-	};
-
-	if (webosVersion >= 3) {
-		supported.mkv = true;
-	}
-
-	if (webosVersion >= 5) {
-		supported.webm = true;
-	}
-
-	return supported;
+const containerSupport = {
+	mp4: true,
+	m4v: true,
+	ts: true,
+	mov: true,
+	avi: true,
+	'3gp': true,
+	mpg: true,
+	vob: true,
+	asf: true,
+	wmv: true,
+	webm: true,
+	mkv: true,
+	hls: true
 };
 
 // A real set answers through its Starfish pipeline. An emulator without it answers
@@ -250,8 +238,6 @@ const loadCapabilities = async () => {
 	const cfg = configData.configs || {};
 	const webosVersion = detectWebOSVersion(platformSdkVersion(deviceInfoData));
 
-	const containerSupport = getDocumentedContainerSupport(webosVersion);
-
 	const {isUhd, isOled} = resolvePanelType(cfg, systemProperty, deviceInfoData);
 
 	const rawEdidType = cfg['tv.model.edidType'];
@@ -299,21 +285,21 @@ const loadCapabilities = async () => {
 		dtshd: false,
 		// The TV decodes FLAC to LPCM, so it direct plays in a video container on modern
 		// webOS even though LG only lists it as a standalone format.
-		flac: webosVersion >= 5,
-		opus: webosVersion >= 6,
+		flac: true,
+		opus: true,
 
-		hevc: webosVersion >= 3,
+		hevc: true,
 		hevcLevel61: canPlayHevcLevel61(),
-		av1: webosVersion >= 5,
-		vp9: webosVersion >= 3,
+		av1: true,
+		vp9: true,
 
 		...containerSupport,
 
 		nativeHls: containerSupport.hls,
 		hasNativeHls: canPlayNativeHls(),
-		nativeHlsFmp4: webosVersion >= 5,
-		hlsAc3: webosVersion >= 5,
-		hlsByteRange: webosVersion >= 4,
+		nativeHlsFmp4: true,
+		hlsAc3: true,
+		hlsByteRange: true,
 
 		lunaConfig: cfg,
 		ddrSize: cfg['tv.hw.ddrSize'] || 0
