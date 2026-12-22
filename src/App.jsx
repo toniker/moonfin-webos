@@ -66,7 +66,7 @@ const paintPage = (css) => {
 }
 
 // The screens before Home, which draw no nav bar.
-const GATE_ROUTES = ['/', '/login', '/pin', '/setup']
+const GATE_ROUTES = ['/', '/login', '/pin']
 const NO_NAV =
   /^\/(library|genre|genres|favorites|player|trailer|seerr\/browse)(\/|$)/
 // While Time's up shows, Back and the arrows reach nothing behind it.
@@ -126,9 +126,6 @@ const Shell = (props) => {
     $router: router,
     get overlay() {
       return overlay()
-    },
-    get quickLook() {
-      return Boolean(ql())
     },
     closeOverlay,
     freshStart() {
@@ -259,85 +256,14 @@ const Shell = (props) => {
     return { path: String(to.path).replace(item.Id, copy.Id), data: to.data, options: to.options }
   }
 
-  // Quick Look opens a picked title in a drawer over the screen or drawer it was picked on. A drawer
-  // belongs to its screen's stack entry, so leaving the screen puts it away and coming back brings
-  // it back.
-  const [ql, setQl] = createSignal(null)
-  // A put-away drawer stays built and hidden, so coming back to its screen doesn't load it again.
-  const [qlParked, setQlParked] = createSignal(null)
-  let qlBypass = false
-  // Every title in the chain keeps its own drawer mounted, the covered ones too.
-  const drawers = createMemo(() => {
-    const stack = []
-    for (let q = ql() || qlParked(); q; q = q.previous) stack.unshift(q)
-    return stack
-  })
-  const focusDrawer = (q) => {
-    const n = q && q.node
-    if (n) (n.children[0] || n).setFocus()
-  }
-  const quickLookFor = (to) => {
-    if (qlBypass) {
-      qlBypass = false
-      return false
-    }
-    const s = settings.all()
-    const path = String(to.path || '')
-    // A title only in Seerr (/seerr/item/:mediatype/:id) opens in the drawer too. A book opened from
-    // its series is never drawn there, and keeps the series for its page.
-    const seerr = /^\/seerr\/item\/(tv|movie)\/(\d+)/.exec(path)
-    if ((!seerr && path.indexOf('/details/') !== 0) || s.detailScreenStyle !== 'v8') return false
-    if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
-    const id = seerr ? seerr[2] : to.params && to.params.id
-    if (!id) return false
-    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), resume: to.data && to.data.resume, entry: current(), previous: untrack(ql) })
-    return true
-  }
-  const closeQuickLook = () => {
-    const q = untrack(ql)
-    const back = (q && q.previous) || null
-    setQl(back)
-    if (back) focusDrawer(back)
-    else focusActivePage()
-  }
-  // Open full page swaps the drawer for the title's page, and a season's page opens over the
-  // drawer, which comes back with Back.
-  const quickLookFullPage = (pick) => {
-    if (!pick || !pick.id) return
-    const q = untrack(ql)
-    if (pick.replace && q) setQl(q.previous || null)
-    qlBypass = true
-    router.to(pick.seerr ? `/seerr/item/${pick.seerr.type}/${pick.seerr.id}` : `/details/${pick.id}`, q && q.server ? { server: q.server } : {})
-  }
-  const quickLookAfter = () => {
-    const entry = current()
-    const q = untrack(ql)
-    const parked = untrack(qlParked)
-    if (q && entry !== q.entry) {
-      batch(() => {
-        setQlParked(q)
-        setQl(null)
-      })
-    } else if (!q && parked && entry === parked.entry) {
-      batch(() => {
-        setQl(parked)
-        setQlParked(null)
-      })
-      // The title is already loaded, so nothing else gives the drawer its focus back.
-      focusDrawer(parked)
-    } else if (!q && parked && untrack(entries).indexOf(parked.entry) < 0) setQlParked(null)
-  }
-
   setRouterHooks({
     async beforeEach(to) {
       const copy = await copyFor(to)
       if (copy !== true) return copy
-      if (quickLookFor(to)) return false
       // Silo with requests off has nothing to discover, only its issues.
       if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
     afterEach(to) {
-      quickLookAfter()
       if (to.path === '/home') {
         // The previous account's pages, kept alive in the back history, go once Home shows for the next.
         if (fresh) {
@@ -457,45 +383,6 @@ const Shell = (props) => {
       <NavBar show={chrome()} hidden={!store.navVisible} />
       <SeasonalTheme layer="follower" on={seasonalOn()} />
       <view id="overNav" width={1920} height={1080} />
-      {/* Quick Look's drawer. It holds focus while its title loads, so presses that land under the
-          drawer stay in it, and Back closes it. */}
-      <view>
-        <For each={drawers()}>
-          {(q) => (
-            <view
-              ref={(n) => {
-                q.node = n
-                if (untrack(ql) === q) n.setFocus()
-              }}
-              alpha={ql() === q ? 1 : 0}
-              width={1920}
-              height={1080}
-              onUp={() => true}
-              onDown={() => true}
-              onLeft={() => true}
-              onRight={() => true}
-              onEnter={() => true}
-              onBack={() => {
-                closeQuickLook()
-                return true
-              }}
-            >
-              <Details
-                id={q.id}
-                mediatype={q.mt}
-                server={q.server}
-                quickLook
-                parked={ql() !== q}
-                autoPlay={q.autoPlay}
-                resume={q.resume}
-                onAutoPlayed={() => (q.autoPlay = false)}
-                onQuickLookClose={closeQuickLook}
-                onQuickLookFull={quickLookFullPage}
-              />
-            </view>
-          )}
-        </For>
-      </view>
       <view>
         <Show when={overlay() === 'account'}>
           <AccountMenu ref={keep('account')} onAccountMenu={app.onAccountMenu} />

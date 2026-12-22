@@ -82,11 +82,6 @@ export const marqueeKickerNote = (type, { films = 0, albums = 0, items = 0, titl
 // Every season the server lists gets a tab, except those it says hold no episodes.
 export const marqueeSeasonTabs = (seasons) => (seasons || []).filter((s) => s.ChildCount !== 0)
 
-// Picks a season's episodes out of the whole show's, matching by season id, or by season number for
-// an episode filed without one. An episode with neither goes in no season.
-export const marqueeSeasonEpisodes = (all, season) =>
-  (all || []).filter((e) => (e.SeasonId ? e.SeasonId === season.Id : e.ParentIndexNumber != null && e.ParentIndexNumber === season.IndexNumber))
-
 const played = (e) => Boolean(e.UserData && e.UserData.Played)
 const started = (e) => Boolean(e.UserData && e.UserData.PlaybackPositionTicks > 0)
 
@@ -360,17 +355,4 @@ export const bulbAlpha = (i, head, count, chasing) => {
   }
   const isHead = behind >= 0 && behind < 1
   return { alpha: behind < 0 ? BULB_DIM : isHead ? 1 : BULB_LIT, head: isHead }
-}
-
-// A season or episode page opens as its show's page, on its season with it picked. Where to open
-// is kept here rather than in the route, and the show's page takes it once.
-let pendingOpen = null
-export const setMarqueeOpenOn = (on) => {
-  pendingOpen = on
-}
-export const takeMarqueeOpenOn = (seriesId) => {
-  const on = pendingOpen
-  if (!on || on.seriesId !== seriesId) return null
-  pendingOpen = null
-  return on
 }

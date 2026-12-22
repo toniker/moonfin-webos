@@ -1,43 +1,22 @@
 // Key arrangements for the in-app keyboard. Single characters type themselves,
 // multi character names are actions handled by the keyboard.
 
-const BOTTOM_ROW = ['123', '@', '.', 'SPACE', 'CURSORL', 'CURSORR', 'PASTE', 'IME', 'DONE'];
-
 const LOWER_QWERTY = [
 	['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
 	['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', "'"],
-	['SHIFT', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', 'BACKSPACE'],
-	BOTTOM_ROW
+	['SHIFT', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', 'BACKSPACE']
 ];
 
 const LOWER_AZERTY = [
 	['a', 'z', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
 	['q', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'm'],
-	['SHIFT', 'w', 'x', 'c', 'v', 'b', 'n', "'", ',', 'BACKSPACE'],
-	BOTTOM_ROW
+	['SHIFT', 'w', 'x', 'c', 'v', 'b', 'n', "'", ',', 'BACKSPACE']
 ];
 
 const LOWER_QWERTZ = [
 	['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p'],
 	['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', "'"],
-	['SHIFT', 'y', 'x', 'c', 'v', 'b', 'n', 'm', ',', 'BACKSPACE'],
-	BOTTOM_ROW
-];
-
-export const NUMERIC_LAYOUT = [
-	['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-	['!', '@', '#', '$', '%', '^', '&', '*', '(', ')'],
-	['-', '_', '=', '+', ';', ':', "'", '?', '/', 'BACKSPACE'],
-	['ABC', ',', '.', 'SPACE', 'CURSORL', 'CURSORR', 'PASTE', 'IME', 'DONE']
-];
-
-// Large targets for PINs and ports, arranged like a phone dialer.
-export const NUMBER_PAD_LAYOUT = [
-	['1', '2', '3'],
-	['4', '5', '6'],
-	['7', '8', '9'],
-	['.', '0', 'BACKSPACE'],
-	['CURSORL', 'CURSORR', 'DONE']
+	['SHIFT', 'y', 'x', 'c', 'v', 'b', 'n', 'm', ',', 'BACKSPACE']
 ];
 
 const LOWER_BY_VARIANT = {
@@ -46,17 +25,24 @@ const LOWER_BY_VARIANT = {
 	qwertz: LOWER_QWERTZ
 };
 
+export const NUMBER_PAD_LAYOUT = [
+	['1', '2', '3'],
+	['4', '5', '6'],
+	['7', '8', '9'],
+	['.', '0', 'BACKSPACE'],
+	['CURSORL', 'CURSORR', 'DONE']
+];
+
 const shiftKey = (key) => {
 	if (key.length > 1) return key;
 	if (key === "'") return '"';
 	return key.toUpperCase();
 };
 
+const lowerFor = (variant) => LOWER_BY_VARIANT[variant] || LOWER_QWERTY;
 const upperCache = {};
 
-export const lowerFor = (variant) => LOWER_BY_VARIANT[variant] || LOWER_QWERTY;
-
-export const upperFor = (variant) => {
+const upperFor = (variant) => {
 	const name = LOWER_BY_VARIANT[variant] ? variant : 'qwerty';
 	if (!upperCache[name]) {
 		upperCache[name] = lowerFor(name).map((row) => row.map(shiftKey));
@@ -66,7 +52,7 @@ export const upperFor = (variant) => {
 
 // The docked style is 12 cells a row, the mode rail, ten characters and an action.
 // A key repeated in neighboring cells is one key spanning them.
-const DOCKED_BOTTOM_ROW = ['IME', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'CURSORL', 'CURSORR', 'PASTE', 'DONE'];
+const DOCKED_BOTTOM_ROW = ['MODE_LOWER', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'SPACE', 'CURSORL', 'CURSORR', 'PASTE', 'DONE'];
 
 const dockedRows = (rows) => [
 	['MODE_LOWER', ...rows[0], 'BACKSPACE'],
@@ -77,8 +63,8 @@ const dockedRows = (rows) => [
 
 // The semicolon is left out to fit, and stays one hold away on the colon and comma.
 export const DOCKED_NUMERIC_LAYOUT = [
-	['MODE_LOWER', ...NUMERIC_LAYOUT[0], 'BACKSPACE'],
-	['MODE_UPPER', ...NUMERIC_LAYOUT[1], 'BACKSPACE'],
+	['MODE_LOWER', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'BACKSPACE'],
+	['MODE_UPPER', '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', 'BACKSPACE'],
 	['MODE_NUM', '-', '_', '=', '+', ':', "'", '?', '/', ',', '.', 'DONE'],
 	DOCKED_BOTTOM_ROW
 ];
@@ -177,17 +163,3 @@ export const REPEATABLE_KEYS = ['BACKSPACE', 'CURSORL', 'CURSORR'];
 
 // Space stretches, the labeled action keys get a little extra, and everything
 // else shares one unit. The number pad keeps every key the same size.
-export const keyUnitSpan = (key, uniform) => {
-	if (uniform) return 1;
-	if (key === 'SPACE') return 2.4;
-	if (key === '123' || key === 'ABC' || key === 'DONE' || key === 'IME') return 1.22;
-	return 1;
-};
-
-export const KEY_GAP_FACTOR = 0.1;
-
-export const maxRowSpan = (layout, uniform) => layout.reduce((widest, row) => {
-	const span = row.reduce((sum, key) => sum + keyUnitSpan(key, uniform), 0) +
-		(row.length - 1) * KEY_GAP_FACTOR;
-	return Math.max(widest, span);
-}, 0);

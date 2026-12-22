@@ -4,68 +4,31 @@ import { getFromStorage, saveToStorage } from '../services/storage.js'
 import { getMoonfinResolvedProfile, getMoonfinSettings, saveMoonfinProfile, moonfinPing } from '../services/seerrApi.js'
 import { getServerUrl, getApiKey, getServerType, getAuthHeader } from '../services/jellyfinApi.js'
 import serverLogger from '../services/serverLogger.js'
-import { defaultSettings } from '../context/defaultSettings.js'
+import { FIXED_SETTING_KEYS } from '../context/defaultSettings.js'
 import { normalizeRatingSources, ratingSourcesToServer } from '../utils/ratingSources.js'
-import { SEASONAL_DENSITIES, normalizeSeasonalTheme } from '../utils/seasonalEffects.js'
+import { normalizeSeasonalTheme } from '../utils/seasonalEffects.js'
 import { normalizeSeasonalHiddenHolidays, normalizeSeasonalRowCountry } from '../utils/seasonalRow.js'
 import { sharePending } from '../utils/sharePending.js'
 import { isPlexServer } from '../utils/plexUrls.js'
-import { isValidHexColor } from '../theme/themeSpec.js'
 import { blurFromServer } from '../utils/blurScale.js'
 import { resolveSortOrder } from '../utils/homeRowSorting.js'
-import { LEGACY_MEDIA_BAR_SOURCES, MEDIA_BAR_SORT_ORDERS, MEDIA_BAR_SOURCES, NEW_MOVIE_DAYS, NEW_RELEASE_DAYS } from '../utils/mediaBarNewRelease.js'
 import { DATE_FORMATS } from '../utils/dateFormat.js'
 import { DETAIL_ORIGINAL_TITLE_MODES, LIBRARY_ORIGINAL_TITLE_MODES } from '../utils/originalTitle.js'
 import { SUBTITLE_FONTS } from '../services/subtitleFonts.js'
-import {
-  hasSeenServerLayout,
-  homeRowIdFromServer,
-  homeRowIdToServer,
-  homeRowImageTypesFromServer,
-  homeRowImageTypesToServer,
-  homeRowsFromProfile,
-  rowImageTypeFromServer,
-  homeRowsToRowOrder,
-  homeRowsToSections,
-} from '../utils/homeLayout.js'
-import { decodeRowTypes, encodeRowTypes, readRowTypes, withRowTypesPatch, withServerFields } from '../utils/homeRowTypes.js'
 import * as settings from './settings.js'
-import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 
 const SERVER_TO_LOCAL = {
-  mediaBarMode: 'featuredBarStyle',
-  mediaBarItemCount: 'featuredItemCount',
-  mediaBarTrailerPreview: 'featuredTrailerPreview',
-  mediaBarAutoAdvance: 'autoAdvance',
-  mediaBarIntervalMs: 'autoAdvanceInterval',
-  mediaBarOpacity: 'mediaBarOverlayOpacity',
-  mediaBarContentType: 'featuredContentType',
-  mediaBarTrailerAudio: 'featuredTrailerMuted',
-  mediaBarExcludedGenres: 'excludedGenres',
   enableMultiServerLibraries: 'unifiedLibraryMode',
   seasonalSurprise: 'seasonalTheme',
-  detailsScreenBlur: 'backdropBlurDetail',
   browsingBlur: 'backdropBlurHome',
-  homeBackdropEnabled: 'showHomeBackdrop',
-  use24HourClock: 'clockDisplay',
-  focusColor: 'focusBorderColor',
   cardFocusExpansion: 'cardFocusZoom',
   watchedIndicator: 'watchedIndicatorBehavior',
   posterSize: 'homeRowsPosterSize',
-  homeImageUseSeriesImage: 'useSeriesThumbnails',
   mdblistShowRatingNames: 'showRatingLabels',
-  mdblistShowRatingBadges: 'showRatingBadges',
   homeRowsMdblistShowRatingNames: 'homeRowsShowRatingLabels',
-  homeRowsMdblistShowRatingBadges: 'homeRowsShowRatingBadges',
-  mediaBarMdblistShowRatingNames: 'mediaBarShowRatingLabels',
-  mediaBarMdblistShowRatingBadges: 'mediaBarShowRatingBadges',
   languageOverride: 'uiLanguage',
-  clockBehavior: 'showClock',
-  homeRowInfoOverlay: 'homeRowOverlay',
   autoplayNextEpisode: 'autoPlay',
   mediaSegmentCountdown: 'nextUpCountdownStyle',
-  defaultAudioLanguage: 'audioLanguage',
-  defaultSubtitleLanguage: 'subtitleLanguage',
   subtitlesTextWeight: 'subtitleBold',
   subtitlesHdrTextWeight: 'subtitleBoldHdr',
   subtitlesStrokeWidth: 'subtitleStrokeWidth',
@@ -82,7 +45,6 @@ const LOCAL_TO_SERVER = Object.fromEntries(Object.entries(SERVER_TO_LOCAL).map((
 
 // Older names still read on a pull but never pushed. The current name wins when both are there.
 const LEGACY_SERVER_KEYS = {
-  detailsBackdropBlur: 'detailsScreenBlur',
   DetailMetadataOrderTv: 'detailMetadataOrderTv',
   HiddenDetailMetadataTv: 'hiddenDetailMetadataTv',
   HiddenDetailSectionsTv: 'hiddenDetailSectionsTv',
@@ -100,27 +62,6 @@ const sameSyncedValue = (left, right) => {
   return keys.every((key) => sameSyncedValue(left[key], right[key]))
 }
 
-const normalizeHomeRowsStyle = (value) => {
-  if (value === 'classic') return 'v1'
-  if (value === 'modern') return 'v2'
-  return value === 'v1' || value === 'v2' || value === 'carousel' ? value : 'v2'
-}
-
-const DETAIL_STYLE_NAMES = { v1: 'classic', v2: 'modern', v3: 'spotlight', v4: 'nouveau', v5: 'minimalist', v6: 'stage', v7: 'premiere', v8: 'quickLook', v9: 'frost', v10: 'marquee' }
-const detailStyleFromServer = (value) =>
-  Object.prototype.hasOwnProperty.call(DETAIL_STYLE_NAMES, value)
-    ? value
-    : Object.keys(DETAIL_STYLE_NAMES).find((key) => DETAIL_STYLE_NAMES[key] === value)
-const normalizeDetailScreenStyle = (value) => detailStyleFromServer(value) || defaultSettings.detailScreenStyle
-
-const normalizeGuid = (id) => {
-  if (!id || typeof id !== 'string') return id
-  const raw = id.replace(/-/g, '')
-  if (raw.length !== 32) return id
-  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20)}`
-}
-const normalizeGuidArray = (arr) => (Array.isArray(arr) ? arr.map(normalizeGuid) : arr)
-
 // For choices the server names differently. This app's own names still read, since older builds
 // sent them.
 const words = (toServer) => {
@@ -132,7 +73,6 @@ const words = (toServer) => {
   return { toServer: (v) => toServer[v], fromServer: (v) => fromServer[v] }
 }
 
-const contentType = words({ both: 'both', movies: 'movies', tv: 'tvshows' })
 const rowSort = words({
   PlaylistOrder: 'playlistOrder', SortName: 'name', DateCreated: 'dateAdded', PremiereDate: 'premiereDate',
   OfficialRating: 'rating', Runtime: 'runtime', Random: 'random', CriticRating: 'criticRating', CommunityRating: 'communityRating',
@@ -159,15 +99,6 @@ const POSTER_SIZES_FROM_SERVER = { medium: 'default', extraLarge: 'xlarge' }
 const posterSizeFromServer = oneOf(['small', 'default', 'large', 'xlarge', 'grandparents']).fromServer
 const LIBRARY_POSTER_SIZES = ['small', 'medium', 'large', 'extraLarge']
 
-// The other clients sync the focus color by name and this app keeps the hex it stands for.
-const FOCUS_COLORS = {
-  white: '#ffffff', black: '#000000', gray: '#808080', darkBlue: '#003366', purple: '#6a0dad',
-  teal: '#008080', navy: '#000080', charcoal: '#36454f', brown: '#8b4513', darkRed: '#8b0000',
-  darkGreen: '#006400', slate: '#708090', indigo: '#4b0082', moonfinCyan: '#00a4dc',
-  neonPulseMagenta: '#ff2e92', eightBitGold: '#ffcd75',
-}
-const FOCUS_COLOR_NAMES = Object.keys(FOCUS_COLORS)
-
 // The plugin's admin defaults store an unset list as empty, which would hide every rating.
 const surfaceRatingSources = {
   toServer: ratingSourcesToServer,
@@ -181,46 +112,17 @@ const VALUE_CONVERSIONS = {
     toServer: (v) => POSTER_SIZES_TO_SERVER[v] || v,
     fromServer: (v) => posterSizeFromServer(POSTER_SIZES_FROM_SERVER[v] || v),
   },
-  clockDisplay: { toServer: (v) => v === '24-hour', fromServer: (v) => (v ? '24-hour' : '12-hour') },
   dateFormat: oneOf(DATE_FORMATS),
-  focusBorderColor: {
-    toServer: (v) => (v ? FOCUS_COLOR_NAMES.find((name) => FOCUS_COLORS[name] === v.toLowerCase()) : ''),
-    fromServer: (v) => {
-      if (v === '' || isValidHexColor(v)) return v
-      const name = FOCUS_COLOR_NAMES.find((key) => key.toLowerCase() === String(v).toLowerCase())
-      return name && FOCUS_COLORS[name]
-    },
-  },
-  featuredTrailerMuted: { toServer: (v) => !v, fromServer: (v) => !v },
-  mediaBarLibraryIds: { fromServer: normalizeGuidArray },
-  mediaBarCollectionIds: { fromServer: normalizeGuidArray },
-  featuredContentType: contentType,
-  mediaBarSourceType: {
-    fromServer: (v) => (MEDIA_BAR_SOURCES.includes(v) ? v : LEGACY_MEDIA_BAR_SOURCES.includes(v) ? 'random' : undefined),
-  },
-  mediaBarSortOrder: oneOf(MEDIA_BAR_SORT_ORDERS),
-  mediaBarNewReleaseDays: oneOf(NEW_RELEASE_DAYS),
-  mediaBarNewMovieDays: oneOf(NEW_MOVIE_DAYS),
   seasonalTheme: { fromServer: normalizeSeasonalTheme },
-  seasonalDensity: oneOf(SEASONAL_DENSITIES),
-  libraryStyle: oneOf(['classic', 'modern', 'docked']),
   libraryPosterSize: oneOf(LIBRARY_POSTER_SIZES),
   playlistPosterSize: oneOf(LIBRARY_POSTER_SIZES),
-  keyboardStyle: oneOf(['native', 'classic', 'glass', 'docked']),
-  seerrBadgeStyle: oneOf(['badge', 'banner']),
   mediaTypeBadgeBehavior: oneOf(['always', 'mixedRowsOnly', 'never']),
   seasonalRowCountry: { fromServer: normalizeSeasonalRowCountry },
   seasonalRowHiddenHolidays: { fromServer: normalizeSeasonalHiddenHolidays },
-  // A toggle here and a three way choice elsewhere. Anything but "never" shows a clock.
-  showClock: { toServer: (v) => (v ? 'always' : 'never'), fromServer: (v) => v !== 'never' },
-  nextUpTimeout: seconds,
-  // Both sides label an empty preference Auto, but the other clients store the word.
-  audioLanguage: { toServer: (v) => (v === '' ? 'auto' : v), fromServer: (v) => (v === 'auto' ? '' : v) },
   subtitleBold: subtitleWeight,
   subtitleBoldHdr: subtitleWeight,
   subtitleFont: oneOf(['', ...SUBTITLE_FONTS.map((font) => font.family)]),
   // This app predates the foreign mode and calls the flagged one default.
-  subtitleMode: { toServer: (v) => (v === 'default' ? 'flagged' : v), fromServer: (v) => (v === 'flagged' ? 'default' : v) },
   unpauseRewind: seconds,
   videoStartDelay: seconds,
   // The admin's default says shows.
@@ -233,33 +135,15 @@ const VALUE_CONVERSIONS = {
   subtitleLanguage: trackLanguage,
   fallbackAudioLanguage: trackLanguage,
   fallbackSubtitleLanguage: trackLanguage,
-  autoAdvanceInterval: seconds,
   mdblistRatingSources: { toServer: ratingSourcesToServer, fromServer: normalizeRatingSources },
   homeRowsMdblistRatingSources: surfaceRatingSources,
-  mediaBarMdblistRatingSources: surfaceRatingSources,
-  homeRowImageTypes: { toServer: homeRowImageTypesToServer, fromServer: homeRowImageTypesFromServer },
-  // Not homeRows, which is this app's row list. An unreadable value keeps the rows' own choices.
-  homeRowTypes: {
-    toServer: (v) => {
-      const rt = readRowTypes(v)
-      return rt ? encodeRowTypes(rt, homeRowIdToServer) : undefined
-    },
-    fromServer: (v) => decodeRowTypes(v, homeRowIdFromServer),
-  },
-  detailScreenStyle: { toServer: (v) => DETAIL_STYLE_NAMES[v], fromServer: detailStyleFromServer },
-  backdropBlurDetail: blurSetting,
   backdropBlurHome: blurSetting,
   detailOriginalTitleMode: oneOf(DETAIL_ORIGINAL_TITLE_MODES),
   libraryOriginalTitleMode: oneOf(LIBRARY_ORIGINAL_TITLE_MODES),
-  featuredBarStyle: oneOf(['moonfin', 'makd', 'bookshelf', 'gallery', 'banner', 'aya', 'off']),
-  homeRowsStyle: { fromServer: (v) => (['v1', 'v2', 'carousel', 'classic', 'modern'].includes(v) ? normalizeHomeRowsStyle(v) : undefined) },
-  calendarStyle: oneOf(['agenda', 'countdown']),
-  homeBackdropStyle: oneOf(['off', 'fullScreen', 'corner', 'top']),
-  detailsBackdropEnabled: oneOf([true, false]),
   detailExpandedTabs: oneOf([true, false]),
-  // homeRows is missing on purpose. The layout is two server fields that move together.
 }
 
+const FIXED_KEYS = new Set(FIXED_SETTING_KEYS)
 
 export const SYNCABLE_KEYS = [
   'mergeContinueWatchingNextUp',
@@ -271,19 +155,14 @@ export const SYNCABLE_KEYS = [
   'imdbTop250MoviesEnabled', 'imdbTop250TvShowsEnabled', 'imdbMostPopularMoviesEnabled',
   'imdbMostPopularTvShowsEnabled', 'imdbLowestRatedMoviesEnabled',
   'imdbRowsSortBy', 'imdbRowsSortOrder', 'tmdbRowsSortBy', 'tmdbRowsSortOrder', 'seerrRowsSortBy', 'seerrRowsSortOrder',
-  'featuredBarStyle', 'mediaBarRowPeek', 'featuredContentType', 'featuredItemCount',
-  'featuredTrailerPreview', 'featuredTrailerMuted', 'trailerVolume', 'mediaBarTrailerCaptions', 'unifiedLibraryMode', 'mergeLibrariesByType', 'seasonalTheme', 'seasonalDensity', 'seasonalFollower',
+  'trailerVolume', 'unifiedLibraryMode', 'mergeLibrariesByType', 'seasonalTheme',
   'seasonalRowEnabled', 'seasonalRowCountry', 'seasonalRowHiddenHolidays', 'seasonalRowAllYear',
   'showRatingLabels',
   'showRatingBadges',
   'homeRowsMdblistEnabled', 'homeRowsMdblistRatingSources', 'homeRowsTmdbEpisodeRatingsEnabled',
   'homeRowsShowRatingLabels', 'homeRowsShowRatingBadges',
-  'mediaBarMdblistEnabled', 'mediaBarMdblistRatingSources', 'mediaBarShowRatingLabels', 'mediaBarShowRatingBadges',
   'themeMusicEnabled', 'themeMusicVolume', 'themeMusicOnHomeRows',
-  'homeRowsImageType', 'homeRowImageTypes', 'showClock', 'clockDisplay', 'dateFormat',
-  'homeRowOverlay',
-  'excludedGenres',
-  'autoAdvance', 'autoAdvanceInterval',
+  'dateFormat',
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
   'displayStudiosRows', 'playlistsRowShowEpisodes',
   ...SORTED_ROWS.map((row) => `${row}SortBy`), ...SORTED_ROWS.map((row) => `${row}SortOrder`),
@@ -293,29 +172,25 @@ export const SYNCABLE_KEYS = [
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
   'autoPlay', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
   'replaceSkipOutroWithNextUp',
-  'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'detailsBackdropShuffle', 'detailsBackdropIntervalMs', 'backdropBlurHome', 'backdropBlurDetail',
-  'mediaBarSourceType', 'mediaBarSortOrder', 'mediaBarLibraryIds', 'mediaBarCollectionIds', 'mediaBarExternalLists',
-  'mediaBarNewReleaseBanner', 'mediaBarNewReleaseDays', 'mediaBarNewReleaseKinds', 'mediaBarNewMovieDays', 'mediaBarNewMovieDetail', 'mediaBarFollowedFirst',
-  'mediaBarOverlayColor', 'mediaBarOverlayOpacity',
-  'homeRows', 'homeRowsStyle', 'homeRowTypes', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
+  'detailsBackdropIntervalMs', 'backdropBlurHome',
+  'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize',
   'episodePreviewEnabled', 'mediaPreviewMode', 'previewAudioEnabled', 'previewVolume',
-  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'minimalistEpisodeDetails', 'hideHomeMediaDescription',
+  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'hideHomeMediaDescription',
   'hideHomeWatchProgress', 'hideHomeUnwatchedCount', 'mediaTypeBadgeBehavior',
   'personPageSortOption', 'personPageGroupItems',
-  'personalRatingStyle', 'personalRatingIntervals', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
-  'useDetailedSubHeadings', 'showMediaDetailsOnLibraryPage', 'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount', 'libraryStyle',
+  'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'playlistsGroupByType', 'groupItemsIntoCollections',
+  'useDetailedSubHeadings', 'showMediaDetailsOnLibraryPage', 'libraryCardTitles', 'libraryOriginalTitleMode', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount',
   'libraryPosterSize', 'playlistPosterSize',
-  'keyboardStyle',
   'videoStartDelay', 'cinemaModeEnabled', 'cinemaModeEpisodesEnabled', 'cinemaModeSkipEnabled',
-  'audioLanguage', 'fallbackAudioLanguage', 'preferDefaultAudioTrack', 'preferAudioDescription',
-  'subtitleLanguage', 'fallbackSubtitleLanguage', 'preferSdhSubtitles', 'preferTextSubtitles', 'preferExternalSubtitles', 'subtitleMode',
+  'fallbackAudioLanguage', 'preferDefaultAudioTrack', 'preferAudioDescription',
+  'fallbackSubtitleLanguage', 'preferExternalSubtitles',
   'quickSubtitleToggle', 'quickSubtitleToggleToast',
   'subtitleBold', 'subtitleBoldHdr', 'subtitleStrokeWidth', 'subtitleDropShadow', 'subtitleDropShadowIntensity',
   'subtitleDropShadowOffset', 'subtitleDropShadowBlur', 'subtitleFont',
   'assDirectPlay', 'enablePgsRendering',
-  'resumeSubtractDuration', 'unpauseRewind', 'skipBackLength', 'skipForwardLength', 'showChapterMarkers', 'showDescriptionOnPause',
-  'controlsHideDelay', 'hdrControlsDimming',
-  'maxVideoResolution', 'playerZoomMode', 'mediaSegmentAutoHide',
+  'resumeSubtractDuration', 'unpauseRewind', 'skipBackLength', 'showDescriptionOnPause',
+  'controlsHideDelay',
+  'playerZoomMode', 'mediaSegmentAutoHide',
   'exitConfirmation',
   'diagnosticLoggingEnabled', 'updateNotificationsEnabled',
   'uiLanguage',
@@ -323,16 +198,13 @@ export const SYNCABLE_KEYS = [
   'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical',
   'radarrCalendarShowDate', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo',
   'radarrCalendarHideDownloaded', 'sonarrCalendarHideDownloaded',
-  'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
-  'calendarStyle', 'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies',
+  'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges',
+  'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies',
   'calendarLibraryIds', 'calendarIncludeUnmonitored', 'calendarShowSpecials', 'calendarShowBadges', 'calendarColorBy',
   'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
   'showNextAirDate',
-  'oledMode', 'themeMusicLoop',
-  // Settings this app has no screen for ride along so another client's value survives.
-  'showCastButton',
+  'themeMusicLoop',
   'classicHomeRowsPadding', 'modernHomeRowsPadding',
-  'detailShowTechnicalDetails',
   'hideDetailsMediaDescriptionMovie', 'hideDetailsMediaDescriptionShow', 'hideDetailsMediaDescriptionSeason',
   'hideDetailsMediaDescriptionEpisode', 'hideDetailsMediaDescriptionBoxSet',
   'recommendationSystemSource', 'recommendationsApplyParentalRatingCap',
@@ -341,9 +213,8 @@ export const SYNCABLE_KEYS = [
   'detailButtonOrderTv', 'hiddenDetailButtonsTv', 'osdButtonOrderTv', 'hiddenOsdButtonsTv',
   'detailMetadataOrderTv', 'hiddenDetailMetadataTv',
   'hiddenDetailSectionsTv',
-  'focusBorderColor',
   'cardFocusZoom',
-]
+].filter((key) => !FIXED_KEYS.has(key))
 
 export const profileToLocal = (serverProfile) => {
   if (!serverProfile) return {}
@@ -362,14 +233,10 @@ export const profileToLocal = (serverProfile) => {
       local[localKey] = converted
     }
   }
-  // The old single switch stands in for the movie and episode switches until those are set.
   if (typeof local.hideDetailsMediaDescription === 'boolean') {
     if (local.hideDetailsMediaDescriptionMovie === undefined) local.hideDetailsMediaDescriptionMovie = local.hideDetailsMediaDescription
     if (local.hideDetailsMediaDescriptionEpisode === undefined) local.hideDetailsMediaDescriptionEpisode = local.hideDetailsMediaDescription
   }
-  // Continue Watching syncs on its own server key, while this app keeps it with the other rows.
-  const continueWatching = rowImageTypeFromServer(serverProfile.homeImageTypeContinueWatching)
-  if (continueWatching) local.homeRowImageTypes = { ...local.homeRowImageTypes, resume: continueWatching }
   // The TMDB and MDBList keys are read only and never pushed back.
   if (serverProfile.tmdbApiKey !== undefined && serverProfile.tmdbApiKey !== null) local.tmdbApiKey = serverProfile.tmdbApiKey
   if (serverProfile.mdblistApiKey !== undefined && serverProfile.mdblistApiKey !== null) local.mdblistApiKey = serverProfile.mdblistApiKey
@@ -384,7 +251,6 @@ export const localToProfile = (localSettings, keys) => {
   if (wanted) sorts.forEach((pair) => pair.forEach((key) => wanted.add(key)))
   const profile = {}
   for (const key of SYNCABLE_KEYS) {
-    if (key === 'homeRows') continue
     if (wanted && !wanted.has(key)) continue
     const value = localSettings[key]
     if (value === undefined || value === null) continue
@@ -398,17 +264,6 @@ export const localToProfile = (localSettings, keys) => {
   sorts.forEach(([by, order]) => {
     if (localSettings[order] !== undefined) profile[order] = rowSortOrder.toServer(resolveSortOrder(localSettings[by], localSettings[order]))
   })
-  // Sent even when unset, so a cleared Continue Watching doesn't come back from the server.
-  if (profile.homeRowImageTypes !== undefined) {
-    profile.homeImageTypeContinueWatching = localSettings.homeRowImageTypes.resume || ''
-  }
-  // Both layout fields or neither. homeRowOrder alone makes the server drop the stored
-  // homeSections, and before we've read the server's layout we can't preserve its plugin rows.
-  const sendsLayout = !wanted || wanted.has('homeRows')
-  if (sendsLayout && Array.isArray(localSettings.homeRows) && hasSeenServerLayout()) {
-    profile.homeSections = homeRowsToSections(localSettings.homeRows)
-    profile.homeRowOrder = homeRowsToRowOrder(localSettings.homeRows)
-  }
   return profile
 }
 
@@ -436,35 +291,11 @@ export const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
     const layer = firstWith(`${row}SortBy`)
     if (layer) resolved[`${row}SortOrder`] = layer[`${row}SortOrder`]
   })
-  const firstStored = (key) => {
-    const source = sources.find((s) => s && s[key] != null)
-    return source ? source[key] : undefined
-  }
-  const rowImageTypes = profileToLocal({
-    homeRowImageTypes: firstStored('homeRowImageTypes'),
-    homeImageTypeContinueWatching: firstStored('homeImageTypeContinueWatching'),
-  }).homeRowImageTypes
-  if (rowImageTypes) resolved.homeRowImageTypes = rowImageTypes
-  else delete resolved.homeRowImageTypes
-  // Core always sends its universal image type, which only applies with its override on. The row
-  // types carry All rows' own.
-  if (resolved.homeRowTypes && firstStored('homeRowsImageTypeOverride') === false) delete resolved.homeRowsImageType
   const tmdbLayer = firstWith('tmdbApiKey')
   if (tmdbLayer) resolved.tmdbApiKey = tmdbLayer.tmdbApiKey
   const mdblistLayer = firstWith('mdblistApiKey')
   if (mdblistLayer) resolved.mdblistApiKey = mdblistLayer.mdblistApiKey
 
-  // The first profile with any layout supplies all of it.
-  const enabledById = {
-    seasonal: resolved.seasonalRowEnabled === true,
-    mdblist_watching_now: resolved.mdblistWatchingNowEnabled === true,
-  }
-  let homeRows
-  for (const source of sources) {
-    homeRows = homeRowsFromProfile(source, enabledById)
-    if (homeRows !== undefined) break
-  }
-  if (homeRows !== undefined) resolved.homeRows = homeRows
   return resolved
 }
 
@@ -557,16 +388,10 @@ const pullFromServer = async (serverUrl, token) => {
     const hasServerValues =
       resolved.tmdbApiKey !== undefined || resolved.mdblistApiKey !== undefined || SYNCABLE_KEYS.some((key) => resolved[key] !== undefined)
     if (!hasServerValues) return pluginAnswered ? 'empty' : 'unavailable'
-    // A value the profile carries was chosen somewhere, so the setup wizard won't ask about it.
-    noteAnsweredSettings(SETUP_QUESTION_KEYS.filter((key) => resolved[key] !== undefined))
-
     const prev = settings.all()
-    // An older app only changes the old row style fields, so where they no longer say what the
-    // server's row types work out to, that change goes on top.
-    if (resolved.homeRowTypes) resolved.homeRowTypes = withServerFields(resolved.homeRowTypes, resolved, prev)
     const patch = {}
     for (const key of SYNCABLE_KEYS) {
-      const incoming = key === 'homeRowImageTypes' && resolved[key] ? { ...prev[key], ...resolved[key] } : resolved[key]
+      const incoming = resolved[key]
       if (incoming === undefined || unpushedKeys.has(key) || sameSyncedValue(incoming, prev[key])) continue
       // Changed here while the server's answer was on its way.
       if (prev[key] !== before[key] || comesFromHere(key, incoming, prev, resolved)) continue
@@ -574,16 +399,7 @@ const pullFromServer = async (serverUrl, token) => {
     }
     if (resolved.tmdbApiKey !== undefined && resolved.tmdbApiKey !== prev.tmdbApiKey) patch.tmdbApiKey = resolved.tmdbApiKey
     if (resolved.mdblistApiKey !== undefined && resolved.mdblistApiKey !== prev.mdblistApiKey) patch.mdblistApiKey = resolved.mdblistApiKey
-    const homeRowsStyle = normalizeHomeRowsStyle('homeRowsStyle' in patch ? patch.homeRowsStyle : prev.homeRowsStyle)
-    if (homeRowsStyle !== prev.homeRowsStyle) patch.homeRowsStyle = homeRowsStyle
-    else delete patch.homeRowsStyle
-    const detailScreenStyle = normalizeDetailScreenStyle('detailScreenStyle' in patch ? patch.detailScreenStyle : prev.detailScreenStyle)
-    if (detailScreenStyle !== prev.detailScreenStyle) patch.detailScreenStyle = detailScreenStyle
-    else delete patch.detailScreenStyle
-    // An old row field can differ from the server's and still work out to the row types already here.
-    // Applying that would draw the whole app again at every launch for nothing.
-    const result = withRowTypesPatch(prev, patch)
-    if (Object.keys(result).some((key) => !sameSyncedValue(result[key], prev[key]))) settings.update(patch, { silent: true })
+    if (Object.keys(patch).some((key) => !sameSyncedValue(patch[key], prev[key]))) settings.update(patch, { silent: true })
     return 'applied'
   } catch (e) {
     console.warn('[settingsSync] pull failed:', e.message)
@@ -693,17 +509,6 @@ export const loadSyncProfile = async () => {
   pendingPush = null
   forgetUnpushedMarks()
   const local = profileToLocal(resolved)
-  // As on a pull, an older app's change to the old row style fields goes on top of the row types,
-  // leaving out Core's universal image type while its override is off.
-  if (local.homeRowTypes) {
-    const fields = resolved.homeRowsImageTypeOverride === false ? { ...local, homeRowsImageType: undefined } : local
-    local.homeRowTypes = withServerFields(local.homeRowTypes, fields, settings.all())
-  }
-  const homeRows = homeRowsFromProfile(resolved, {
-    seasonal: local.seasonalRowEnabled === true,
-    mdblist_watching_now: local.mdblistWatchingNowEnabled === true,
-  })
-  if (homeRows !== undefined) local.homeRows = homeRows
   settings.update(local, { silent: true })
   applyLogging()
   return true

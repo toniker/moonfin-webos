@@ -16,18 +16,13 @@ import { getDeviceCapabilities, clearCapabilitiesCache } from '../../services/de
 import { NOTIFICATION_PREF_DEFAULTS, loadNotificationPrefs, setNotificationPref, subscribeNotificationPrefs } from '../../services/notificationPrefs.js'
 import { isWebOS } from '../../platform.js'
 import { isSignInPinEnabled, signInPinFor } from '../../utils/signInPin.js'
-import { beginRerun } from '../../utils/setupWizardGate.js'
-import { bareId } from '../../utils/libraryScopeRules.js'
-import { IMDB_PRESETS, TMDB_PRESETS } from '../../utils/externalHomeRows.js'
-import { NEW_RELEASE_KINDS, newReleaseKindsOf } from '../../utils/mediaBarNewRelease.js'
 import { RATING_SETTING_KEYS, ratingKey } from '../../utils/ratingSources.js'
 import { defaultSettings } from '../../context/defaultSettings.js'
 import { SCHEMA_BY_KEY, resolve } from './settingsSchema.js'
 import { LOADERS } from './screens/index.js'
-import { getNewReleaseKindOptions, getSubtitleLanguageOptions } from './settingsOptions.js'
+import { getSubtitleLanguageOptions } from './settingsOptions.js'
 import { MAX_SUBTITLE_DOWNLOAD_LANGUAGES } from '../../ui/components/modals/remoteSubtitleUtils.js'
 
-const pickedIds = (ids) => (Array.isArray(ids) ? ids.map(bareId).filter((id, i, all) => all.indexOf(id) === i) : [])
 const asOptions = (items) => items.map((item) => ({ value: item.Id, label: item.Name }))
 // Libraries new media can come from, so music and books aren't offered. Moonbase for Plex knows a
 // library by its bare section key.
@@ -56,36 +51,7 @@ const testResultLabel = (result) => {
     .join(' ')
 }
 const listOf = (value) => (Array.isArray(value) ? value : [])
-// A mixed library names no collection type, so the bar takes it for either kind. Folders and
-// recordings name none either, so they go out by name.
-const MEDIA_BAR_TYPES = ['movies', 'tvshows', '', 'mixed', 'unknown']
-const isMediaBarLibrary = (lib) => {
-  const name = String((lib && lib.Name) || '').trim().toLowerCase()
-  if (name === 'folders' || name === 'recordings') return false
-  return MEDIA_BAR_TYPES.indexOf(String((lib && lib.CollectionType) || '').trim().toLowerCase()) >= 0
-}
 const CALENDAR_LIBRARY_TYPES = ['movies', 'tvshows', 'mixed']
-
-const loadGenreNames = async () => {
-  const result = await api.getGenres()
-  const names = []
-  ;((result && result.Items) || []).forEach((item) => {
-    const name = ((item && item.Name) || '').trim()
-    if (name && names.indexOf(name) === -1) names.push(name)
-  })
-  return names
-}
-
-// A list that fails to load opens nothing.
-const openWhenLoaded = async (page, load, checklistOf) => {
-  let loaded
-  try {
-    loaded = await load()
-  } catch (err) {
-    return
-  }
-  page.openChecklist(checklistOf(loaded))
-}
 
 // Whether this viewer gets any poster labels here, so the switch shows only when it would do something.
 const readPosterLabels = async () => {
@@ -272,7 +238,6 @@ const makeActions = (page, data) => {
       push({ view: 'subcategory', categoryId, subcategoryId, label: resolve(sub.label, page.ctx), returnFocusTo })
     },
     openQrLink: (label, url, returnFocusTo) => push({ view: 'qrLink', label, url, returnFocusTo }),
-    openHomeRows: () => push({ view: 'homeRows', label: $L('Rows'), returnFocusTo: 'setting-homeRows' }),
     openDetailButtons: () => push({ view: 'buttonLayout', kind: 'detail', returnFocusTo: 'setting-detailButtons' }),
     openOsdButtons: () => push({ view: 'buttonLayout', kind: 'osd', returnFocusTo: 'setting-osdButtons' }),
     openDetailMetadata: () => push({ view: 'buttonLayout', kind: 'metadata', returnFocusTo: 'setting-detailMetadata' }),
@@ -318,60 +283,6 @@ const makeActions = (page, data) => {
         onSave: (picked) => settings.set('subtitleDownloadLanguages', picked),
         returnFocusTo: 'setting-subtitleDownloadLanguages',
       }),
-    // Stored as a comma list in a set order, so the same picks always read the same.
-    openNewReleaseKinds: () =>
-      checklist({
-        title: $L('Labels'),
-        options: getNewReleaseKindOptions(),
-        picked: newReleaseKindsOf(s().mediaBarNewReleaseKinds),
-        onSave: (picked) => settings.set('mediaBarNewReleaseKinds', NEW_RELEASE_KINDS.filter((kind) => picked.indexOf(kind) >= 0).join(',')),
-        returnFocusTo: 'setting-mediaBarNewReleaseKinds',
-      }),
-    openMediaBarLibraries: () =>
-      openWhenLoaded(page, async () => (((await api.getAllLibraries()) || {}).Items || []).filter(isMediaBarLibrary), (libraries) => ({
-        title: $L('Source Libraries'),
-        options: asOptions(libraries),
-        picked: pickedIds(s().mediaBarLibraryIds),
-        sortByLabel: true,
-        onSave: (picked) => settings.update({ mediaBarLibraryIds: picked }),
-        returnFocusTo: 'setting-sourceLibraries',
-      })),
-    openMediaBarCollections: () =>
-      openWhenLoaded(page, async () => ((await api.getCollections(500, 'SortName', 'Ascending')) || {}).Items || [], (collections) => ({
-        title: $L('Source Collections'),
-        options: asOptions(collections),
-        picked: pickedIds(s().mediaBarCollectionIds),
-        sortByLabel: true,
-        onSave: (picked) => settings.update({ mediaBarCollectionIds: picked }),
-        returnFocusTo: 'setting-sourceCollections',
-      })),
-    // The picks only say where the bar draws from, so saving them leaves the source type alone.
-    openMediaBarExternalLists: () => {
-      const tmdb = !!(data.seerr.pluginInfo && data.seerr.pluginInfo.tmdbAvailable === true)
-      const lists = [
-        ...IMDB_PRESETS.map((preset) => ({ Id: preset.type, Name: preset.title })),
-        ...(tmdb ? TMDB_PRESETS.map((preset) => ({ Id: preset.id, Name: preset.title })) : []),
-        ...listOf(s().customHomeRows).map((row) => ({ Id: row.id, Name: row.name })),
-      ]
-      checklist({
-        title: $L('External Lists'),
-        options: asOptions(lists),
-        picked: listOf(s().mediaBarExternalLists),
-        sortByLabel: true,
-        onSave: (picked) => settings.update({ mediaBarExternalLists: picked }),
-        returnFocusTo: 'setting-sourceExternalLists',
-      })
-    },
-    // Earlier builds stored the names lowercased, so a stored name ticks the genre it matches.
-    openExcludedGenres: () =>
-      openWhenLoaded(page, loadGenreNames, (names) => ({
-        title: $L('Excluded Genres'),
-        options: names.map((name) => ({ value: name, label: name })),
-        picked: listOf(s().excludedGenres).map((genre) => names.find((name) => name.toLowerCase() === String(genre).toLowerCase()) || genre),
-        sortByLabel: true,
-        onSave: (picked) => settings.update({ excludedGenres: picked }),
-        returnFocusTo: 'setting-excludedGenres',
-      })),
     openCalendarLibraries: () =>
       checklist({
         title: $L('Libraries'),
@@ -415,10 +326,6 @@ const makeActions = (page, data) => {
           page.refresh()
         })
         .catch(() => {})
-    },
-    runSetupAgain: () => {
-      beginRerun()
-      page.$router.to('/setup')
     },
     // The language reaches the server on a debounce, so the reload waits for it.
     changeLanguage: async (locale) => {

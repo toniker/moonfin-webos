@@ -5,12 +5,10 @@ import { shellApp } from '../../../state/shell/shellState.js'
 import { routeForLibrary } from '../../../state/libraryRoutes.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { goHome } from '../library/goHome.js'
-import { browseRefresh } from '../../../state/browseCache.js'
 import { librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { libraryIcon } from '../../../utils/libraryLook.js'
 
 export const navVisibility = (store) => {
-  const s = store.settingsVersion >= 0 ? settings.all() : {}
   const seerr = store.seerrAvailable || store.seerrName ? seerrState() : seerrState()
   const libraries = store.libraries || []
 
@@ -19,7 +17,7 @@ export const navVisibility = (store) => {
     showSeerr: !!(seerr.enabled || seerr.issuesOnly),
     navLibraries,
     seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
-    showClock: s.showClock !== false,
+    showClock: settings.get('showClock') !== false,
   }
 }
 
@@ -50,10 +48,8 @@ export const openEntry = (nav, entry) => {
     if (app) app.openAccount()
     return
   }
-  // Home from Home refreshes the media bar and goes nowhere, and the other pages reopen only when
-  // they aren't already showing.
+  // Selecting the current page returns focus without reopening it.
   if (entry.route && nav.$router.currentRoute && nav.$router.currentRoute.path === entry.route) {
-    if (entry.route === '/home') browseRefresh({ newMediaBar: true })
     focusActivePage()
     return
   }

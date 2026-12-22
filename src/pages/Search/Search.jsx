@@ -1008,7 +1008,7 @@ export default function Search(props) {
         </view>
       </view>
       <view x={left()} y={80 + musicTop()} width={1920 - left()} height={168} colorTop={rgba(theme().page, 0.98)} colorBottom={rgba(theme().page, 0)} />
-      <view ref={(n) => (self = n)} x={fieldX()} y={FIELD.y + musicTop()}>
+      <view ref={(n) => (self = n)} x={fieldX()} y={FIELD.y + musicTop()} width={FIELD.w} height={FIELD.h}>
         <view>
           <For each={focusGlow()}>
             {(g) => <view width={FIELD.w} height={FIELD.h} borderRadius={FIELD.h / 2} color={theme().page} shadow={g} alpha={fieldLit() ? 1 : 0} />}

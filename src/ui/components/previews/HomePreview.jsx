@@ -19,14 +19,14 @@ import { keyed, sameFields } from '../library/pageKit.js'
 import { previewPalette } from './palette.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { SAMPLE_RATINGS, ratedSample } from './sampleRatings.js'
-import { RING, newOut, rowsColumn, peekRow, navbarFallback, homeRowsFallback } from './homeLayout.js'
+import { newOut, rowsColumn, peekRow, navbarFallback, homeRowsFallback } from './homeLayout.js'
 import { COVER, borderOf, coverAt, lineCount } from './kit.js'
 
 // The Home previews on the 960 by 540 design screen, by [pick].kind:
 // - home: the navbar where it's set over the rows, with the backdrop Home would draw. [pick]
 //   carries railOpen, focusCard and atUiScale, and [homeRows] Home's own rows.
-// - rows: the rows screen with pick.modern, focusFirst and carousel (left out it follows Row Type).
-//   pick.ground draws the screen's background, which a media bar laying rows over itself doesn't.
+// - rows: the home rows with pick.modern, focusFirst and carousel (left out it follows Row Type).
+//   pick.ground draws the screen's background.
 // - peek: Home's first row (pick.row) from pick.top down.
 // - navOnly: the navbar alone, for one of the app's own screens drawn under it.
 const ROWS_TOP = 46
@@ -135,11 +135,6 @@ export default function HomePreview(props) {
   const pills = keyed(() => lay().pills, byK, sameFields)
   const panels = keyed(() => lay().panels, byK, sameFields)
   const labels = keyed(() => lay().labels, byK, sameFields)
-  // The focused card on the TV's full size screen, where the seasonal follower sits.
-  const heldCard = createMemo(() => {
-    const r = lay().rings[0]
-    return r ? { left: (column().x + r.x + RING) * 2, top: (column().y + r.y + RING) * 2, width: (r.w - 2 * RING) * 2, height: (r.h - 2 * RING) * 2 } : null
-  })
   const bandBox = () => lay().band || { x: 0, y: 0, w: 0, h: 0 }
   const bandTexts = keyed(() => {
     const b = lay().band
@@ -403,7 +398,6 @@ export default function HomePreview(props) {
           <view>
             <Show when={kind() === 'home' && live() && !!p().seasonal}>
               <SeasonalTheme layer="particles" on prefs={props.s} />
-              <SeasonalTheme layer="follower" on prefs={props.s} held={heldCard()} />
             </Show>
           </view>
         </view>

@@ -3,8 +3,6 @@
 // onChange, and Enter (or the IME's Done) closes it as submitted. Back, the IME's Cancel, Up, Down,
 // the VKB closing or the input losing focus close it without. onClose(submitted, key) says which,
 // with 'up' or 'down' when an arrow closed it.
-import * as settings from '../../../state/settings.js'
-
 const BACK = [461, 10009, 27, 65385]
 const DONE = [13, 65376]
 // The remote's voice prompt closes the VKB and takes the page's focus while it listens, then types what it heard into
@@ -15,8 +13,8 @@ const SETTLE_MS = 800
 let el = null
 let session = null
 
-// Keyboard Style set to Native hands every field to the TV's keyboard.
-export const usesNativeKeyboard = () => settings.get('keyboardStyle') === 'native'
+// The platform input remains available explicitly, but is no longer a keyboard style.
+export const usesNativeKeyboard = () => false
 
 const stageScale = () => {
   const canvas = typeof document !== 'undefined' && document.querySelector('canvas')

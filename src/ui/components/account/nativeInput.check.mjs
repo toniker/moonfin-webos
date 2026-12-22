@@ -42,7 +42,8 @@ const runTimers = () => {
   due.forEach((fn) => fn())
 }
 
-const { openNativeInput } = await import('./nativeInput.js')
+const { openNativeInput, usesNativeKeyboard } = await import('./nativeInput.js')
+assert.equal(usesNativeKeyboard(), false)
 const open = () => {
   const log = { text: [], closed: null }
   openNativeInput({ onChange: (t) => log.text.push(t), onClose: (submitted) => (log.closed = { submitted }) })

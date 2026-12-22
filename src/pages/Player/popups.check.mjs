@@ -8,7 +8,7 @@ const p = createPopups(() => clock)
 const intro = { type: 'intro', start: 60 * T, end: 120 * T }
 const outro = { type: 'outro', start: 900 * T, end: 960 * T }
 const segments = { list: [intro, outro], creditsStart: 900 * T }
-const base = { introAction: 'ask', outroAction: 'ask', nextUpBehavior: 'extended', autoPlay: true, nextUpTimeout: 7 }
+const base = { introAction: 'ask', outroAction: 'ask', nextUpBehavior: 'disabled', autoPlay: true, nextUpTimeout: 30, replaceSkipOutroWithNextUp: false }
 const at = (sec, s = base, hasNext = true) => p.check(sec * T, { segments, runTicks: 1000 * T, hasNext, s })
 
 assert.equal(at(10).prompt, null)
@@ -41,20 +41,22 @@ assert.equal(at(61).prompt, null, "a seek into the segment doesn't offer it")
 clock = 5000
 assert.equal(at(62).prompt, null, 'nor once the hold is over')
 
-// The outro keeps its own prompt, and the card waits for it until its auto hide runs out.
+// Next Up replaces the outro prompt as soon as credits begin, regardless of retired preferences.
 p.reset()
-const end = { ...base, nextUpTimeout: 30 }
-const atEnd = (sec) => p.check(sec * T, { segments: { list: [{ type: 'outro', start: 950 * T, end: 1000 * T }], creditsStart: 950 * T }, runTicks: 1000 * T, hasNext: true, s: end })
-assert.equal(atEnd(951).prompt.type, 'outro')
-assert.equal(atEnd(975).nextUp, false, 'no card over the prompt')
-p.lapse()
-const over = atEnd(976)
-assert.equal(over.nextUp, true, 'the card comes up once the prompt lapsed')
-assert.equal(over.prompt, null, 'and clears it')
-assert.equal(over.countdown, 24)
+const atEnd = (sec, hasNext = true) => p.check(sec * T, {
+  segments: { list: [{ type: 'outro', start: 950 * T, end: 1000 * T }], creditsStart: 950 * T },
+  runTicks: 1000 * T,
+  hasNext,
+  s: base,
+})
+assert.equal(atEnd(951).prompt, null)
+assert.equal(atEnd(951).nextUp, true, 'the Next Up card replaces the outro prompt')
+assert.equal(atEnd(951).countdown, null, 'the countdown starts at the fixed 10-second window')
+p.reset()
+assert.equal(atEnd(951, false).prompt.type, 'outro', 'an outro prompt remains when there is no next item')
 
 p.reset()
-assert.equal(at(990).nextUp, false)
+assert.equal(at(990).nextUp, true, 'the card replaces the outro skip prompt')
 const near = at(995)
 assert.equal(near.nextUp, true)
 assert.equal(near.countdown, 5)
@@ -65,19 +67,34 @@ assert.equal(at(996).nextUp, true, 'a rewind out of the window brings it back')
 assert.equal(at(500).nextUp, false, 'with autoplay a seek back takes it down')
 assert.equal(at(996, base, false).nextUp, false, 'no next item, no card')
 p.reset()
-assert.equal(at(996, { ...base, nextUpBehavior: 'disabled' }).nextUp, false)
+assert.equal(at(996, { ...base, nextUpBehavior: 'disabled' }).nextUp, true, 'retired disabled preference is ignored')
 
-p.reset()
-const manual = { ...base, autoPlay: false }
-assert.equal(at(960, manual).nextUp, false)
-const early = at(975, manual)
+const timeout = createPopups(() => clock)
+const withoutOutro = (sec) => timeout.check(sec * T, {
+  segments: null,
+  runTicks: 1000 * T,
+  hasNext: true,
+  s: { autoPlay: true, nextUpTimeout: 30, nextUpBehavior: 'disabled' },
+})
+assert.equal(withoutOutro(990).nextUp, false, 'the fixed window is 10 seconds, not the retired timeout')
+assert.equal(withoutOutro(991).countdown, 9)
+
+const manual = createPopups(() => clock)
+const manualAt = (sec) => manual.check(sec * T, {
+  segments: null,
+  runTicks: 1000 * T,
+  hasNext: true,
+  s: { autoPlay: false },
+})
+assert.equal(manualAt(960).nextUp, false)
+const early = manualAt(975)
 assert.equal(early.nextUp, true, 'without autoplay the card shows for the last 30 seconds')
 assert.equal(early.countdown, null)
-assert.equal(at(500, manual).nextUp, true, 'and stays up after a seek back')
+assert.equal(manualAt(500).nextUp, true, 'and stays up after a seek back')
 
-// Replacing the outro: no prompt, the card at the credits, or the next one straight away on Auto Skip.
+// With auto-skip, replacing the outro still advances once at the credits.
 p.reset()
-const replace = { ...base, replaceSkipOutroWithNextUp: true }
+const replace = base
 const credits = at(901, replace)
 assert.equal(credits.prompt, null)
 assert.equal(credits.nextUp, true)

@@ -2,12 +2,10 @@ import { onMount } from 'solid-js'
 import Ring from '../ui/components/Ring.jsx'
 import { rawTheme } from '../ui/components/account/look.js'
 import { startedRestore } from '../state/auth.js'
-import { getFromStorage } from '../services/storage.js'
-import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { enterApp } from '../state/shell/gate.js'
 import { router } from '../app/router.js'
 
-// Restores the saved session, then goes on through the PIN and setup gates to Home, or to sign-in,
+// Restores the saved session, then goes on through the PIN gate to Home, or to sign-in,
 // which opens on who's watching when there's a known server. With `resume` the account is already
 // signed in (a switch from the account menu) and only the gates run, which also gives Home a fresh
 // start when the switch began on Home.
@@ -36,10 +34,6 @@ export default function Startup(props) {
       await enterApp(router)
       return
     }
-    // Read off the raw blob before defaults fill it in. A key present there was chosen by someone,
-    // so the setup wizard skips the question it answers.
-    const stored = await getFromStorage('settings').catch(() => null)
-    if (stored) noteAnsweredSettings(SETUP_QUESTION_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(stored, key)))
     let signedIn = false
     try {
       signedIn = await startedRestore()

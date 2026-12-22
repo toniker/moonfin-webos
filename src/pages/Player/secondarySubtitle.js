@@ -1,5 +1,5 @@
-// The second subtitle track: which tracks qualify, what gets remembered per item, the lines due
-// at a moment, and the steps of its settings.
+// The second subtitle track: which tracks qualify, what gets remembered per item, and the lines
+// due at a moment.
 import $L from '../../services/i18n.js'
 import { languageMatches } from '../../utils/audioLanguage.js'
 import { sortSubtitleStreams } from '../../utils/trackLabels.js'
@@ -9,22 +9,6 @@ const SECONDARY_DELAY_LIMIT_SECONDS = 5
 const TICKS_PER_SECOND = 10000000
 
 export const DEFAULT_SECONDARY_OFFSET = 8
-export const SECONDARY_OFFSET_MAX = 40
-const SECONDARY_OFFSET_STEP = 2
-export const SECONDARY_SIZE_MIN = 16
-export const SECONDARY_SIZE_MAX = 144
-const SECONDARY_SIZE_STEP = 4
-
-export const getSecondarySubtitleColorOptions = () => [
-  { value: '', label: $L('Default') },
-  { value: '#ffffff', label: $L('White') },
-  { value: '#ffff00', label: $L('Yellow') },
-  { value: '#00ff00', label: $L('Green') },
-  { value: '#00ffff', label: $L('Cyan') },
-  { value: '#0000ff', label: $L('Blue') },
-  { value: '#ff00ff', label: $L('Magenta') },
-  { value: '#ff0000', label: $L('Red') },
-]
 
 // A text track the server can't pull out of the file has no lines to fetch.
 export const isSecondaryEligible = (stream) =>
@@ -99,18 +83,3 @@ export const secondaryCueText = (events, ticks, delaySeconds = 0) => {
 }
 
 export const offsetLabel = (offset) => (offset ? `${offset > 0 ? '+' : ''}${offset.toFixed(1)}s` : $L('None'))
-
-// Left and Right step a setting of the second track. Until it's set, the size follows the first track's.
-export const stepSecondarySetting = (s, key, dir, primarySize) => {
-  if (key === 'secondarySubtitleColor') {
-    const colors = getSecondarySubtitleColorOptions()
-    const at = Math.max(0, colors.findIndex((c) => c.value === s.secondarySubtitleColor))
-    return colors[(at + dir + colors.length) % colors.length].value
-  }
-  if (key === 'secondarySubtitleSize') {
-    const size = s.secondarySubtitleSize > 0 ? s.secondarySubtitleSize : primarySize
-    return Math.max(SECONDARY_SIZE_MIN, Math.min(SECONDARY_SIZE_MAX, size + dir * SECONDARY_SIZE_STEP))
-  }
-  const offset = s.secondarySubtitleOffset != null ? s.secondarySubtitleOffset : DEFAULT_SECONDARY_OFFSET
-  return Math.max(0, Math.min(SECONDARY_OFFSET_MAX, offset + dir * SECONDARY_OFFSET_STEP))
-}

@@ -49,21 +49,6 @@ export const frostSegments = (pieces = {}, {about = false} = {}) => [
 	about && (pieces.facts || pieces.streaming || pieces.chips) && 'about'
 ].filter(Boolean);
 
-// The season numbers the shown season comes from. The show's seasons stand in until the Episodes tab
-// loads the episodes, so the Extras tab already knows which season's extras to add.
-export const frostSeasonNumbers = (episodeNumbers, seasons) =>
-	episodeNumbers.length ? episodeNumbers : seasons.map((s) => s.IndexNumber).filter((n) => n != null).sort((a, b) => a - b);
-
-// The season shown: the one picked, else the one the viewer is in, else the first that isn't
-// Specials.
-export const frostSeason = (numbers, picked, ownSeason, nextUpSeason) => {
-	if (!numbers.length) return null;
-	const current = picked ?? ownSeason ?? nextUpSeason;
-	if (numbers.indexOf(current) >= 0) return current;
-	const first = numbers.find((number) => number > 0);
-	return first ?? numbers[0];
-};
-
 // How many tiles each tab sets across a row. Overview and Details aren't grids.
 export const FROST_COLUMNS = {items: 7, episodes: 1, seasons: 1, cast: 5, chapters: 3, extras: 3, related: 7, collections: 7, seerr: 7};
 

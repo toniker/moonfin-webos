@@ -13,8 +13,6 @@ import { airsText } from '../../utils/calendarEntries.js'
 import EpisodeBrowser from '../../ui/components/player/EpisodeBrowser.jsx'
 import QueueBrowser from '../../ui/components/player/QueueBrowser.jsx'
 import TrackModal from '../../ui/components/player/TrackModal.jsx'
-import SecondarySettings from '../../ui/components/player/SecondarySettings.jsx'
-import SubtitleSettings from '../../ui/components/player/SubtitleSettings.jsx'
 import OffsetOverlay from '../../ui/components/player/OffsetOverlay.jsx'
 import PlaybackInfo from '../../ui/components/player/PlaybackInfo.jsx'
 import PlaybackStatsOverlay from '../../ui/components/player/PlaybackStatsOverlay.jsx'
@@ -45,7 +43,7 @@ import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
 import { router } from '../../app/router.js'
-import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
+import { applyResumeRewind, skipBackSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
 import { formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
 import { directPlayAudio, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
@@ -65,21 +63,19 @@ import { getVideoDisplayAspectRatio } from './aspectRatioUtils.js'
 import { resolveSubtitleStyleSettings, getSubtitleFontPx, getAssFontScale } from '../../utils/subtitleConstants.js'
 import { drawSubtitles, pictureData } from './subtitleCanvas.js'
 import { languageMatches, languageTag } from '../../utils/audioLanguage.js'
-import { createPopups } from './popups.js'
+import { createPopups, NEXT_UP_TIMEOUT_SECONDS } from './popups.js'
 import { findNextAirDate } from './nextAirDate.js'
 import { createStreamReconnect } from './streamReconnect.js'
 import * as bitmapSubs from './bitmapSubs.js'
 import { describeAudioStream, describeSubtitleStream, describeVideoStream, describeVideoSupport } from './playbackLog.js'
 import {
   clampSecondaryDelay,
-  getSecondarySubtitleColorOptions,
   isSecondaryEligible,
   offsetLabel,
   restoreSecondaryIndex,
   secondaryCandidates,
   secondaryCueText,
   secondarySelection,
-  stepSecondarySetting,
 } from './secondarySubtitle.js'
 import { SLEEP_TIMER_MINUTES, createSleepTimer } from './sleepTimer.js'
 import { buildSubtitleTimeline } from './subtitleTimeline.js'
@@ -114,13 +110,15 @@ const SILO_RENEWAL_CHECK_MS = 15000
 const PAUSED_BACKGROUND_EXIT_MS = 15000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
 const CINEMA_SHOW_SECONDS = 10
+const FORWARD_SEEK_SECONDS = 25
+const HDR_CONTROLS_DIMMING = 20
 // How long Wait for ASS/SSA holds the start, and how long the fetch indicator waits on an ASS track.
 const ASS_READY_WAIT = 15000
 const ASS_FETCH_INDICATOR_LIMIT = 180000
 // A subtitle the server answers right away doesn't flash the indicator.
 const FETCH_SHOW_DELAY_MS = 500
 // The modals the remote's Subtitles button owns.
-const SUBTITLE_KINDS = ['subs', 'subSlot', 'secSubs', 'download', 'subOffset', 'secOffset', 'secAppearance', 'subSettings', 'subSync']
+const SUBTITLE_KINDS = ['subs', 'subSlot', 'secSubs', 'download', 'subOffset', 'secOffset', 'subSync']
 // Each modal over the player, with the component that draws it.
 const MODALS = {
   audio: 'track',
@@ -129,8 +127,6 @@ const MODALS = {
   subSlot: 'track',
   secSubs: 'track',
   sleep: 'track',
-  secAppearance: 'secSettings',
-  subSettings: 'subSettings',
   subOffset: 'offset',
   secOffset: 'offset',
   episodes: 'episodes',
@@ -186,9 +182,6 @@ export default function Player(props) {
     sleepOn: false,
     offsetShown: 0,
     offsetTimeline: null,
-    secSizeShown: 44,
-    secOffsetShown: 8,
-    secColorLabel: '',
     error: '',
     reconnecting: '',
     loading: true,
@@ -319,8 +312,7 @@ export default function Player(props) {
   const nextUpShown = () => s.nextUp && !s.osd && s.panel === 'none' && !s.dialog
   const osdShown = () => s.osd && !s.loading && s.panel === 'none' && s.dialog !== 'still' && !s.error
   const osdDim = () => {
-    const dim = s.hdr ? Number(settings.get('hdrControlsDimming')) || 0 : 0
-    return dim > 0 ? 1 - dim / 100 : 1
+    return s.hdr ? 1 - HDR_CONTROLS_DIMMING / 100 : 1
   }
   const osdBtns = createMemo(() =>
     osdButtons(
@@ -344,19 +336,17 @@ export default function Player(props) {
       settings.all() || {}
     )
   )
-  // The six time slots, each set by its own setting (playbackTimeAboveLeft and the rest).
+  // The C5 layout keeps the remaining time above right and the end time below center.
   const osdSlots = createMemo(() => {
     const st = settings.all() || {}
     const args = { position: shownPosition(), duration: s.dur, clockDisplay: st.clockDisplay, timeOffsetHours: st.timeOffsetHours }
-    const slot = (key) => formatPlaybackTimeSlot({ slot: st[key], ...args })
     return {
-      above: [slot('playbackTimeAboveLeft'), slot('playbackTimeAboveCenter'), slot('playbackTimeAboveRight')],
-      below: [slot('playbackTimeBelowLeft'), slot('playbackTimeBelowCenter'), slot('playbackTimeBelowRight')],
+      above: ['', '', formatPlaybackTimeSlot({ slot: 'timeRemaining', ...args })],
+      below: ['', formatPlaybackTimeSlot({ slot: 'endsAt', ...args }), ''],
     }
   })
   const osdMarks = createMemo(() => {
-    const st = settings.all() || {}
-    if (!st.showChapterMarkers || !(s.dur > 0)) return []
+    if (!(s.dur > 0)) return []
     return chapterMarkerPositions(s.chapterList, s.dur * 1000).map((ms) => ({ key: String(ms), x: (ms / (s.dur * 1000)) * 1872 }))
   })
   // Details' picks for the feature. After its first start only the version is kept, so coming back to it doesn't
@@ -949,7 +939,7 @@ export default function Player(props) {
   // Cinema Mode's Skip button is up as each trailer starts and gone after ten seconds of it playing, so a
   // pause holds it. Right brings it back, Back puts it away, and Fast Forward skips whether it shows or not.
   function cinemaActive() {
-    return s.preroll && settings.get('cinemaModeSkipEnabled') === true && !!my.list[my.listPos + 1] && s.dur > CINEMA_SHOW_SECONDS
+    return s.preroll && !!my.list[my.listPos + 1] && s.dur > CINEMA_SHOW_SECONDS
   }
   function updateCinema(t) {
     if (my.cinemaWanted) {
@@ -1004,11 +994,8 @@ export default function Player(props) {
       s.nextCard = {
         title: n.Name || '',
         pill: seasonEpisodeCode(n),
-        image: getImageUrl((my.item && my.item._serverUrl) || getServerUrl(), n.Id, 'Primary', { maxWidth: 400, quality: 80 }),
-        minimal: settings.get('nextUpBehavior') === 'minimal',
         airs: '',
-        markers: [],
-        timeout: settings.get('nextUpTimeout') != null ? settings.get('nextUpTimeout') : 7,
+        timeout: NEXT_UP_TIMEOUT_SECONDS,
       }
       s.nextCount = countdown
       s.nextUp = true
@@ -1039,10 +1026,7 @@ export default function Player(props) {
     s.nextCard = {
       title: a.title,
       pill: episodeCode(a.seasonNumber, a.episodeNumber),
-      image: '',
-      minimal: settings.get('nextUpBehavior') === 'minimal',
       airs: airsText(a.date, new Date(), settings.get('dateFormat')),
-      markers: [],
       timeout: 0,
     }
     s.nextCount = null
@@ -1051,8 +1035,7 @@ export default function Player(props) {
     s.panel = 'none'
     s.osd = false
     focusRef('nextup', 'nextup')
-    const secs = settings.get('nextUpTimeout') != null ? settings.get('nextUpTimeout') : 7
-    if (secs > 0) my.airTimer = later(() => closeAirDate(), secs * 1000)
+    my.airTimer = later(() => closeAirDate(), NEXT_UP_TIMEOUT_SECONDS * 1000)
     return true
   }
   function closeAirDate() {
@@ -1520,19 +1503,6 @@ export default function Player(props) {
     if (s.panel === 'subOffset') s.offsetTimeline = buildSubtitleTimeline(my.cues || bitmapSubs.assEvents(), my.pos, my.subDelay)
     else if (s.panel === 'secOffset') s.offsetTimeline = buildSubtitleTimeline(my.secEvents, my.pos, my.secDelay)
   }
-  // The second track's settings stay on this device, settings sync never sends them.
-  function onSecondaryStep(key, dir) {
-    settings.set(key, stepSecondarySetting(settings.all(), key, dir, s.subSize))
-    applySubtitleStyle()
-    fillSecondarySettings()
-  }
-  function fillSecondarySettings() {
-    const st = settings.all()
-    const colors = getSecondarySubtitleColorOptions()
-    s.secSizeShown = s.secSize
-    s.secOffsetShown = st.secondarySubtitleOffset
-    s.secColorLabel = (colors.find((c) => c.value === st.secondarySubtitleColor) || colors[0]).label
-  }
   function slotLabel(index) {
     const stream = index != null && ((my.info && my.info.subtitleStreams) || []).find((x) => x.index === index)
     return stream ? stream.displayTitle || stream.language || $L('Subtitle') : $L('None')
@@ -1739,7 +1709,7 @@ export default function Player(props) {
     stopSleepTicker()
     s.panel = 'none'
     showOsd()
-    // Focus goes back to what opened the modal. The subtitle picker's Offset, Appearance and Download rows are
+    // Focus goes back to what opened the modal. The subtitle picker's Offset and Download rows are
     // gone by then, so focus lands on play and pause.
     if (my.lostFocus) {
       my.lostFocus = false
@@ -1766,7 +1736,7 @@ export default function Player(props) {
           .concat(cancelRows),
       })
     } else if (kind === 'subs') {
-      // Right from a track jumps to Appearance and Left to Offset.
+      // Left from a track jumps to its offset controls.
       track.open({ title: $L('Subtitle Track'), rows: subtitleRows() })
       refreshSyncStatus()
     } else if (kind === 'subSlot') {
@@ -1787,7 +1757,6 @@ export default function Player(props) {
           [
             { divider: true },
             { id: 'offset', label: $L('Offset'), detail: offsetLabel(my.secDelay) },
-            { id: 'appearance', label: $L('Appearance') },
           ],
           cancelRows
         ),
@@ -1805,11 +1774,6 @@ export default function Player(props) {
       if (armed != null) my.sleepTick = every(() => sleepFooter(), 1000)
     } else if (kind === 'subSync') {
       openSyncPanel()
-    } else if (kind === 'secAppearance') {
-      fillSecondarySettings()
-      refs.secSettings.open()
-    } else if (kind === 'subSettings') {
-      refs.subSettings.open(my.isHdr)
     } else if (kind === 'secOffset' || kind === 'subOffset') {
       s.offsetShown = kind === 'subOffset' ? my.subDelay : my.secDelay
       refs.offset.open()
@@ -1841,13 +1805,12 @@ export default function Player(props) {
     return [{ divider: true }, { id: 'cancel', label: $L('Cancel'), dimmed: true }]
   }
   function subtitleRows() {
-    const jump = { left: 'offset', right: 'appearance' }
+    const jump = { left: 'offset' }
     const streams = sortSubtitleStreams(my.info.subtitleStreams || [], settings.get('preferExternalSubtitles') === true)
     return [{ id: -1, label: $L('None'), selected: my.subIndex === -1, ...jump }].concat(
       streams.map((st, i) => ({ ...subtitleRow(st, i), selected: st.index === my.subIndex, ...jump })),
       [{ divider: true }, { id: 'offset', label: $L('Offset'), detail: offsetLabel(my.subDelay) }],
       syncTarget() ? [{ id: 'sync', label: $L('Sync to audio') }] : [],
-      [{ id: 'appearance', label: $L('Appearance') }],
       s.itemId ? [{ id: 'download', label: $L('Download subtitles...'), detail: $L('Search using OpenSubtitles') }] : [],
       cancelRowList()
     )
@@ -1965,7 +1928,7 @@ export default function Player(props) {
   function onTrackRow(id) {
     const kind = s.panel
     if (id === 'cancel') return closePanel()
-    if (kind === 'subs' && (id === 'offset' || id === 'sync' || id === 'appearance' || id === 'download')) my.lostFocus = true
+    if (kind === 'subs' && (id === 'offset' || id === 'sync' || id === 'download')) my.lostFocus = true
     if (kind === 'subs' && id === 'offset') return openPanel('subOffset')
     // The row can outlive what it was for (the track changed, or Silo stopped allowing it), and then the picker
     // only loses it.
@@ -1979,11 +1942,9 @@ export default function Player(props) {
       else if (my.syncShown && id === 'syncReset') my.syncShown.reset()
       return null
     }
-    if (kind === 'subs' && id === 'appearance') return openPanel('subSettings')
     if (kind === 'subs' && id === 'download') return openPanel('download')
     if (kind === 'subSlot') return openPanel(id === 'secondary' ? 'secSubs' : 'subs')
     if (kind === 'secSubs' && id === 'offset') return openPanel('secOffset')
-    if (kind === 'secSubs' && id === 'appearance') return openPanel('secAppearance')
     closePanel()
     if (kind === 'audio') selectAudio(id)
     else if (kind === 'subs') selectSubtitle(id)
@@ -2248,7 +2209,7 @@ export default function Player(props) {
       seekBy(-skipBackSeconds(settings.all()))
     } else if (action === 'forward') {
       dropScrub()
-      seekBy(skipForwardSeconds(settings.all()))
+      seekBy(FORWARD_SEEK_SECONDS)
     } else if (action === 'next') playNextNow()
     // Nothing is queued behind a video, so Previous restarts it.
     else if (action === 'prevTrack') {
@@ -2985,23 +2946,6 @@ export default function Player(props) {
       <view>
         <Show when={trackShown()}>
           <TrackModal ref={(n) => (refs.track = n)} onTrackRow={onTrackRow} />
-        </Show>
-      </view>
-      <view>
-        <Show when={pageIs('secAppearance')}>
-          <SecondarySettings
-            ref={(n) => (refs.secSettings = n)}
-            size={s.secSizeShown}
-            offset={s.secOffsetShown}
-            colorLabel={s.secColorLabel}
-            onSecondaryStep={onSecondaryStep}
-            closePanel={closePanel}
-          />
-        </Show>
-      </view>
-      <view>
-        <Show when={pageIs('subSettings')}>
-          <SubtitleSettings ref={(n) => (refs.subSettings = n)} applySubtitleStyle={applySubtitleStyle} closePanel={closePanel} />
         </Show>
       </view>
       <view>

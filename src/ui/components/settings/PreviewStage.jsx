@@ -4,7 +4,6 @@ import { previewPalette } from '../previews/palette.js'
 import { getPreviewItems, subscribePreviewItems, ensurePreviewItemsLoaded } from '../previews/previewData.js'
 import { DESIGN_W } from '../previews/kit.js'
 import HomePreview from '../previews/HomePreview.jsx'
-import MediaBarPreview from '../previews/MediaBarPreview.jsx'
 import DetailPreview from '../previews/DetailPreview.jsx'
 import PlayerPreview from '../previews/PlayerPreview.jsx'
 import KeyboardPreview from '../previews/KeyboardPreview.jsx'
@@ -12,7 +11,7 @@ import ScreenPreview from '../previews/ScreenPreview.jsx'
 import { cornerMask } from '../previews/cornerMask.js'
 import { over } from './look.js'
 
-// The stage both the settings live preview and the setup wizard draw on: one 960 by 540 screen
+// The stage the settings live preview draws on: one 960 by 540 screen
 // from previews/ scaled into [w] by [h] at [x], [y]. [pick] says which (previews/scenePick.js),
 // [settings] stand in for the saved ones, [tried] goes over them, and [homeRows] are Home's own
 // rows for the scenes that draw them.
@@ -43,9 +42,6 @@ export default function PreviewStage(props) {
           <Switch>
             <Match when={kind() === 'home' || kind() === 'rows'}>
               <HomePreview s={s()} items={items()} pick={p()} homeRows={rows()} />
-            </Match>
-            <Match when={kind() === 'mediaBar'}>
-              <MediaBarPreview s={s()} t={t()} items={items()} mode={p().mode} homeRows={rows()} focusKey={p().focusKey} />
             </Match>
             <Match when={kind() === 'details'}>
               <DetailPreview s={s()} t={t()} items={items()} variant={p().variant} focusKey={p().focusKey} />

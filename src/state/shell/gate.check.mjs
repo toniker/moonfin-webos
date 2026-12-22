@@ -16,8 +16,6 @@ const STUBS = {
     export const signInPinStillUnlocked = async () => false
     export const verifyServerPin = async () => globalThis.__verdict
     ${noop(['removeServerPin', 'removeServerPinFor', 'setServerPin'])}`,
-  'utils/setupWizardGate.js': `export const shouldRun = async () => false
-    export const deferThisLaunch = () => {}`,
   'state/settings.js': `const values = (globalThis.__settings = {})
     export const all = () => values
     export const update = (changes) => Object.assign(values, changes)`,

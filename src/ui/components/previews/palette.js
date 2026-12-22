@@ -2,7 +2,6 @@
 // value included), as '#rrggbbaa'. Radii are [topLeft, topRight, bottomRight, bottomLeft] for `rounded`.
 import { glassTheme } from '../../../theme/themeRegistry.js'
 import { isValidHexColor } from '../../../theme/themeSpec.js'
-import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
 import { navPillLook, navSurfaceFill, navSurfacePanel } from '../../theme.js'
 import { lc, hex2 } from '../../themeColor.js'
@@ -16,13 +15,11 @@ let lastKey = null
 let last = null
 
 export const previewPalette = (s) => {
-  const key = [s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity].join('|')
+  const key = [s.oledMode, s.focusBorderColor].join('|')
   if (key === lastKey && last) return last
   const theme = applyOledMode(glassTheme, s.oledMode)
   const c = theme.colors
   const b = theme.borders
-  const overlayHex = resolveOverlayColor(s.mediaBarOverlayColor) || '#6B7280'
-  const overlayOpacity = Math.min(100, Math.max(0, Number(s.mediaBarOverlayOpacity != null ? s.mediaBarOverlayOpacity : 50))) / 100
   const navbarOverlay = '#00000080'
   const cycle = theme.navColorCycle || []
   const radius = corners(b.cardRadius)
@@ -44,8 +41,6 @@ export const previewPalette = (s) => {
     scrimA: (a) => withAlpha(c.scrim, a),
     backgroundA: (a) => withAlpha(c.background, a),
     surfaceA: (a) => withAlpha(c.surface, a),
-    overlayA: (a) => withAlpha(overlayHex, a * overlayOpacity),
-    makdA: (a) => withAlpha(makdTint(overlayHex), a * overlayOpacity),
     // The rail backs onto the navbar color, and the top bar fills by the theme's navSurface (ui/theme.js).
     // The top pill fills and borders as the real one does, frosted under glass.
     navbarRail: navbarOverlay,

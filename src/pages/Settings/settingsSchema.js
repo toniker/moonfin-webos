@@ -9,10 +9,10 @@ import {ratingKey} from '../../utils/ratingSources.js';
 import {effectivePersonalRatingIntervals, fractionalRatings, normalizeRatingStyle} from '../../utils/personalRating.js';
 import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFonts.js';
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
-import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
 import {notificationChoicesKept} from '../../services/notificationPrefs.js';
 import {browseRefresh} from '../../state/browseCache.js';
+import {FIXED_SETTING_KEYS} from '../../context/defaultSettings.js';
 
 // Merging changes which libraries exist, so every screen listing them reloads them.
 const toggleMergeLibraries = (settings, setSetting) => {
@@ -23,11 +23,9 @@ const toggleMergeLibraries = (settings, setSetting) => {
 import {
 	getAccentColorOptions,
 	getAudioLanguageOptions,
-	getAutoAdvanceIntervalOptions,
 	getAutoLoginOptions,
 	getBitrateOptions,
 	getBlurOptions,
-	getContentTypeOptions,
 	getControlsHideDelayOptions,
 	getDetailOriginalTitleModeOptions,
 	getDetailScreenStyleOptions,
@@ -35,15 +33,11 @@ import {
 	getDetailButtonsMaxVisibleOptions,
 	getDetailsOpacityOptions,
 	getEnabledRatingSourcesSummary,
-	getFeaturedBarStyleOptions,
-	getFeaturedItemCountOptions,
 	getGenresRowItemFilterOptions,
 	getHomeRowSortOptions, getPlaylistCollectionSortOptions, getStudioSortOptions,
 	getHomeBackdropStyleOptions,
 	getLibraryStyleOptions,
 	getDateFormatOptions,
-	getMediaBarSortOrderOptions,
-	getMediaBarSourceOptions,
 	getMediaPreviewModeOptions,
 	getModernCardTransitionSpeedOptions,
 	getImageTypeOptions,
@@ -51,9 +45,6 @@ import {
 	getMaxResolutionOptions,
 	getMediaSegmentActionOptions,
 	getMediaSegmentAutoHideOptions,
-	getNewReleaseDaysOptions,
-	getNewMovieDaysOptions,
-	getNewReleaseKindOptions,
 	getNextUpBehaviorOptions,
 	getNextUpCountdownStyleOptions,
 	getContinueWatchingDefaultActionOptions,
@@ -61,7 +52,6 @@ import {
 	getOledModeOptions,
 	getSeerrBadgeStyleOptions,
 	getMediaTypeBadgeOptions,
-	getOverlayColorOptions,
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
 	getPersonalRatingStyleOptions,
@@ -71,7 +61,6 @@ import {
 	getPosterSizeOptions,
 	getRecommendationSystemSourceOptions,
 	getResumeRewindOptions,
-	getSeasonalDensityOptions,
 	getSeasonalThemeOptions,
 	getSeekStepOptions,
 	getServerSortOptions,
@@ -140,13 +129,9 @@ export const KIND = {
 
 export const resolve = (value, ctx) => (typeof value === 'function' ? value(ctx) : value);
 
-// Home rows and the media bar each get their own copy of the details page ratings rows,
-// with the keys prefixed by the surface. The media bar only shows movies and series, so it
-// has no episode ratings.
-const ratingsRows = (prefix, rowWhen) => {
+// Home rows get their own copy of the details page ratings rows.
+const ratingsRows = (prefix) => {
 	const key = (name) => ratingKey(prefix, name);
-	const labelsWhen = prefix === 'mediaBar' ? whenMediaBarRatingLabels : null;
-	const badgesWhen = prefix === 'mediaBar' ? whenMediaBarRatingBadges : null;
 	const rows = [
 		{kind: KIND.SECTION, id: key('ratings'), label: () => $L('Ratings')},
 		{kind: KIND.TOGGLE, key: key('mdblistEnabled'), label: () => $L('Additional Ratings'), desc: () => $L('Show MDBList and TMDB ratings'), icon: 'star'},
@@ -158,9 +143,9 @@ const ratingsRows = (prefix, rowWhen) => {
 			icon: 'reorder',
 			action: (ctx) => ctx.actions.openRatingSources(prefix)
 		},
-		prefix !== 'mediaBar' && {kind: KIND.TOGGLE, key: key('tmdbEpisodeRatingsEnabled'), label: () => $L('Episode Ratings'), desc: () => $L('Show ratings on individual episodes'), icon: 'stars'},
-		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label', when: labelsWhen},
-		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style', when: badgesWhen},
+		{kind: KIND.TOGGLE, key: key('tmdbEpisodeRatingsEnabled'), label: () => $L('Episode Ratings'), desc: () => $L('Show ratings on individual episodes'), icon: 'stars'},
+		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label'},
+		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style'},
 		{
 			kind: KIND.NAV,
 			id: key('resetRatings'),
@@ -172,7 +157,7 @@ const ratingsRows = (prefix, rowWhen) => {
 			action: (ctx) => ctx.actions.resetRatingsSettings(prefix)
 		}
 	].filter(Boolean);
-	return rowWhen ? rows.map((row) => ({...row, when: row.when || rowWhen})) : rows;
+	return rows;
 };
 
 // The focus id the row carries once it's drawn, which is what a search result focuses
@@ -209,19 +194,8 @@ const getNewMediaScopeOptions = () => [
 const whenCalendar = (ctx) => ctx.seerr.pluginInfo?.calendarAvailable === true;
 const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
 // The style the media bar is drawn as.
-const drawnBarStyle = (s) => s.featuredBarStyle || 'moonfin';
 // Playlist pages go to Modern unless the picked style draws them itself.
 const whenModernTabs = (ctx) => pickScreen({type: 'Playlist', style: ctx.settings.detailScreenStyle, has: () => true}) === 'v2';
-// Aya, Bookshelf and Off draw no ratings, so their media bar has nothing for these to change.
-const whenMediaBarRatings = (ctx) => ['moonfin', 'makd', 'gallery', 'banner'].includes(drawnBarStyle(ctx.settings));
-// The Moonfin and MakD bars draw the overlay, and so do a theme's own cards on any bar.
-const whenMediaBarOverlay = (ctx) => ['moonfin', 'makd'].includes(drawnBarStyle(ctx.settings));
-// MakD and Banner draw their ratings without labels or badges, and Gallery without badges, so those
-// switches do nothing there.
-const whenMediaBarRatingLabels = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBarStyle(ctx.settings)) >= 0;
-const whenMediaBarRatingBadges = (ctx) => drawnBarStyle(ctx.settings) === 'moonfin';
-// Banner and Bookshelf never play a trailer.
-const whenMediaBarTrailers = (ctx) => ['banner', 'bookshelf'].indexOf(drawnBarStyle(ctx.settings)) < 0;
 const whenTrickplay = (ctx) => isTrickplayOn(ctx.settings);
 const whenPassthrough = (ctx) => ctx.settings.audioPassthroughMode === 'manual';
 // The platforms where the app can be told to accept a certificate the device refuses
@@ -232,8 +206,6 @@ const whenBackdropCycling = (ctx) => ctx.settings.detailsBackdropEnabled !== fal
 // TrueHD only reaches a receiver while something may bitstream, in auto and manual mode alike
 const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled' && !ctx.settings.downmixToStereo;
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
-
-const countLabel = (count) => $L('{count} selected').replace('{count}', String(count));
 
 const unreadLabel = (count) => {
 	if (!count) return $L('Nothing unread');
@@ -248,7 +220,7 @@ const pickedLabels = (picked, options, emptyLabel) => {
 	return labels.length > 0 ? labels.join(', ') : emptyLabel;
 };
 
-export const SETTINGS_SCHEMA = [
+const ALL_SETTINGS_SCHEMA = [
 	{
 		id: 'account',
 		label: () => $L('Account'),
@@ -416,7 +388,7 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'navigation', label: () => $L('Navigation')},
 					{kind: KIND.SECTION, id: 'layout', label: () => $L('Layout')},
-					{kind: KIND.NAV, id: 'homeScreen', label: () => $L('Home Screen'), desc: () => $L('Rows, media bar, looks, and external sources'), icon: 'home', action: (ctx) => ctx.actions.openScreen('appearance', 'homeScreen', 'setting-homeScreen')},
+					{kind: KIND.NAV, id: 'homeScreen', label: () => $L('Home Screen'), desc: () => $L('Home rows, appearance, and external sources'), icon: 'home', action: (ctx) => ctx.actions.openScreen('appearance', 'homeScreen', 'setting-homeScreen')},
 					{kind: KIND.NAV, id: 'libraries', label: () => $L('Libraries'), desc: () => $L('Library visibility, order, and library pages'), icon: 'video_library', action: (ctx) => ctx.actions.openScreen('appearance', 'libraries', 'setting-libraries')},
 					{kind: KIND.NAV, id: 'detailsPage', label: () => $L('Details Page'), desc: () => $L('Layout, buttons, sections, ratings, and theme music'), icon: 'article_outlined', action: (ctx) => ctx.actions.openScreen('appearance', 'detailsPage', 'setting-detailsPage')},
 					{kind: KIND.OPTION, key: 'focusBorderColor', label: () => $L('Focus Border Color'), options: getAccentColorOptions, fallback: () => $L('Theme Default'), icon: 'border_color'},
@@ -438,12 +410,10 @@ export const SETTINGS_SCHEMA = [
 				icon: 'home',
 				menu: false,
 				label: () => $L('Home Screen'),
-				description: () => $L('Rows, media bar, looks, and external sources'),
+				description: () => $L('Home rows, appearance, and external sources'),
 				rows: [
 					{kind: KIND.SECTION, id: 'contents', label: () => $L('Contents')},
-					{kind: KIND.NAV, id: 'homeRows', label: () => $L('Rows'), desc: () => $L('Turn rows on or off, change their order and pick how each one looks'), icon: 'list', keywords: () => [$L('Row Type'), $L('Carousel'), $L('Modern'), $L('Classic'), $L('Image Type'), $L('Details')], action: (ctx) => ctx.actions.openHomeRows()},
 					{kind: KIND.NAV, id: 'rowOptions', label: () => $L('Row Options'), desc: () => $L('Sorting and content for each row'), icon: 'tune', action: (ctx) => ctx.actions.openScreen('appearance', 'rowOptions', 'setting-rowOptions')},
-					{kind: KIND.NAV, id: 'mediaBar', label: () => $L('Media Bar'), desc: () => $L('Featured content, appearance'), icon: 'featured_play_list', action: (ctx) => ctx.actions.openScreen('appearance', 'mediaBar', 'setting-mediaBar')},
 					{kind: KIND.SECTION, id: 'looks', label: () => $L('Looks')},
 					{kind: KIND.OPTION, key: 'modernCardTransitionSpeed', label: () => $L('Modern Cards Transition Speed'), desc: () => $L('Adjusts animation speed when expanding focused modern cards'), options: getModernCardTransitionSpeedOptions, fallback: () => $L('Fast'), icon: 'auto_awesome_motion_outlined', when: (ctx) => anyRowIs(rowTypesOf(ctx.settings), (kind) => kind !== 'classic')},
 					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle !== 'v1' ? $L('Row Padding') : $L('Modern Row Padding')), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle !== 'v1' || mixesSpacing(ctx.settings))},
@@ -538,97 +508,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'displayStudiosRows', label: () => $L('Display Studio Row'), desc: () => $L('Show Studio row in Home Sections.'), icon: 'business'},
 					{kind: KIND.OPTION, key: 'studiosRowSortBy', label: () => $L('Studio Row Sorting'), desc: () => $L('Sort the Studio row by name or at random.'), options: getStudioSortOptions, fallback: () => $L('Name'), icon: 'sort_by_alpha', value: (ctx) => studioRowSortBy(ctx.settings.studiosRowSortBy), when: (ctx) => ctx.settings.displayStudiosRows},
 					{kind: KIND.OPTION, key: 'studiosRowSortOrder', label: () => $L('Sort Order'), desc: () => $L('Choose Ascending or Descending sort order.'), options: getSortOrderOptions, fallback: () => $L('Auto'), icon: 'swap_vert', when: (ctx) => ctx.settings.displayStudiosRows}
-				]
-			},
-			{
-				id: 'mediaBar',
-				clean: true,
-				icon: 'featured_play_list',
-				menu: false,
-				parent: 'homeScreen',
-				label: () => $L('Media Bar'),
-				description: () => $L('Featured content, appearance'),
-				rows: [
-					{kind: KIND.SECTION, id: 'mediaBarGeneral', label: () => $L('General')},
-					{kind: KIND.OPTION, key: 'featuredBarStyle', label: () => $L('Media Bar Style'), desc: () => $L('Choose between various media bar styles, or turn the media bar off'), options: getFeaturedBarStyleOptions, fallback: () => $L('Moonfin'), icon: 'featured_play_list', padded: true},
-					{kind: KIND.TOGGLE, key: 'mediaBarRowPeek', label: () => $L('Peek Home Rows'), desc: () => $L('Show the top half of the first row along the bottom of the media bar'), icon: 'vertical_align_bottom', when: (ctx) => ['banner', 'off'].indexOf(drawnBarStyle(ctx.settings)) < 0},
-					{kind: KIND.OPTION, key: 'featuredContentType', label: () => $L('Content Type'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'category', padded: true},
-					{kind: KIND.OPTION, key: 'featuredItemCount', label: () => $L('Item Count'), options: getFeaturedItemCountOptions, fallback: () => $L('10 items'), icon: 'format_list_numbered', padded: true},
-					{kind: KIND.OPTION, key: 'mediaBarSortOrder', label: () => $L('Sort Order'), desc: () => $L('Order in which selected media bar slides are displayed'), options: getMediaBarSortOrderOptions, fallback: () => $L('Source Default'), icon: 'sort', keywords: () => ['sort', 'order', 'random', 'date added', 'release date', 'newest', 'oldest'], padded: true},
-					{kind: KIND.OPTION, key: 'mediaBarOverlayColor', label: () => $L('Overlay Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette', when: whenMediaBarOverlay},
-					{kind: KIND.SLIDER, key: 'mediaBarOverlayOpacity', label: () => $L('Overlay Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity', when: whenMediaBarOverlay},
-					{kind: KIND.SECTION, id: 'mediaSources', label: () => $L('Media Sources')},
-					{kind: KIND.OPTION, key: 'mediaBarSourceType', label: () => $L('Source'), options: getMediaBarSourceOptions, fallback: () => $L('Random'), icon: 'source', keywords: () => ['random', 'recently added', 'recently released', 'newest', 'new seasons', 'new episodes', 'new movies'], padded: true},
-					{
-						kind: KIND.NAV,
-						id: 'sourceLibraries',
-						label: () => $L('Source Libraries'),
-						desc: (ctx) => (Array.isArray(ctx.settings.mediaBarLibraryIds) && ctx.settings.mediaBarLibraryIds.length > 0
-							? countLabel(ctx.settings.mediaBarLibraryIds.length)
-							: $L('None selected')),
-						icon: 'folder',
-						chevron: false,
-						action: (ctx) => ctx.actions.openMediaBarLibraries()
-					},
-					{
-						kind: KIND.NAV,
-						id: 'sourceCollections',
-						label: () => $L('Source Collections'),
-						desc: (ctx) => (Array.isArray(ctx.settings.mediaBarCollectionIds) && ctx.settings.mediaBarCollectionIds.length > 0
-							? countLabel(ctx.settings.mediaBarCollectionIds.length)
-							: $L('None selected')),
-						icon: 'collections_bookmark',
-						chevron: false,
-						action: (ctx) => ctx.actions.openMediaBarCollections()
-					},
-					{
-						kind: KIND.NAV,
-						id: 'sourceExternalLists',
-						label: () => $L('External Lists'),
-						desc: (ctx) => (Array.isArray(ctx.settings.mediaBarExternalLists) && ctx.settings.mediaBarExternalLists.length > 0
-							? countLabel(ctx.settings.mediaBarExternalLists.length)
-							: $L('None selected')),
-						icon: 'public',
-						chevron: false,
-						action: (ctx) => ctx.actions.openMediaBarExternalLists(),
-						when: whenPlugin
-					},
-					{
-						kind: KIND.NAV,
-						id: 'excludedGenres',
-						label: () => $L('Excluded Genres'),
-						desc: (ctx) => (Array.isArray(ctx.settings.excludedGenres) && ctx.settings.excludedGenres.length > 0
-							? countLabel(ctx.settings.excludedGenres.length)
-							: $L('None excluded')),
-						icon: 'label_off',
-						chevron: false,
-						action: (ctx) => ctx.actions.openExcludedGenres()
-					},
-					{kind: KIND.SECTION, id: 'mediaBarNewReleases', label: () => $L('New Releases')},
-					{kind: KIND.TOGGLE, key: 'mediaBarNewReleaseBanner', label: () => $L('New Release Banner'), desc: () => $L('Flag new series, seasons, episodes and movies.'), icon: 'new_releases_outlined', keywords: () => ['new season', 'new episode', 'new movie', 'badge']},
-					{
-						kind: KIND.NAV,
-						id: 'mediaBarNewReleaseKinds',
-						label: () => $L('Labels'),
-						bubble: (ctx) => pickedLabels(newReleaseKindsOf(ctx.settings.mediaBarNewReleaseKinds), getNewReleaseKindOptions(), $L('None selected')),
-						icon: 'label_outline',
-						keywords: () => ['new movie', 'new season', 'new episode', 'new series'],
-						when: (ctx) => ctx.settings.mediaBarNewReleaseBanner !== false,
-						action: (ctx) => ctx.actions.openNewReleaseKinds()
-					},
-					{kind: KIND.OPTION, key: 'mediaBarNewReleaseDays', label: () => $L('New Episode Window'), desc: () => $L('How long after an episode airs it still counts as new.'), options: getNewReleaseDaysOptions, fallback: () => $L('30 days'), icon: 'date_range', padded: true},
-					{kind: KIND.OPTION, key: 'mediaBarNewMovieDays', label: () => $L('New Movie Window'), desc: () => $L('How long a movie stays new after it comes out. Theatrical movies often reach servers a while after their release, so give it longer than for episodes.'), options: getNewMovieDaysOptions, fallback: () => $L('120 days'), icon: 'event_outlined', keywords: () => ['new movie'], padded: true},
-					{kind: KIND.TOGGLE, key: 'mediaBarNewMovieDetail', label: () => $L('Show Tagline'), desc: () => $L("Under New Movie, show the movie's tagline. With none, the label stays on its own."), icon: 'format_quote', keywords: () => ['tagline', 'slogan', 'new movie']},
-					{kind: KIND.TOGGLE, key: 'mediaBarFollowedFirst', label: () => $L('Followed Series First'), desc: () => $L("Series you've started or marked as favorite come first."), icon: 'playlist_play', keywords: () => ['favorite', 'started', 'series', 'order'], when: (ctx) => ctx.settings.featuredContentType !== 'movies'},
-					{kind: KIND.SECTION, id: 'mediaBarBehavior', label: () => $L('Behavior')},
-					{kind: KIND.TOGGLE, key: 'autoAdvance', label: () => $L('Auto Advance'), desc: () => $L('Automatically advance to next slide'), icon: 'skip_next'},
-					{kind: KIND.OPTION, key: 'autoAdvanceInterval', label: () => $L('Auto Advance Interval'), options: getAutoAdvanceIntervalOptions, fallback: () => $L('10 seconds'), icon: 'timer', when: (ctx) => ctx.settings.autoAdvance},
-					{kind: KIND.SECTION, id: 'trailers', label: () => $L('Trailers'), when: whenMediaBarTrailers},
-					{kind: KIND.TOGGLE, key: 'featuredTrailerPreview', label: () => $L('Trailer Preview'), desc: () => $L('Auto-play trailers in the media bar after 3 seconds'), icon: 'movie_outlined', when: whenMediaBarTrailers},
-					{kind: KIND.TOGGLE, key: 'featuredTrailerMuted', label: () => $L('Mute Trailer Audio'), desc: () => $L('Mute trailer previews in the featured media bar'), icon: 'volume_up', when: (ctx) => whenMediaBarTrailers(ctx) && ctx.settings.featuredTrailerPreview},
-					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: (ctx) => whenMediaBarTrailers(ctx) && ctx.settings.featuredTrailerPreview},
-					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined', when: whenMediaBarTrailers},
-					...ratingsRows('mediaBar', whenMediaBarRatings)
 				]
 			},
 			{
@@ -735,14 +614,12 @@ export const SETTINGS_SCHEMA = [
 						fallback: () => $L('Auto (Theme Default)'),
 						icon: 'more_horiz'
 					},
-					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
-					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined'},
+					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play on the details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
 					{kind: KIND.SECTION, id: 'mediaDetailsAndSpoilers', label: () => $L('Media Details and Spoilers')},
 					{kind: KIND.NAV, id: 'detailMetadata', label: () => $L('Metadata Row'), desc: () => $L('Choose and reorder what metadata the details screen shows'), icon: 'view_headline_outlined', action: (ctx) => ctx.actions.openDetailMetadata()},
 					{kind: KIND.NAV, id: 'detailSections', label: () => $L('Sections'), desc: () => $L('Choose which parts of the Details screen to show'), icon: 'dashboard_customize_outlined', keywords: () => ['sections', 'hide', 'logo', 'tagline', 'cast', 'crew', 'studios', 'chapters', 'extras', 'collections', 'similar', 'more like this', 'episodes', 'media info', 'seerr', 'recommendations', 'biography'], action: (ctx) => ctx.actions.openDetailSections()},
 					{kind: KIND.TOGGLE, key: 'detailExpandedTabs', label: () => $L('Expanded Tabs'), desc: () => $L('Automatically show tab content while browsing tabs. Turn off to open and close each tab manually.'), icon: 'tab', when: whenModernTabs},
 					{kind: KIND.TOGGLE, key: 'detailShowTechnicalDetails', label: () => $L('Show Technical Details'), desc: () => $L('Show codec, resolution, and stream information in banner summary'), icon: 'info_outline'},
-					{kind: KIND.TOGGLE, key: 'minimalistEpisodeDetails', label: () => $L('Minimalist Episode Details'), desc: () => $L("Show each episode's description, runtime and progress on Minimalist's episode cards."), icon: 'description_outlined', keywords: () => ['episode', 'description', 'runtime', 'progress'], when: (ctx) => ctx.settings.detailScreenStyle === 'v5'},
 					{kind: KIND.TOGGLE, key: 'detailShowFullDate', label: () => $L('Show Full Date'), desc: () => $L('Show the full release or air date instead of only the year on details pages'), icon: 'calendar_today_outlined'},
 					{kind: KIND.OPTION, key: 'detailOriginalTitleMode', label: () => $L('Show Original Title'), desc: () => $L('Display the original title on detail pages when it differs from the localized title'), options: getDetailOriginalTitleModeOptions, fallback: () => $L('Off'), icon: 'language'},
 					{kind: KIND.NAV, id: 'mediaDescriptionVisibility', label: () => $L('Toggle Media Description Visibility'), desc: () => $L('Hide media descriptions from various detail pages.'), icon: 'description_outlined', keywords: () => ['description', 'overview', 'spoiler', 'movie', 'show', 'season', 'episode', 'collection'], action: (ctx) => ctx.actions.openScreen('appearance', 'mediaDescriptionVisibility', 'setting-mediaDescriptionVisibility')},
@@ -779,9 +656,7 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Visual effects and seasonal decorations'),
 				rows: [
 					{kind: KIND.SECTION, id: 'seasonalEffects', label: () => $L('Seasonal Effects')},
-					{kind: KIND.OPTION, key: 'seasonalTheme', label: () => $L('Seasonal Surprise'), options: getSeasonalThemeOptions, fallback: () => $L('None'), icon: 'auto_awesome', padded: true},
-					{kind: KIND.OPTION, key: 'seasonalDensity', label: () => $L('Density'), options: getSeasonalDensityOptions, fallback: () => $L('Normal'), icon: 'grain', padded: true},
-					{kind: KIND.TOGGLE, key: 'seasonalFollower', label: () => $L('Focus Follower'), desc: () => $L("A holiday piece, like Halloween's planchette, follows what you select on Home"), icon: 'ads_click'}
+					{kind: KIND.OPTION, key: 'seasonalTheme', label: () => $L('Seasonal Surprise'), options: getSeasonalThemeOptions, fallback: () => $L('Off'), icon: 'auto_awesome', padded: true},
 				]
 			},
 		]
@@ -1215,7 +1090,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.NAV, id: 'sourceCode', label: () => $L('Source Code'), desc: () => 'github.com/Moonfin-Client/Smart-TV', icon: 'code', action: (ctx) => ctx.actions.openQrLink($L('Source Code'), 'https://github.com/Moonfin-Client/Smart-TV', 'setting-sourceCode')},
 					{kind: KIND.NAV, id: 'reportIssue', label: () => $L('Report an Issue'), desc: () => $L('Open the issue tracker on GitHub'), icon: 'bug_report', action: (ctx) => ctx.actions.openQrLink($L('Report an Issue'), 'https://github.com/Moonfin-Client/Smart-TV/issues', 'setting-reportIssue')},
 					{kind: KIND.NAV, id: 'diagnosticsLogging', label: () => $L('Diagnostics & Logging'), desc: () => $L('Capture media, login and network logs and send them to the server as a report'), icon: 'troubleshoot', action: (ctx) => ctx.actions.openScreen('about', 'diagnostics', 'setting-diagnosticsLogging')},
-					{kind: KIND.NAV, id: 'runSetupAgain', label: () => $L('Run setup again'), icon: 'auto_awesome', when: (ctx) => !!ctx.actions.runSetupAgain, action: (ctx) => ctx.actions.runSetupAgain()},
 					{kind: KIND.NAV, id: 'joinDiscord', label: () => $L('Join Discord'), desc: () => $L('Chat with the community'), icon: 'forum', action: (ctx) => ctx.actions.openQrLink($L('Join Discord'), 'https://discord.gg/moonfin', 'setting-joinDiscord')},
 					{kind: KIND.NAV, id: 'supportMoonfin', label: () => $L('Support Moonfin'), desc: () => $L('Donate a coffee to the developer'), icon: 'favorite', action: (ctx) => ctx.actions.openQrLink($L('Support Moonfin'), 'https://buymeacoffee.com/moonfin', 'setting-supportMoonfin')},
 					{kind: KIND.SECTION, id: 'legal', label: () => $L('LEGAL')},
@@ -1311,6 +1185,29 @@ export const SETTINGS_SCHEMA = [
 		]
 	},
 ];
+
+const fixedSettingKeys = new Set(FIXED_SETTING_KEYS);
+
+const pruneRows = (rows) => {
+	const visible = rows.filter((row) => !fixedSettingKeys.has(row.key));
+	return visible.filter((row, index) => {
+		if (row.kind !== KIND.SECTION) return true;
+		for (let next = index + 1; next < visible.length; next += 1) {
+			if (visible[next].kind === KIND.SECTION) return false;
+			if (visible[next].kind !== KIND.DIVIDER) return true;
+		}
+		return false;
+	});
+};
+
+export const SETTINGS_SCHEMA = ALL_SETTINGS_SCHEMA
+	.map((category) => ({
+		...category,
+		subcategories: category.subcategories
+			.map((subcategory) => ({...subcategory, rows: pruneRows(subcategory.rows || [])}))
+			.filter((subcategory) => subcategory.rows.some((row) => row.kind !== KIND.SECTION && row.kind !== KIND.DIVIDER))
+	}))
+	.filter((category) => category.subcategories.length > 0);
 
 export const SCHEMA_BY_KEY = SETTINGS_SCHEMA.reduce((acc, category) => {
 	category.subcategories.forEach((sub) => {

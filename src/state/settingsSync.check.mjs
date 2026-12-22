@@ -8,6 +8,41 @@ stubUnloadable()
 const STORAGE = 'data:text/javascript,const kept={};export const getFromStorage=async(k)=>kept[k];export const saveToStorage=async(k,v)=>{kept[k]=v}'
 registerHooks({ resolve: (spec, ctx, next) => (spec === '@moonfin/platform-webos/storage' ? { url: STORAGE, shortCircuit: true } : next(spec, ctx)) })
 const { profileToLocal, localToProfile, resolveFromEnvelope } = await import('./settingsSync.js')
+const settings = await import('./settings.js')
+const { defaultSettings, FIXED_SETTING_KEYS } = await import('../context/defaultSettings.js')
+
+const selectedDefaults = {
+  theme: 'dark',
+  oledMode: 'subtle',
+  focusBorderColor: '#ffffff',
+  performanceMode: 'high',
+  keyboardStyle: 'docked',
+  homeRowsStyle: 'v2',
+  homeBackdropStyle: 'fullScreen',
+  libraryStyle: 'modern',
+  detailScreenStyle: 'v4',
+  calendarStyle: 'agenda',
+  audioLanguage: 'eng',
+  subtitleLanguage: 'eng',
+  subtitleMode: 'always',
+  maxVideoResolution: 'res2160p',
+  nextUpBehavior: 'minimal',
+}
+for (const [key, value] of Object.entries(selectedDefaults)) {
+  assert.equal(defaultSettings[key], value, `${key} matches the selected TV profile`)
+  assert.ok(FIXED_SETTING_KEYS.includes(key), `${key} is fixed for this profile`)
+}
+assert.equal(defaultSettings.seasonalTheme, 'snow')
+const { getSeasonalThemeOptions } = await import('../pages/Settings/settingsOptions.js')
+assert.deepEqual(
+  getSeasonalThemeOptions(),
+  [{ value: 'none', label: 'Off' }, { value: 'snow', label: 'Snow' }],
+  'Snow and Off remain the only seasonal choices',
+)
+const { SETTINGS_SCHEMA } = await import('../pages/Settings/settingsSchema.js')
+const schemaRows = SETTINGS_SCHEMA.flatMap((category) => category.subcategories.flatMap((subcategory) => subcategory.rows || []))
+assert.ok(!schemaRows.some((row) => row.key && FIXED_SETTING_KEYS.includes(row.key)), 'fixed settings have no Settings rows')
+assert.ok(!schemaRows.some((row) => ['homeRows', 'mediaBar', 'runSetupAgain'].includes(row.id)), 'retired Settings links are absent')
 
 const switches = (local) => ['Movie', 'Show', 'Season', 'Episode', 'BoxSet'].map((type) => local[`hideDetailsMediaDescription${type}`])
 assert.deepEqual(switches(profileToLocal({ hideDetailsMediaDescription: true })), [true, undefined, undefined, true, undefined], 'the old switch fills in movies and episodes only')
@@ -18,16 +53,57 @@ assert.deepEqual(
   'a switch that\'s set keeps its value',
 )
 
-const resolved = resolveFromEnvelope({ tv: { hideDetailsMediaDescription: false }, global: { hideDetailsMediaDescriptionMovie: true } }, null, 'tv')
+const fixedProfile = { theme: 'light', homeRows: [], detailScreenStyle: 'v1', audioLanguage: 'fra', seasonalSurprise: 'none' }
+assert.deepEqual(profileToLocal(fixedProfile), { seasonalTheme: 'none' }, 'fixed settings are ignored while Snow/Off remains adjustable')
+assert.deepEqual(
+  localToProfile({ theme: 'light', homeRows: [], detailScreenStyle: 'v1', audioLanguage: 'fra', seasonalTheme: 'none', fallbackAudioLanguage: 'jpn' }, ['theme', 'homeRows', 'detailScreenStyle', 'audioLanguage', 'seasonalTheme', 'fallbackAudioLanguage']),
+  { seasonalSurprise: 'none', fallbackAudioLanguage: 'jpn' },
+  'fixed keys never leave, while seasonal and manual language choices do',
+)
+
+await settings.loadSettings({
+  blurScale: 25,
+  theme: 'light',
+  homeRows: [],
+  detailScreenStyle: 'v1',
+  audioLanguage: 'fra',
+  seasonalTheme: 'none',
+  mediaPreviewMode: 'off',
+  fallbackAudioLanguage: 'jpn',
+  minimalistEpisodeDetails: true,
+})
+assert.equal(settings.get('theme'), defaultSettings.theme, 'a stale local theme returns to the fixed default')
+assert.deepEqual(settings.get('homeRows'), defaultSettings.homeRows, 'a stale local row layout returns to the fixed default')
+assert.equal(settings.get('detailScreenStyle'), defaultSettings.detailScreenStyle, 'a stale local details style returns to the fixed default')
+assert.equal(settings.get('audioLanguage'), defaultSettings.audioLanguage, 'a stale local track choice returns to the fixed default')
+assert.equal(settings.get('seasonalTheme'), 'none', 'Snow and Off remain user-selectable')
+assert.equal(settings.get('mediaPreviewMode'), 'off', 'manual preview controls remain user-selectable')
+assert.equal(settings.get('fallbackAudioLanguage'), 'jpn', 'manual fallback language remains user-selectable')
+assert.equal(settings.get('minimalistEpisodeDetails'), undefined, 'retired Details options are discarded')
+settings.update({
+  theme: 'light',
+  homeRows: [],
+  detailScreenStyle: 'v1',
+  audioLanguage: 'fra',
+  seasonalTheme: 'off',
+  mediaPreviewMode: 'off',
+})
+assert.equal(settings.get('theme'), defaultSettings.theme, 'fixed settings cannot be changed through update')
+assert.deepEqual(settings.get('homeRows'), defaultSettings.homeRows, 'fixed row layout cannot be changed through update')
+assert.equal(settings.get('detailScreenStyle'), defaultSettings.detailScreenStyle, 'fixed Details style cannot be changed through update')
+assert.equal(settings.get('audioLanguage'), defaultSettings.audioLanguage, 'fixed player preferences cannot be changed through update')
+assert.equal(settings.get('mediaPreviewMode'), 'off', 'manual preview controls still accept updates')
+
+const resolved = resolveFromEnvelope({ tv: { ...fixedProfile, hideDetailsMediaDescription: false }, global: { hideDetailsMediaDescriptionMovie: true } }, null, 'tv')
 assert.equal(resolved.hideDetailsMediaDescriptionMovie, false, 'the old switch on the active profile beats a new one on global')
-assert.equal(localToProfile({ detailScreenStyle: 'v10' }, ['detailScreenStyle']).detailScreenStyle, 'marquee', 'Marquee goes out by name')
-assert.equal(profileToLocal({ detailScreenStyle: 'marquee' }).detailScreenStyle, 'v10', 'and comes back as v10')
+assert.equal(resolved.theme, undefined, 'fixed settings never resolve from a profile')
+assert.equal(resolved.homeRows, undefined, 'fixed Home layouts never resolve from a profile')
+assert.equal(resolved.detailScreenStyle, undefined, 'fixed Details styles never resolve from a profile')
+assert.equal(resolved.seasonalTheme, 'none', 'Off remains an adjustable profile value')
 
 const kids = resolveFromEnvelope({ global: { kidsModeShowIds: ['a'] } }, { kidsModeShowIds: ['b'], kidsModeMovieIds: ['m'] }, 'tv')
 assert.equal(kids.kidsModeShowIds, undefined)
 assert.equal(localToProfile({ kidsModeShowIds: ['a'], kidsModeGrownUps: [{ userId: 'u', title: 'Mom' }] }).kidsModeShowIds, undefined, 'the picks are never pushed')
-assert.equal(profileToLocal({ minimalistEpisodeDetails: true }).minimalistEpisodeDetails, true, 'Minimalist Episode Details comes in from the profile')
-assert.equal(localToProfile({ minimalistEpisodeDetails: true }).minimalistEpisodeDetails, true, 'and goes out to it')
 
 // Choices the server names differently: this app's value, the server's key and the server's value.
 const named = {
@@ -59,7 +135,7 @@ const oldTv = resolveFromEnvelope({ tv: { genresRowSortBy: 'DateCreated' }, glob
 assert.deepEqual([oldTv.genresRowSortBy, oldTv.genresRowSortOrder], ['DateCreated', undefined], "another profile's direction isn't laid on this one's sort")
 
 // Pulls against a made up server, which keeps what's pushed to it.
-const tv = { genresRowSortBy: 'dateAdded', genresRowSortOrder: 'descending', videoStartDelay: 1500 }
+const tv = { ...fixedProfile, genresRowSortBy: 'dateAdded', genresRowSortOrder: 'descending', videoStartDelay: 1500 }
 globalThis.window = { screen: {} }
 const calls = []
 let whileReading = async () => {}
@@ -75,11 +151,14 @@ globalThis.fetch = async (url, options = {}) => {
   }
   return { ok: true, status: 200, headers: new Map(), text: async () => JSON.stringify(body), json: async () => body }
 }
-const settings = await import('./settings.js')
 const { flushSettingsPush, pullLatestSettings, syncOnLogin } = await import('./settingsSync.js')
 await syncOnLogin('http://tv.test', 'token')
 assert.ok(calls.includes('/Moonfin/Ping?profile=tv'), "the admin's TV defaults are asked for")
 assert.equal(settings.get('videoStartDelay'), 1.5)
+assert.equal(settings.get('theme'), defaultSettings.theme, 'the server cannot override a fixed setting')
+assert.equal(settings.get('detailScreenStyle'), defaultSettings.detailScreenStyle, 'the server cannot override a fixed Details style')
+assert.equal(settings.get('seasonalTheme'), 'none', 'the server can still supply Off')
+assert.equal(tv.theme, 'light', 'fixed local values are not sent back over server preferences')
 assert.deepEqual([settings.get('genresRowSortBy'), settings.get('genresRowSortOrder')], ['DateCreated', 'auto'], 'Auto stays while it gives the same direction')
 
 tv.genresRowSortOrder = 'ascending'
@@ -96,11 +175,11 @@ assert.equal(settings.get('videoStartDelay'), 4, "one made and sent while the an
 await pullLatestSettings()
 assert.deepEqual([tv.videoStartDelay, settings.get('videoStartDelay')], [4000, 4])
 
-// The old row pictures can name every row where the row types keep only the odd ones out.
-const rows = { all: { type: 'modern', details: true, imageType: 'thumb' }, rows: { nextup: { imageType: 'poster' } } }
-Object.assign(tv, localToProfile({ homeRowTypes: rows, homeRowImageTypes: { mediabar: 'thumb', resume: 'thumb', nextup: 'poster' } }))
+// Old plugin profiles cannot replace the fixed Home row layout or card style.
+Object.assign(tv, { homeRows: [], homeRowTypes: { all: { type: 'classic' }, rows: {} } })
 await pullLatestSettings()
-assert.equal(settings.get('homeRowTypes').all.imageType, 'thumb')
+assert.deepEqual(settings.get('homeRows'), defaultSettings.homeRows)
+assert.deepEqual(settings.get('homeRowTypes'), defaultSettings.homeRowTypes)
 const { getStore } = await import('./store.js')
 const version = getStore().settingsVersion
 await pullLatestSettings()

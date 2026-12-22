@@ -48,7 +48,7 @@ import { alphabetApplies, librarySortKeys, orderByMyRating, savedSortOrder, sort
 import * as settings from '../../state/settings.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import {
-  DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, IMAGE_TYPE_OPTIONS, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
+  DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
   cardSubtitle, displayPanelRows, excludeTypesFor, gridMetrics, groupPanelRows, itemTypesFor, playedLabel,
   libraryPaging, sortPanelRows, statusFiltersFor,
 } from './libraryModel.js'
@@ -139,7 +139,6 @@ export default function Library(props) {
   const rowRefs = {}
   const shuffleRouter = { $router: router }
 
-  const rowsX = () => (st.gridX > 420 ? 420 : 0)
   const rowsH = () => {
     const last = st.groupRows[st.groupRows.length - 1]
     return last ? last.y + last.h : 0
@@ -241,10 +240,9 @@ export default function Library(props) {
     const groupingOn = s.playlistsGroupByType !== false
     const playlistGrouped = isPlaylist && groupingOn && !isFolderView
     const groupedActive = (canGroup && groupBy !== 'none') || playlistGrouped
-    const style = s.libraryStyle === 'modern' || s.libraryStyle === 'docked' ? s.libraryStyle : 'classic'
     my.f = {
       s, lib, ct, music, songs, isMovie, isSeries, isPlaylist, mixed, homeVideos, canFolderView, isFolderView, plex, sortKeys, sortKey,
-      ascending, canGroup, groupBy, groupingOn, playlistGrouped, groupedActive, style,
+      ascending, canGroup, groupBy, groupingOn, playlistGrouped, groupedActive,
       showAlphabet: s.showAlphabeticalFilters === true,
       showLetters: s.showAlphabeticalFilters === true && !groupedActive && alphabetApplies({ sortKey, music, songs }),
       showText: s.libraryCardTitles !== false,
@@ -822,11 +820,10 @@ export default function Library(props) {
       raw: it,
     }
   }
-  // The header, the details block and the grid's place and size for the style in use.
+  // The header, the details block and the grid's place and size.
   const layout = () => {
     const f = my.f
-    const docked = f.style === 'docked'
-    const gridW = 1920 - GRID_INSET - (docked ? 420 : 0)
+    const gridW = 1920 - GRID_INSET
     const c = chromeModel()
     const containerTop = c.gridTop + (my.tabs ? 4 + 63 + 10 : 0)
     const viewTop = containerTop + 10
@@ -878,7 +875,6 @@ export default function Library(props) {
     const title = my.genre || my.studio || (musicTitle ? $L(musicTitle) : '') || (lib && lib.Name) || ''
     const face = hasDisplayFace()
     return libraryChrome({
-      style: f.style,
       title,
       titleFont: face ? displayFont('bold', title) : fontFor(title, 'regular'),
       titleFace: face ? displayFont('bold') : null,
@@ -898,7 +894,6 @@ export default function Library(props) {
       ascending: f.ascending,
       groupLabel: groupByLabel(f.groupBy),
       showLabel: playedLabel(my.filters.playedFilter, false),
-      displayLabel: f.isPlaylist ? '' : (IMAGE_TYPE_OPTIONS.find((o) => o.key === my.imageType) || IMAGE_TYPE_OPTIONS[0]).label(),
       ms: focusMs(150),
     })
   }
@@ -907,7 +902,7 @@ export default function Library(props) {
     const c = chromeModel()
     const controls = c.controls
     if (my.tabs) {
-      const x = my.f.style === 'docked' ? 420 + 87 : 87
+      const x = 87
       const y = c.gridTop + 4
       const t = theme()
       const tabs = []
@@ -1013,22 +1008,18 @@ export default function Library(props) {
     my.zone = 'chrome'
     focusZone()
   }
-  // Where Up from the grid's top row goes, and Left from its first column in the docked style.
+  // Where Up from the grid's top row goes.
   const aboveGrid = () => {
-    const f = my.f
     if (my.tabs) return 'tab-' + Math.max(0, my.tabs.findIndex((g) => g.name === my.group))
-    if (f.style === 'docked') return '@dock'
-    if (f.showLetters) return 'L-#'
-    return f.style === 'modern' ? '@bar' : '@toolbar'
+    if (my.f.showLetters) return 'L-#'
+    return '@bar'
   }
   const onChromeEdge = (dir, c) => {
     // Down out of the header lands on the active group tab when there are tabs.
     if (dir === 'down' && my.tabs && c.group !== 'tabs') return toChrome(aboveGrid()) || true
     if (dir === 'down') return toGrid() || true
-    if (dir === 'right' && my.f.style === 'docked' && c.group === 'dock') return toGrid() || true
     if (dir === 'up' && c.group === 'tabs') {
-      const style = my.f.style
-      if (style !== 'docked') toChrome(style === 'modern' ? '@bar' : '@toolbar')
+      toChrome('@bar')
       return true
     }
     return true
@@ -1368,7 +1359,7 @@ export default function Library(props) {
     if (st.keyboard || st.panel) return true
     if (my.zone === 'grid') toChrome(aboveGrid())
     else if (my.zone === 'rows') {
-      if (my.rowFocus === 0) toChrome(my.f.style === 'docked' ? '@dock' : my.f.style === 'modern' ? '@bar' : '@toolbar')
+      if (my.rowFocus === 0) toChrome('@bar')
       else {
         my.rowFocus--
         st.rowsY = rowScroll(my.rowFocus)
@@ -1386,11 +1377,7 @@ export default function Library(props) {
     }
     return true
   }
-  const onLeft = () => {
-    if (st.keyboard || st.panel) return true
-    if ((my.zone === 'grid' || my.zone === 'rows') && my.f && my.f.style === 'docked') toChrome('@dock')
-    return true
-  }
+  const onLeft = () => true
   const onBack = () => {
     if (st.keyboard) return closeKeyboard() || true
     if (st.panel) return closePanel() || true
@@ -1553,9 +1540,9 @@ export default function Library(props) {
           </Show>
         </view>
       </view>
-      <view x={rowsX()} y={st.viewTop} width={1920 - rowsX()} height={1080 - st.viewTop} clipping>
+      <view y={st.viewTop} width={1920} height={1080 - st.viewTop} clipping>
         {/* Sized, so the renderer still draws its rows once it has slid far above the clip. */}
-        <view y={st.rowsY} width={1920 - rowsX()} height={rowsH()} transition={{ y: { duration: 220, easing: 'ease-out' } }}>
+        <view y={st.rowsY} width={1920} height={rowsH()} transition={{ y: { duration: 220, easing: 'ease-out' } }}>
           <For each={rows.keys()}>
             {(k) => {
               const row = rows.item(k)

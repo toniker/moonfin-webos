@@ -26,8 +26,8 @@ const detailOf = (kind, p) => {
   return episodeCode(p.season, p.first === '' || p.first == null ? p.episode : `${p.first}-${p.episode}`)
 }
 
-// What the label says for a slide's release (releaseOf in barKit.js): the uppercase kind, the detail
-// line and a new movie's tagline, or null when there's nothing to show.
+// What the label says for a release: the uppercase kind, the detail line and a new movie's tagline,
+// or null when there's nothing to show.
 export const releaseText = (p) => {
   if (!p.kind || !LABELS[p.kind]) return null
   return { label: LABELS[p.kind](p).toUpperCase(), detail: detailOf(p.kind, p), quote: p.kind === NEW_MOVIE ? p.tagline || '' : '' }

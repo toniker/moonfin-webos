@@ -18,8 +18,8 @@ import { shell } from '../../../state/shell/shellState.js'
 import { getPlatform } from '../../../platform.js'
 
 // The backdrop a focused title shows behind the rows, none with Home's backdrop turned off.
-export const backdropFor = (it) => {
-  if (!it || settings.all().showHomeBackdrop === false) return ''
+export const backdropFor = (it, { enabled = settings.all().showHomeBackdrop !== false } = {}) => {
+  if (!it || !enabled) return ''
   if (it._externalBackdropUrl) return it._externalBackdropUrl
   const target = it.Type === 'Genre' && it._representative ? it._representative : it
   const id = getBackdropId(target)

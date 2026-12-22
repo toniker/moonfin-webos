@@ -15,9 +15,9 @@ import { getServerType } from '../../../services/jellyfinApi.js'
 import * as settings from '../../../state/settings.js'
 import { theme, rgba } from '../../theme.js'
 import { cssShift, themeSpacing } from '../../text.js'
-import { inScale, serverOf } from './barKit.js'
+import { inScale, serverOf } from './ratingHelpers.js'
 import { face, facesReady, textWidth, themeFace } from './faces.js'
-import { flowWrap } from './makdLayout.js'
+import { flowWrap } from './ratingsLayout.js'
 
 // A row of ratings: the viewer's own score, the community stars, the server's critic score until
 // the plugin answers, then the plugin's ratings in the order the surface's settings keep them.

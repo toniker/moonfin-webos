@@ -1,3 +1,5 @@
+import { shellApp } from '../state/shell/shellState.js'
+
 // Draws the router's stack (app/router.js): the page on top, and under it, hidden, the pages kept
 // alive. A page keeps the element that last had focus inside it, and gets it back when it's on top
 // again. A new page gets focus on its root, so a page root picks its first focus with forwardFocus
@@ -9,7 +11,6 @@ import { useLocation, useNavigate } from '@solidjs/router'
 import { activeElement, createComponent } from '@solidtv/solid'
 import { current, entries, router, setMirror } from './router.js'
 import { setActivePage } from '../state/pages.js'
-import { shellApp } from '../state/shell/shellState.js'
 
 const PageContext = createContext(null)
 // An App overlay that's open keeps focus, and the page gets it back when the overlay closes.
@@ -65,8 +66,7 @@ const PageView = (props) => {
       setActivePage(page)
       // A page opened fresh focuses itself once it has drawn (onMount below). An overlay opened from
       // the nav that sent the viewer on from this page hands focus back to the nav on the way back.
-      // Quick Look's drawer also keeps focus when it comes back with the page under it.
-      if (was === false && !overlayOpen() && !(shellApp() && shellApp().quickLook)) {
+      if (was === false && !overlayOpen()) {
         focus()
       }
     }),

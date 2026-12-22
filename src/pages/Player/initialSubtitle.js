@@ -1,5 +1,5 @@
 import {getItemSubtitlePref, getSeriesSubtitlePref} from '../../services/subtitlePrefs';
-import {languageMatches, normalizeLanguageCode} from '../../utils/audioLanguage';
+import {languageMatches} from '../../utils/audioLanguage';
 import {fromServerStream, matchSeriesTrackIndex} from '../../utils/seriesTrackPrefs';
 import {isForcedTrack, streamTitleText} from '../../utils/streamTitle';
 import {
@@ -60,15 +60,15 @@ const compare = (left, right) => (left === right ? 0 : (left ? -1 : 1));
  *
  * @param {Array} streams - the subtitle tracks to choose between
  * @param {string} [preferredLanguage]
- * @param {Object} [options] - fallbackLanguage, audioLanguage, preferSdh,
- *   preferTextSubtitles, preferExternalSubtitles, subtitleMode, pgsDirectPlay
+ * @param {Object} [options] - fallbackLanguage, preferSdh,
+ *   preferTextSubtitles, preferExternalSubtitles, pgsDirectPlay
  *   and assDirectPlay
  * @returns {Object|undefined} the track to start on
  */
 const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 	if (!streams?.length) return undefined;
 
-	const {fallbackLanguage, audioLanguage, subtitleMode} = options;
+	const {fallbackLanguage} = options;
 	const preferSdh = options.preferSdh === true;
 	const preferText = options.preferTextSubtitles === true;
 	const preferExternal = options.preferExternalSubtitles === true;
@@ -77,36 +77,8 @@ const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 		assDirectPlay: options.assDirectPlay !== false
 	};
 
-	// A forced track only covers the foreign lines for someone who reads its
-	// language, so one in a language the viewer doesn't read is no help.
-	// Untagged ones stay in, since nothing says they're the wrong language.
-	const readable = [preferredLanguage, fallbackLanguage, audioLanguage].filter(normalizeLanguageCode);
-	const forcedFits = (stream) => {
-		const language = getLanguage(stream);
-		if (!readable.length || !normalizeLanguageCode(language)) return true;
-		return readable.some((wanted) => languageMatches(language, wanted));
-	};
-
-	let keep;
-	if (subtitleMode === 'forced') {
-		keep = (stream) => isForcedTrack(stream) && forcedFits(stream);
-	} else if (subtitleMode === 'flagged') {
-		// Neither language being present is what lets English in as a candidate,
-		// so the question is put to every track rather than to the shortlist.
-		const bothUnavailable =
-			!streams.some((stream) => languageMatches(getLanguage(stream), preferredLanguage)) &&
-			!streams.some((stream) => languageMatches(getLanguage(stream), fallbackLanguage));
-		keep = (stream) => (isForcedTrack(stream) ?
-			forcedFits(stream) :
-			getIsDefault(stream) || (bothUnavailable && languageMatches(getLanguage(stream), 'eng')));
-	} else {
-		keep = () => true;
-	}
-
 	const ordered = streams
 		.map((stream, position) => ({stream, position, forced: isForcedTrack(stream)}))
-		.filter((entry) => keep(entry.stream));
-	if (!ordered.length) return undefined;
 
 	ordered.sort((a, b) => {
 		const left = a.stream;
@@ -155,8 +127,7 @@ const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 		const byFormat = formatPriority(right, formats) - formatPriority(left, formats);
 		if (byFormat) return byFormat;
 
-		// Forced mode has already narrowed the list to forced tracks, so this only
-		// ever decides between full subtitles, where the forced one is the poorer read.
+		// Forced tracks cover only foreign lines, so prefer a full subtitle when available.
 		const byForced = compare(!a.forced, !b.forced);
 		if (byForced) return byForced;
 
@@ -169,38 +140,27 @@ const bestSubtitle = (streams, preferredLanguage, options = {}) => {
 	return ordered[0].stream;
 };
 
-// Foreign mode only wants subtitles when the audio the playback starts on isn't
-// in a language the viewer understands. The preferred audio language is the best
-// signal for that, with the interface language standing in when none is set.
-const audioIsNative = (audioStream, settings) => {
-	const wanted = normalizeLanguageCode(settings.audioLanguage) || normalizeLanguageCode(settings.uiLanguage);
-	if (!wanted) return false;
-	return normalizeLanguageCode(audioStream?.language) === wanted;
-};
-
-const pickBy = (streams, settings, audioLanguage, subtitleMode) => bestSubtitle(streams, settings.subtitleLanguage, {
+const pickBy = (streams, settings) => bestSubtitle(streams, settings.subtitleLanguage, {
 	fallbackLanguage: settings.fallbackSubtitleLanguage,
-	audioLanguage,
 	preferSdh: settings.preferSdhSubtitles === true,
 	preferTextSubtitles: settings.preferTextSubtitles === true,
 	preferExternalSubtitles: settings.preferExternalSubtitles === true,
 	pgsDirectPlay: settings.enablePgsRendering !== false,
 	assDirectPlay: settings.assDirectPlay !== false,
-	subtitleMode
 });
 
 const REWIND_SUBTITLE_SECONDS = 30;
 
 /**
  * The track a short rewind brings up while subtitles are off: the best full track for the viewer's subtitle
- * languages whatever the subtitle mode says, leaving out the secondary track and anything that would need the
- * stream again or that this player can't draw.
+ * languages, leaving out the secondary track and anything that would need the stream again or that this player
+ * can't draw.
  */
 export const rewindSubtitle = (streams, settings, secIndex) => {
 	const pgsOn = settings.enablePgsRendering !== false;
 	const usable = (streams || []).filter((s) => !isForcedTrack(s) && !s.isBurnIn && s.index !== secIndex &&
 		!(s.isImageBased && !pgsOn));
-	return pickBy(usable, settings, null, 'always') || null;
+	return pickBy(usable, settings) || null;
 };
 
 /**
@@ -215,7 +175,7 @@ export const kidsSubtitle = (streams, spoken, appLanguage, settings, secIndex) =
 	const languages = [homeSpeaksIt ? spoken : '', settings.subtitleLanguage, settings.fallbackSubtitleLanguage, appLanguage];
 	for (let i = 0; i < languages.length; i++) {
 		const matching = full.filter((s) => languageMatches(getLanguage(s), languages[i]));
-		const pick = matching.length ? pickBy(matching, settings, null, 'always') : null;
+		const pick = matching.length ? pickBy(matching, settings) : null;
 		if (pick) return pick;
 	}
 	return null;
@@ -233,12 +193,7 @@ export const rewindSeek = (from, to, until) => {
 };
 
 /**
- * The subtitle track a fresh playback starts on: the stream, null for off, or
- * undefined when no mode is in play and the selection is left alone.
- *
- * A mode that finds nothing it wants means off. Leaving the selection alone
- * there would let the file or server default show a full track when forced
- * subtitles were asked for.
+ * The subtitle track a fresh playback starts on, or null when there is no usable track.
  *
  * A remembered pick wins. The per item index restores the exact track on a
  * replay, and the per series pick carries to other episodes by language, since
@@ -246,7 +201,7 @@ export const rewindSeek = (from, to, until) => {
  */
 export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex, settings, audioStream) => {
 	const streams = result?.subtitleStreams || [];
-	const pick = (subtitleMode) => pickBy(streams, settings, getLanguage(audioStream), subtitleMode);
+	const pick = () => pickBy(streams, settings);
 
 	// A track picked for this playback outranks anything remembered, the same way the
 	// other clients take an explicit index before they look at the series.
@@ -273,36 +228,7 @@ export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex,
 		}
 	}
 
-	if (settings.subtitleMode === 'none') {
-		return null;
-	}
-
-	if (settings.subtitleMode === 'always') {
-		return pick('always') || null;
-	}
-
-	if (settings.subtitleMode === 'foreign') {
-		if (audioIsNative(audioStream, settings)) return null;
-		return pick('foreign') || null;
-	}
-
-	if (settings.subtitleMode === 'forced') {
-		return pick('forced') || null;
-	}
-
-	// Default mode defers to the Jellyfin user's own preference, which the server
-	// resolves from a subtitle language this client may not have been told about.
-	// Only when the server names no track do the flags in the file decide, the way
-	// the other clients read Jellyfin's default mode.
-	if (settings.subtitleMode === 'default') {
-		if (result?.defaultSubtitleStreamIndex != null && result.defaultSubtitleStreamIndex >= 0) {
-			const serverChoice = streams.find((s) => s.index === result.defaultSubtitleStreamIndex);
-			if (serverChoice) return serverChoice;
-		}
-		return pick('flagged') || null;
-	}
-
-	return undefined;
+	return pick() || null;
 };
 
 /**
@@ -313,7 +239,6 @@ export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex,
  * @param {Object} item - the item, for its remembered picks
  * @param {Object} mediaSource - the version on screen, holding the server's MediaStreams
  * @param {Object} settings
- * @param {Object} [audioStream] - the audio track on screen, as the server sent it
  */
 export const detailsSubtitlePosition = async (item, mediaSource, settings, audioStream) => {
 	const subs = (mediaSource?.MediaStreams || []).filter((s) => s.Type === 'Subtitle');

@@ -25,7 +25,7 @@ export const navClock = (shown, prefs) => {
   return createMemo(() => {
     minute()
     const s = (prefs && prefs()) || settings.all()
-    return shown() ? formatClockTime(shiftedNow(s.timeOffsetHours), s.clockDisplay) : ''
+    return shown() ? formatClockTime(shiftedNow(s.timeOffsetHours), '24-hour') : ''
   })
 }
 

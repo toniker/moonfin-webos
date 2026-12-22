@@ -8,6 +8,7 @@ const MIN_PROMPT_TICKS = 30000000
 const MIN_AUTO_SKIP_TICKS = 10000000
 // A seek the viewer makes holds prompts back this long, so the segment it lands in isn't offered.
 const SEEK_PROMPT_HOLD_MS = 1200
+export const NEXT_UP_TIMEOUT_SECONDS = 10
 
 const promptFor = (seg, ticks) => {
   const total = Math.max(1, (seg.end - seg.start) / TICKS)
@@ -76,15 +77,18 @@ export const createPopups = (now = Date.now) => {
       const outroAction = s.outroAction || 'ask'
       const creditsStart = segments && segments.creditsStart != null ? segments.creditsStart : null
       // With autoplay the ended handler moves on at the end of the file, so the card only shows for the timeout.
-      const nearEndTicks = s.autoPlay ? (s.nextUpTimeout != null ? s.nextUpTimeout : 7) * TICKS : NEAR_END_TICKS
+      const nearEndTicks = s.autoPlay ? NEXT_UP_TIMEOUT_SECONDS * TICKS : NEAR_END_TICKS
       const from = Math.min(creditsStart != null ? creditsStart : Infinity, runTicks > 0 ? runTicks - nearEndTicks : Infinity)
-      if (ticks < from) triggered = false
+      if (ticks < from) {
+        triggered = false
+        if (creditsStart == null || ticks < creditsStart) credits = false
+      }
       // Set while a skip button is on screen, so the next episode card can hold back.
       let promptVisible = false
 
       if (segments) {
-        const nextUpWouldShow = hasNext && !preroll && s.nextUpBehavior !== 'disabled'
-        const outroIsNextUp = s.replaceSkipOutroWithNextUp === true && nextUpWouldShow
+        const nextUpWouldShow = hasNext && !preroll
+        const outroIsNextUp = nextUpWouldShow
         // Back at or before a segment's start is a rewind into it on purpose, so it can skip itself again.
         autoSkipped = autoSkipped.filter((start) => ticks > start)
 
@@ -121,7 +125,7 @@ export const createPopups = (now = Date.now) => {
 
       // The card takes the remote the moment it appears, so it waits while a skip button is up. An outro
       // that runs to the very end still moves on, because the ended handler plays the next one.
-      if (hasNext && !preroll && !promptVisible && runTicks > 0 && s.nextUpBehavior !== 'disabled') {
+      if (hasNext && !preroll && !promptVisible && runTicks > 0) {
         const remaining = runTicks - ticks
         const nearEnd = remaining < nearEndTicks
         if (nearEnd && !triggered) nearEndCard = true

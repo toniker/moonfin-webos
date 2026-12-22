@@ -1,23 +1,19 @@
-import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
-import CalCountdown from '../../ui/components/calendar/CalCountdown.jsx'
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import CalAgenda from '../../ui/components/calendar/CalAgenda.jsx'
-import * as settings from '../../state/settings.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { PROBLEM, startOfDay } from '../../utils/calendarEntries.js'
 import { calendarNow, loadCalendarData, lookKey } from '../../ui/components/calendar/calendarData.js'
 import { fontsReady } from '../../ui/components/calendar/calendarLayout.js'
 
-// What the Calendar button opens: the style the user picked, the countdown or the agenda, over the
-// whole calendar window loaded once. Both open the month grid from their Full calendar button.
-// `preview` draws it in the settings preview with `prefs` as its settings, leaving focus, the nav
-// and the route alone.
+// The Calendar button opens the agenda over the whole calendar window loaded once. Its Full
+// calendar button opens the month grid. `preview` draws it in the settings preview with `prefs` as
+// its settings, leaving focus, the nav and the route alone.
 export default function Calendar(props) {
   const store = getStore()
   const now = calendarNow()
   // Set again with the same data once the fonts are in, so the views measure their text again.
   const [data, setData] = createSignal({ loading: true, all: [], now, today: startOfDay(now) }, { equals: false })
-  const [style, setStyle] = createSignal('')
   let view = null
   let gen = 0
   let alive = true
@@ -27,12 +23,6 @@ export default function Calendar(props) {
 
   const focusView = () => {
     if (view && !props.preview) view.setFocus()
-  }
-  const applyStyle = () => {
-    const next = (props.prefs || settings.all()).calendarStyle === 'countdown' ? 'countdown' : 'agenda'
-    if (next === style()) return
-    setStyle(next)
-    setTimeout(() => alive && focusView(), 0)
   }
   const load = async (refresh) => {
     const mine = ++gen
@@ -56,7 +46,6 @@ export default function Calendar(props) {
     on(
       sig,
       () => {
-        applyStyle()
         // loadCalendar caches the window, so this only fetches when a filter needs new data.
         load(false)
       },
@@ -71,7 +60,6 @@ export default function Calendar(props) {
       }
     )
   )
-  applyStyle()
   load(false)
   // Text is measured for the layout, so it's laid out again once the font files are in.
   fontsReady().then(() => alive && setData(data()))
@@ -92,14 +80,7 @@ export default function Calendar(props) {
       }}
     >
       <view>
-        <Show when={style() === 'countdown'}>
-          <CalCountdown ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} reload={reload} openMonth={openMonth} />
-        </Show>
-      </view>
-      <view>
-        <Show when={style() === 'agenda'}>
-          <CalAgenda ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} reload={reload} openMonth={openMonth} />
-        </Show>
+        <CalAgenda ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} reload={reload} openMonth={openMonth} />
       </view>
     </view>
   )

@@ -18,4 +18,7 @@ assert.deepEqual(ids({ canQueue: true }).slice(0, 3), ['chapters', 'episodes', '
 assert.equal(osdButtons({ canQueue: true }, {}).bottom.find((b) => b.id === 'queue').action, 'queue')
 assert.equal(ids({ canQueue: true }, { osdButtonOrderTv: ['queue', 'chapters'] })[0], 'queue', 'a synced order moves it')
 assert.ok(!ids({ canQueue: true }, { hiddenOsdButtonsTv: ['queue'] }).includes('queue'), 'a synced hidden list hides it')
+const seekButtons = osdButtons({}, { skipBackLength: 30000, skipForwardLength: 30000 }).top
+assert.equal(seekButtons.find((b) => b.id === 'rewind').icon, 'osd_Replay30', 'manual rewind duration is preserved')
+assert.equal(seekButtons.find((b) => b.id === 'forward').icon, 'osd_Forward', 'forward is no longer preference-driven')
 console.log('osdButtons ok')

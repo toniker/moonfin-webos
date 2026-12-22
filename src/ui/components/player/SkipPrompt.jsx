@@ -4,7 +4,6 @@ import CountdownRing from './CountdownRing.jsx'
 import { uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { theme } from '../../theme.js'
-import * as settings from '../../../state/settings.js'
 import { textWidth } from './look.js'
 import { formatRemaining, panelFill, panelShadow } from './overlayLook.js'
 
@@ -13,8 +12,8 @@ const RING = 52
 const NO_PROMPT = { type: 'intro', start: 0, remainingSeconds: 0, progress: 0 }
 
 // The skip prompt: a capsule with the skip glyph, "Skip Intro", "Ends in 1:29" and a ring that
-// drains for as long as the segment has left, as the Media Segment Countdown setting picks. Under
-// a minute, with both countdowns on, the ring holds the seconds instead of the timer text.
+// drains for as long as the segment has left. Under a minute, the ring holds the seconds instead
+// of the timer text.
 // `prompt` is popups.js' { type, start, remainingSeconds, progress }, `show` draws it. It sits
 // right 35, bottom clear of the controls bar (its 212 plus 6), which stays laid out while the
 // controls are hidden. `bottom` lifts it over Kids Mode's taller controls. Enter calls skipSegment() on its
@@ -27,22 +26,18 @@ export default function SkipPrompt(props) {
   const shadow = panelShadow()
   const look = createMemo(() => {
     const p = props.prompt || NO_PROMPT
-    // The settings preview hands over the countdown style being tried.
-    const style = p.countdownStyle || settings.get('nextUpCountdownStyle') || 'both'
-    const ring = style === 'progressBar' || style === 'both'
-    const timer = style === 'timer' || style === 'both'
     const secs = Math.max(0, p.remainingSeconds)
-    const inRing = timer && ring && secs < 60
+    const inRing = secs < 60
     // Cinema Mode's trailers say just Skip.
     const label = p.label || $L('Skip {segment}').replace('{segment}', $L(SEGMENT_LABELS[p.type] || SEGMENT_LABELS.intro))
-    const timerText = timer && !inRing ? $L('Ends in {time}').replace('{time}', formatRemaining(secs)) : ''
+    const timerText = !inRing ? $L('Ends in {time}').replace('{time}', formatRemaining(secs)) : ''
     // 1 border, 29 padding, the 29 glyph and 13 to the label.
     const labelX = 72
     const labelEnd = labelX + textWidth(label, 22, 'bold')
     const timerX = labelEnd + 12
     const ringX = (timerText ? timerX + textWidth(timerText, 20, 'bold') : labelEnd) + 19
-    const w = Math.round((ring ? ringX + RING : ringX - 19) + 24)
-    const h = (ring ? RING : 29) + 32
+    const w = Math.round(ringX + RING + 24)
+    const h = RING + 32
     return {
       w,
       h,
@@ -55,9 +50,9 @@ export default function SkipPrompt(props) {
       timerX,
       ringX,
       number: inRing ? String(secs) : '',
-      ring: ring ? 1 : 0,
-      glyph: ring && !inRing ? 1 : 0,
-      progress: ring ? p.progress : 0,
+      ring: 1,
+      glyph: inRing ? 0 : 1,
+      progress: p.progress,
     }
   })
   return (

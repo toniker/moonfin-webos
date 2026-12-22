@@ -1,19 +1,15 @@
 import { For, batch, createMemo, createSelector, createSignal, onCleanup } from 'solid-js'
 import { uiFont, fontFor } from '../text.js'
-import { lc, theme, shadowColor } from '../theme.js'
+import { shadowColor } from '../theme.js'
 import { hex } from '../color.js'
 import { hex2 } from '../themeColor.js'
 import * as settings from '../../state/settings.js'
 import { toRgbTriplet, inkOn } from '../../theme/themeSpec.js'
 import { glows, motion, rawTheme, textWidth } from './account/look.js'
-import { getKeyboardStyleOptions } from './account/keyboardStyles.js'
 import {
-  NUMERIC_LAYOUT,
   NUMBER_PAD_LAYOUT,
   DOCKED_NUMERIC_LAYOUT,
   dockedFor,
-  lowerFor,
-  upperFor,
   variantForLocale,
   alternatesFor,
   REPEATABLE_KEYS,
@@ -22,12 +18,10 @@ import * as textModel from './account/keyboardTextModel.js'
 import { cellAt, cellsFor, chipCellsFor, chipsFor, colAfter, echoFor, frameFor, hintsFor, popupCellsFor, rowAfter } from './account/keyboardCells.js'
 import { OverNav } from '../layers.jsx'
 
-// With `overlay`, it's the keyboard every text field opens, drawn over the whole screen and the nav
-// in the Keyboard Style setting's look. The holder calls open({value, purpose, password, maxLength,
+// With `overlay`, it's the keyboard every text field opens, drawn over the whole screen and the nav.
+// The holder calls open({value, purpose, password, maxLength,
 // recents, suggestionsBuilder, onExitTop}) on its node, then setFocus(). It hears
 // onKeyboardChange(text, cursor) and onKeyboardClose(submitted), and moves focus away itself then.
-// Keyboard Style Native never opens this keyboard: the holder hands its field to the TV's own
-// keyboard, and picking Native in the style picker calls onKeyboardNative() to do the same.
 // Without `overlay`, it's an inline grid placed at x, y. It calls onKeyboardInput(char),
 // onKeyboardBackspace() and onKeyboardDone(), and lets arrows past its edges and Back bubble.
 const LETTERS = [
@@ -63,7 +57,6 @@ const rgbHex = (triplet, a = 1) =>
 
 // The keyboard's palette, as '#rrggbbaa' colors.
 const palette = () => {
-  const t = theme()
   const raw = rawTheme()
   const rgb = toRgbTriplet(raw.colors.accent)
   const lift = rgb
@@ -71,20 +64,6 @@ const palette = () => {
     .map((p) => Number(p) + (255 - Number(p)) * 0.55)
     .join(', ')
   return {
-    panel: t.surface,
-    panelBorder: t.cardBorder,
-    panelRadius: t.cardRadius,
-    idleKey: t.surfaceVariant.slice(0, 7) + hex2(parseInt(t.surfaceVariant.slice(7, 9) || 'ff', 16) * 0.92),
-    idleKeyBorder: t.chipBorder,
-    selectedKey: t.buttonFocused,
-    // The theme's own focus color, since the Focus Color setting doesn't apply to the keyboard.
-    selectedKeyBorder: { w: raw.borders.focusBorder.width, color: lc(raw.borders.focusBorder.color) },
-    textPrimary: t.onSurface,
-    textMuted: t.onSurface.slice(0, 7) + hex2(parseInt(t.onSurface.slice(7, 9) || 'ff', 16) * 0.64),
-    textOnSelected: t.onButtonFocused,
-    chipBackground: t.chipBackground,
-    chipRadius: Math.min(t.chipRadius, 40),
-    focusGlow: t.focusGlow,
     accent: rgbHex(rgb),
     accentInk: inkOn(raw.colors.accent) === '0, 0, 0' ? '#04131a' : '#ffffff',
     accentText: rgbHex(lift),
@@ -234,8 +213,6 @@ function OverlayKeyboard(props) {
   const [krow, setKrow] = createSignal(0)
   const [kcol, setKcol] = createSignal(0)
   const [popup, setPopup] = createSignal(null)
-  const [look, setLook] = createSignal('docked')
-  const [pal, setPal] = createSignal(null)
   let holdTimer = null
   let suggestTimer = null
   let enterHeld = false
@@ -247,29 +224,26 @@ function OverlayKeyboard(props) {
   })
 
   const fonts = createMemo(() => ({ regular: uiFont(), medium: uiFont('medium'), bold: uiFont('bold') }))
-  const p = () => pal() || palette()
+  const p = palette
   const numberPad = createMemo(() => !!session() && session().purpose === 'numeric')
-  const railOffset = () => (look() === 'docked' && !numberPad() ? 1 : 0)
+  const railOffset = () => (numberPad() ? 0 : 1)
   const layout = createMemo(() => {
     if (numberPad()) return NUMBER_PAD_LAYOUT
-    const docked = look() === 'docked'
-    if (numericPage()) return docked ? DOCKED_NUMERIC_LAYOUT : NUMERIC_LAYOUT
+    if (numericPage()) return DOCKED_NUMERIC_LAYOUT
     const variant = variantForLocale(settings.get('uiLanguage'))
-    if (docked) return dockedFor(variant, shifted())
-    return shifted() ? upperFor(variant) : lowerFor(variant)
+    return dockedFor(variant, shifted())
   })
   const chips = createMemo(() => chipsFor(session(), text(), suggestions(), revealed()))
   // Only whether there are chips moves the keys, so typing doesn't lay every key out again.
   const hasChips = createMemo(() => chips().length > 0)
   const frame = createMemo(() => {
     if (!session()) return { show: 0 }
-    return frameFor({ look: look(), numberPad: numberPad(), hasChips: hasChips(), rows: layout().length, p: p() })
+    return frameFor({ numberPad: numberPad(), hasChips: hasChips(), p: p() })
   })
   const cells = createMemo(() => {
     const s = session()
     if (!s) return { keys: [], map: {} }
     return cellsFor({
-      look: look(),
       numberPad: numberPad(),
       numericPage: numericPage(),
       shifted: shifted(),
@@ -281,27 +255,27 @@ function OverlayKeyboard(props) {
       high: glows,
     })
   })
-  const selCell = createMemo(() => (session() ? cellAt(look(), layout(), krow(), kcol()) : ''))
+  const selCell = createMemo(() => (session() ? cellAt(layout(), krow(), kcol()) : ''))
   const isSel = createSelector(selCell)
   const chipCells = createMemo(() => {
     const s = session()
     if (!s) return { keys: [], map: {} }
-    const typed = look() === 'docked' && !s.password ? text().toLowerCase() : ''
-    return chipCellsFor({ look: look(), chips: chips(), frame: frame(), p: p(), fonts: fonts(), typed, search: s.purpose === 'search', high: glows, measure: textWidth })
+    const typed = !s.password ? text().toLowerCase() : ''
+    return chipCellsFor({ chips: chips(), frame: frame(), p: p(), fonts: fonts(), typed, measure: textWidth })
   })
   const activeChip = createMemo(() => (krow() === -1 ? Math.min(kcol(), chips().length - 1) : -1))
   const isChip = createSelector(activeChip)
   const echo = createMemo(() => {
     const s = session()
-    if (!s || look() !== 'docked') return null
+    if (!s) return null
     return echoFor({ session: s, text: text(), cursor: cursor(), revealed: revealed(), chips: chips(), frame: frame(), numberPad: numberPad(), measure: textWidth })
   })
   const echoFont = () => (echo() ? fontFor(echo().shown) : fonts().regular)
-  const hints = createMemo(() => (session() ? hintsFor({ look: look(), numberPad: numberPad(), frame: frame(), measure: textWidth }) : []))
+  const hints = createMemo(() => (session() ? hintsFor({ numberPad: numberPad(), frame: frame(), measure: textWidth }) : []))
   const popupBox = createMemo(() => {
     const pop = popup()
     const key = pop && session() && cells().map[pop.cell]
-    return key ? popupCellsFor({ pop, key: key.sel, look: look(), p: p(), fonts: fonts(), measure: textWidth }) : null
+    return key ? popupCellsFor({ pop, key: key.sel, p: p(), fonts: fonts(), measure: textWidth }) : null
   })
   const popupCells = () => (popupBox() ? popupBox().cells : [])
   const dur = motion ? 90 : 0
@@ -316,10 +290,6 @@ function OverlayKeyboard(props) {
   const open = (options) =>
     batch(() => {
       const s = options || {}
-      const style = settings.get('keyboardStyle')
-      const next = style === 'glass' || style === 'classic' ? style : 'docked'
-      setPal(palette())
-      setLook(next)
       setSuggestions([])
       clearTimeout(suggestTimer)
       const state = textModel.makeState(s.value || '')
@@ -330,7 +300,7 @@ function OverlayKeyboard(props) {
       setRevealed(false)
       setKrow(0)
       // The docked rail sits in the first column, so typing starts one over from it.
-      setKcol(next === 'docked' && s.purpose !== 'numeric' ? 1 : 0)
+      setKcol(s.purpose !== 'numeric' ? 1 : 0)
       setPopup(null)
       enterHeld = false
       pendingAlternate = false
@@ -397,18 +367,6 @@ function OverlayKeyboard(props) {
       })
       .catch(() => {})
   }
-  const switchPage = () => {
-    setNumericPage(!numericPage())
-    setShifted(false)
-    if (krow() < 0) return
-    const lay = layout()
-    setKrow(Math.min(krow(), lay.length - 1))
-    setKcol(Math.min(kcol(), lay[krow()].length - 1))
-  }
-  const openStylePicker = () => {
-    const options = getKeyboardStyleOptions().map((o) => o.value)
-    setPopup({ options, index: Math.max(options.indexOf(look()), 0), awaitRelease: false, picker: true, cell: selCell() })
-  }
   const act = (key) => {
     switch (key) {
       case 'BACKSPACE':
@@ -416,9 +374,6 @@ function OverlayKeyboard(props) {
         break
       case 'SPACE':
         insert(' ')
-        break
-      case 'SHIFT':
-        setShifted(!shifted())
         break
       case 'CURSORL':
         applyText(textModel.moveCursor(textState(), -1))
@@ -431,13 +386,6 @@ function OverlayKeyboard(props) {
         break
       case 'DONE':
         close(true)
-        break
-      case '123':
-      case 'ABC':
-        switchPage()
-        break
-      case 'IME':
-        openStylePicker()
         break
       case 'MODE_LOWER':
       case 'MODE_UPPER':
@@ -464,27 +412,9 @@ function OverlayKeyboard(props) {
     if (!options) return
     setPopup({ options, index: 0, awaitRelease: !!viaHold, cell: selCell() })
   }
-  // Saving the style switches this keyboard too, since its look comes from the setting.
-  const pickStyle = (style) => {
-    settings.set('keyboardStyle', style)
-    if (style === 'native') {
-      clearTimeout(holdTimer)
-      setSession(null)
-      setPopup(null)
-      if (props.onKeyboardNative) props.onKeyboardNative()
-      return
-    }
-    setLook(style === 'glass' || style === 'classic' ? style : 'docked')
-    setShifted(false)
-    setNumericPage(false)
-    setKrow(0)
-    setKcol(look() === 'docked' && !numberPad() ? 1 : 0)
-  }
   const commitPopup = (value) => {
-    const pop = popup()
     setPopup(null)
-    if (pop && pop.picker) pickStyle(value)
-    else insert(value)
+    insert(value)
   }
   const atTopRow = () => {
     if (krow() === -1) return true
@@ -643,8 +573,8 @@ function OverlayKeyboard(props) {
           return true
         }}
       >
-        <view width={1920} height={1080} color={f().look === 'docked' ? '#0405088c' : f().look === 'glass' ? '#06080c6b' : NONE} />
-        <view alpha={f().look === 'docked' ? 1 : 0} y={f().top || 0} width={1920} height={f().h || 0}>
+        <view width={1920} height={1080} color="#0405088c" />
+        <view y={f().top || 0} width={1920} height={f().h || 0}>
           <view
             width={1920}
             height={f().h || 0}
@@ -655,34 +585,6 @@ function OverlayKeyboard(props) {
           <view width={1920} height={f().h || 0} color="#0b0c10f7" />
           <view width={1920} height={1} color="#ffffff12" />
         </view>
-        <view alpha={f().look === 'glass' ? 1 : 0} x={f().x || 0} y={f().top || 0}>
-          <view
-            width={f().w || 0}
-            height={f().h || 0}
-            borderRadius={48}
-            color={NONE}
-            alpha={glows ? 1 : 0}
-            shadow={{ color: shadowColor('#0000008c'), x: 0, y: 48, blur: 120, spread: 0 }}
-          />
-          <view width={f().w || 0} height={f().h || 0} borderRadius={48} color="#181a20eb" border={{ width: 2, color: hex('#ffffff17') }} />
-        </view>
-        <view alpha={f().look === 'classic' ? 1 : 0} x={f().x || 0} y={f().top || 0}>
-          <view
-            width={f().w || 0}
-            height={f().h || 0}
-            borderRadius={p().panelRadius}
-            color={NONE}
-            shadow={{ color: shadowColor('#00000059'), x: 0, y: 12, blur: 40, spread: 0 }}
-          />
-          <view
-            width={f().w || 0}
-            height={f().h || 0}
-            borderRadius={p().panelRadius}
-            color={p().panel}
-            border={{ width: p().panelBorder.w || 0, color: hex(p().panelBorder.color) }}
-          />
-        </view>
-
         <view alpha={echo() ? 1 : 0} x={f().x || 0} y={f().echoY || 0} width={echo() ? echo().room : 0} height={80} clipping>
           <text y={5.51} x={echo() ? echo().x : 0} fontFamily={echoFont()} fontSize={60} lineHeight={80} letterSpacing={-0.6} color="#ffffffff">
             {(echo() && echo().before) || ' '}
@@ -824,8 +726,8 @@ function OverlayKeyboard(props) {
                   <view
                     x={c().dotX || 0}
                     y={c().dotY || 0}
-                    width={f().look === 'docked' ? 6 : 7}
-                    height={f().look === 'docked' ? 6 : 7}
+                    width={6}
+                    height={6}
                     borderRadius={3.5}
                     color={c().dotColor || NONE}
                     alpha={c().dot ? 1 : 0}

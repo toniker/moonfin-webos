@@ -1,4 +1,5 @@
 import {KIND, SETTINGS_SCHEMA, resolve, spotlightIdOf} from './settingsSchema.js';
+import {FIXED_SETTING_KEYS} from '../../context/defaultSettings.js';
 import {ratingKey} from '../../utils/ratingSources.js';
 import {SUBTITLE_SHARED_STYLE_KEYS, SUBTITLE_STYLE_KEYS, hdrKeyFor} from '../../utils/subtitleConstants.js';
 
@@ -6,12 +7,6 @@ import {SUBTITLE_SHARED_STYLE_KEYS, SUBTITLE_STYLE_KEYS, hdrKeyFor} from '../../
 // them. Episode ratings are left out since the previews draw a film.
 const ratingRows = (surface) => ['mdblistEnabled', 'ratingSources', 'showRatingLabels', 'showRatingBadges', 'resetRatings']
 	.map((name) => ratingKey(surface, name));
-
-// Settings whose home preview is the media bar rather than the navbar and rows.
-export const MEDIA_BAR_KEYS = [
-	'featuredBarStyle', 'featuredItemCount', 'mediaBarRowPeek', 'mediaBarOverlayColor', 'mediaBarOverlayOpacity', 'mediaBarNewReleaseBanner',
-	'mediaBarNewReleaseKinds', 'mediaBarNewMovieDetail', ...ratingRows('mediaBar')
-];
 
 // The home rows' own ratings, which the modern rows draw under the focused card.
 const FOCUSED_CARD_KEYS = ratingRows('homeRows');
@@ -28,9 +23,8 @@ const CALENDAR_KEYS = [
 	'calendarIncludeUnmonitored', 'calendarShowSpecials', 'calendarShowBadges', 'calendarColorBy', 'calendarImageType',
 	'calendarSpoilerSafe', 'calendarRequestButton', 'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical'
 ];
-// The seasonal effect's settings, which draw the effect over home with the follower on the card
-// the preview holds in focus.
-export const SEASONAL_KEYS = ['seasonalTheme', 'seasonalDensity', 'seasonalFollower'];
+// The seasonal effect settings drawn over Home.
+export const SEASONAL_KEYS = ['seasonalTheme'];
 const LIBRARY_KEYS = [
 	'libraryStyle', 'groupItemsIntoCollections', 'showMediaDetailsOnLibraryPage',
 	'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'useDetailedSubHeadings'
@@ -49,8 +43,7 @@ const ROW_OPTION_KEYS = [
 	...PLAYLISTS_ROW_OPTION_KEYS, ...STUDIOS_ROW_OPTION_KEYS
 ];
 
-// The settings that change which of Home's rows show, what's in them or how their cards look. The
-// links stand in for the Rows, image type and Seasonal Row screens.
+// The settings that change what Home's rows show or how their cards look.
 const HOME_LOOK_KEYS = [
 	'homeRows', 'homeRowTypes', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
 	'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
@@ -75,7 +68,7 @@ const sceneFor = (keys, scene) => Object.fromEntries(keys.map((key) => [key, sce
 
 // The mock screen each setting changes, and the links whose screens edit what a preview
 // draws. Settings missing here leave the preview on whatever it was showing.
-export const SCENE_BY_KEY = {
+const SCENE_BY_KEY_ALL = {
 	showClock: 'home',
 	clockDisplay: 'home',
 	timeOffsetHours: 'home',
@@ -87,7 +80,6 @@ export const SCENE_BY_KEY = {
 	homeRowsPosterSize: 'home',
 	hideHomeMediaDescription: 'home',
 	homeBackdropStyle: 'home',
-	...sceneFor(MEDIA_BAR_KEYS, 'home'),
 	...sceneFor(FOCUSED_CARD_KEYS, 'home'),
 	...sceneFor([...ROW_OPTION_KEYS, ...HOME_LOOK_KEYS], 'home'),
 	detailScreenStyle: 'details',
@@ -136,11 +128,14 @@ export const SCENE_BY_KEY = {
 	...sceneFor(LIBRARY_KEYS, 'library')
 };
 
+export const SCENE_BY_KEY = Object.fromEntries(
+	Object.entries(SCENE_BY_KEY_ALL).filter(([key]) => !FIXED_SETTING_KEYS.includes(key)),
+);
+
 let rowsBySpotlightId = null;
 
 // The screens built outside the schema report their rows as the link that opens them.
 const SCREEN_LINKS = [
-	[/^homerows?-/, 'setting-homeRows'],
 	[/^seasonal-|^setting-seasonalRow(Enabled|AllYear)$/, 'setting-seasonalRow'],
 	[/^detail-section-(logo|poster|cast|studios|chapters|extras|moreLikeThis)$/, 'setting-detailSections']
 ];

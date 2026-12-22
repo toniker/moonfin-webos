@@ -3,7 +3,6 @@ import {SUBTITLE_FONTS} from '../../services/subtitleFonts';
 import {languageTag, normalizeLanguageCode} from '../../utils/audioLanguage';
 
 import {PLAYBACK_TIME_DISPLAYS, PLAYBACK_TIME_SLOTS} from '../../utils/playbackTimeLabels';
-import {NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES} from '../../utils/mediaBarNewRelease';
 
 // Every list is a function so $L runs when the settings screen opens rather than when
 // this module is imported, which is before i18n has loaded its bundle.
@@ -17,28 +16,6 @@ export const getBitrateOptions = () => [
 	{ value: 20000000, label: $L('20 Mbps') },
 	{ value: 10000000, label: $L('10 Mbps') },
 	{ value: 5000000, label: $L('5 Mbps') }
-];
-
-export const getContentTypeOptions = () => [
-	{ value: 'both', label: $L('Movies & TV Shows') },
-	{ value: 'movies', label: $L('Movies Only') },
-	{ value: 'tv', label: $L('TV Shows Only') }
-];
-
-export const getMediaBarSourceOptions = () => [
-	{ value: 'random', label: $L('Random') },
-	{ value: 'recentlyAdded', label: $L('Recently Added') },
-	{ value: 'recentlyReleased', label: $L('Recently Released') },
-	{ value: 'newReleases', label: $L('New Releases') }
-];
-
-export const getMediaBarSortOrderOptions = () => [
-	{ value: 'default', label: $L('Source Default') },
-	{ value: 'random', label: $L('Random') },
-	{ value: 'dateAddedDesc', label: $L('Date Added (Newest First)') },
-	{ value: 'dateAddedAsc', label: $L('Date Added (Oldest First)') },
-	{ value: 'releaseDateDesc', label: $L('Release Date (Newest First)') },
-	{ value: 'releaseDateAsc', label: $L('Release Date (Oldest First)') }
 ];
 
 export const getDateFormatOptions = () => [
@@ -58,62 +35,6 @@ export const getLibraryOriginalTitleModeOptions = () => [
 	{ value: 'off', label: $L('Off') },
 	{ value: 'replace', label: $L('Show Original Title') },
 	{ value: 'parentheses', label: $L('Show in Parentheses') }
-];
-
-export const getNewReleaseDaysOptions = () => [
-	{ value: 7, label: $L('7 days') },
-	{ value: 14, label: $L('14 days') },
-	{ value: 30, label: $L('30 days') },
-	{ value: 60, label: $L('60 days') },
-	{ value: 90, label: $L('90 days') }
-];
-
-export const getNewMovieDaysOptions = () => [
-	{ value: 30, label: $L('30 days') },
-	{ value: 60, label: $L('60 days') },
-	{ value: 90, label: $L('90 days') },
-	{ value: 120, label: $L('120 days') },
-	{ value: 180, label: $L('180 days') },
-	{ value: 365, label: $L('365 days') }
-];
-
-export const getNewReleaseKindOptions = () => [
-	{ value: NEW_SERIES, label: $L('New Series') },
-	{ value: NEW_SEASON, label: $L('New Season') },
-	{ value: NEW_EPISODES, label: $L('New Episodes') },
-	{ value: NEW_MOVIE, label: $L('New Movie') }
-];
-
-export const getFeaturedBarStyleOptions = () => [
-	{ value: 'moonfin', label: $L('Moonfin') },
-	{ value: 'makd', label: $L('MakD') },
-	{ value: 'bookshelf', label: $L('Bookshelf') },
-	{ value: 'gallery', label: $L('Gallery') },
-	{ value: 'banner', label: $L('Banner') },
-	{ value: 'aya', label: $L('Aya') },
-	{ value: 'off', label: $L('Off') }
-];
-
-// A length synced from another app that this list doesn't offer is kept as is
-export const getAutoAdvanceIntervalOptions = (ctx) => {
-	const stored = Number(ctx.settings.autoAdvanceInterval);
-	const options = [
-		{ value: 5, label: $L('5 seconds') },
-		{ value: 10, label: $L('10 seconds') },
-		{ value: 15, label: $L('15 seconds') },
-		{ value: 30, label: $L('30 seconds') }
-	];
-	if (stored > 0 && !options.some((o) => o.value === stored)) options.push({ value: stored, label: `${stored}s` });
-	return options.sort((a, b) => a.value - b.value);
-};
-
-export const getFeaturedItemCountOptions = () => [
-	{ value: 5, label: $L('5 items') },
-	{ value: 10, label: $L('10 items') },
-	{ value: 15, label: $L('15 items') },
-	{ value: 20, label: $L('20 items') },
-	{ value: 25, label: $L('25 items') },
-	{ value: 30, label: $L('30 items') }
 ];
 
 // 0 to 25 like every client's blur. 3.1's 10 to 40 steps halve onto the same labels.
@@ -697,26 +618,8 @@ export const getMediaSegmentActionOptions = () => [
 ];
 
 export const getSeasonalThemeOptions = () => [
-	{ value: 'none', label: $L('None') },
-	{ value: 'snow', label: $L('Snow') },
-	{ value: 'christmas', label: $L('Christmas') },
-	{ value: 'fireworks', label: $L('Fireworks') },
-	{ value: 'confetti', label: $L('Confetti') },
-	{ value: 'petals', label: $L('Spring Petals') },
-	{ value: 'fireflies', label: $L('Fireflies') },
-	{ value: 'leaves', label: $L('Falling Leaves') },
-	{ value: 'halloween', label: $L('Halloween') },
-	{ value: 'valentines', label: $L("Valentine's Day") },
-	{ value: 'easter', label: $L('Easter') },
-	{ value: 'pride', label: $L('Pride') },
-	{ value: 'lunar', label: $L('Lunar New Year') },
-	{ value: 'diwali', label: $L('Diwali') }
-];
-
-export const getSeasonalDensityOptions = () => [
-	{ value: 'light', label: $L('Light') },
-	{ value: 'normal', label: $L('Normal') },
-	{ value: 'heavy', label: $L('Heavy') }
+	{ value: 'none', label: $L('Off') },
+	{ value: 'snow', label: $L('Snow') }
 ];
 
 export const getAccentColorOptions = () => [

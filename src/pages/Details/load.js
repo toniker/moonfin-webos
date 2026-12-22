@@ -189,7 +189,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     if (seasonsData) patch.seasons = keep(seasonsData, fallbackRating)
     if (nextUpData && nextUpData.Items && nextUpData.Items.length) patch.nextUp = nextUpData.Items
     if (episodesData) patch.seriesEpisodes = keep(episodesData, fallbackRating)
-    // Marquee's season tabs offer a retry when this fails.
+    // Keep failures distinct from an empty season list.
     else if (wantsEpisodes) patch.seriesEpisodesFailed = true
     set(patch)
   }
@@ -215,7 +215,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
 
   if (t === 'Episode') {
     const seasonId = data.SeasonId || data.ParentId
-    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(s.detailScreenStyle) >= 0 &&
+    const wantsWholeSeries = Boolean(data.SeriesId) && screen === 'v2' &&
       sectionVisibility(s.hiddenDetailSectionsTv)('moreEpisodes')
     resolveParentCast({ apiClient: api, seasonId, seriesId: data.SeriesId }).then((parentActors) => {
       if (alive() && parentActors && parentActors.length) set({ cast: mergeEpisodePeople({ episodePeople: data.People || [], parentActors }) })

@@ -1,6 +1,5 @@
 // The artwork behind every preview: a small pull of random library items shaped down to what the
-// previews draw, held in module state so the wizard and Settings read the same items and nothing
-// loads twice.
+// previews draw, held in module state so Settings previews share one fetch.
 import { api, getServerUrl } from '../../../services/jellyfinApi.js'
 import { getImageUrl, getBackdropId, getPrimaryImageId, getLogoUrl } from '../../../utils/helpers.js'
 import { showsWatchedCheck } from '../../../utils/playedState.js'
@@ -78,7 +77,7 @@ export const ensurePreviewItemsLoaded = async () => {
       try {
         if (applyFetched(await api.getRandomItems('both', 10, null, null, FIELDS))) return
       } catch (e) {
-        console.warn('[SetupWizard] Preview fetch failed:', (e && e.message) || e)
+        console.warn('[Preview] Fetch failed:', (e && e.message) || e)
       }
       if (attempt < 3) {
         await new Promise((resolve) => setTimeout(resolve, delay))
@@ -88,7 +87,7 @@ export const ensurePreviewItemsLoaded = async () => {
     try {
       if (typeof api.getPreviewItems === 'function') applyFetched(await api.getPreviewItems(10))
     } catch (e) {
-      console.warn('[SetupWizard] Preview fallback fetch failed:', (e && e.message) || e)
+      console.warn('[Preview] Fallback fetch failed:', (e && e.message) || e)
     }
   } finally {
     loading = false

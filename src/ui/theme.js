@@ -1,7 +1,6 @@
 import { glassTheme } from '../theme/themeRegistry.js'
-import { isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
+import { relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
 import { applyOledMode } from '../utils/oledMode.js'
-import * as settings from '../state/settings.js'
 
 import { hex2, lc, rgba, rgbTriplet, shadowColor } from './themeColor.js'
 
@@ -66,11 +65,8 @@ const corners = (r) => [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
 const shadows = (list) =>
   (list || []).map((s) => ({ color: lc(s.color), x: s.offsetX || 0, y: s.offsetY || 0, blur: s.blurRadius || 0, spread: s.spreadRadius || 0 }))
 
-let cacheKey = null
-let cached = null
-
-const build = (s) => {
-  const theme = applyOledMode(glassTheme, s.oledMode)
+const build = () => {
+  const theme = applyOledMode(glassTheme, 'subtle')
   const c = theme.colors
   const b = theme.borders
   const os = (a) => lc(c.onSurface, a)
@@ -78,7 +74,7 @@ const build = (s) => {
   // Label ink on a status fill: the theme's onSurface, or black/white when that would be too faint (like buttonInk).
   const inkFor = (fill) => (contrastRatio(fill, c.onSurface) >= MIN_BUTTON_CONTRAST ? lc(c.onSurface) : inkOn(fill, 0.92))
   const navSolid = '#00000080'
-  const focus = isValidHexColor(s.focusBorderColor) ? lc(s.focusBorderColor) : lc(b.focusBorder.color)
+  const focus = lc(b.focusBorder.color)
   const buttonInk =
     contrastRatio(c.buttonFocused, c.onButtonFocused) >= MIN_BUTTON_CONTRAST ? lc(c.onButtonFocused) : inkOn(c.buttonFocused, 0.92)
   const cycle = theme.navColorCycle.map((x) => lc(x))
@@ -99,7 +95,7 @@ const build = (s) => {
     textGlow: shadows(theme.textGlow),
     // The glow a title in the accent wears when the theme glows its display text.
     titleGlow: theme.textGlow.length ? { color: lc(c.accent, 0.35), x: 0, y: 0, blur: 8 } : null,
-    oled: s.oledMode === 'subtle' || s.oledMode === 'vivid' ? s.oledMode : '',
+    oled: 'subtle',
 
     // A light theme's ink would vanish on a fill that stays dark, so such a fill gives way to the theme's own.
     isLight: relativeLuminance(c.background) > 0.179,
@@ -172,10 +168,9 @@ const build = (s) => {
     os,
     ob,
 
-    // Focus: the ring color (the Focus Color setting wins over the theme's), its width, and the
-    // theme's glow, as a list of { color, x, y, blur, spread } (empty for most themes).
+    // Focus: the ring color, its width, and the theme's glow as { color, x, y, blur, spread } entries.
     focus,
-    // Ink on a Focus Color fill, black or onSurface as Core's grid button picks it.
+    // Ink on the focus fill, black or onSurface as Core's grid button picks it.
     onFocus: focusInk(relativeLuminance('#FF' + focus.slice(1, 7))) ? '#000000ff' : lc(c.onSurface),
     // The Focus Color as a ring on or beside an accent mark. Where the two match, as on Moonfin, the
     // ring takes the page's ink so it still shows.
@@ -213,6 +208,8 @@ const build = (s) => {
   }
 }
 
+const resolvedTheme = build()
+
 // A box-shadow ({ color, x, y, blur, spread }) as the renderer's shadow shader props. The shader fades
 // a shadow across the spread box's edge over the blur, within half a percent of Chrome's Gaussian,
 // and the patched shader draws none under the node's own box. Put it on a clear node under the box
@@ -223,18 +220,10 @@ export const glowShadow = (s, i = 0) => ({
   shadow: { color: shadowColor(s.color), x: s.x, y: s.y, blur: s.blur, spread: s.spread },
 })
 
-// The resolved tokens for the current settings, rebuilt only when the settings object changes.
-export const theme = () => {
-  const s = settings.all()
-  if (s !== cacheKey || cached === null) {
-    cacheKey = s
-    cached = build(s)
-  }
-  return cached
-}
+// Appearance is fixed to the selected C5 palette and OLED treatment.
+export const theme = () => resolvedTheme
 
-// The theme's colors as one string. theme() is rebuilt on every settings write, so a page that redraws
-// on a theme change keys a memo on this.
+// The theme's colors as one string, for pages that key a memo on appearance.
 export const themeColorKey = () => {
   const t = theme()
   return [t.id, t.oled, t.focus, t.accent, t.background, t.surface, t.onSurface].join('|')

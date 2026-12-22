@@ -7,7 +7,6 @@ import { contrastRatio, inkOn, MIN_BUTTON_CONTRAST } from '../../../theme/themeS
 import { applyOledMode } from '../../../utils/oledMode.js'
 import { hex } from '../../color.js'
 import { lc, rgba, theme } from '../../theme.js'
-import * as settings from '../../../state/settings.js'
 import { tier } from '../../tier.js'
 import { faceDy, textWidth as baseTextWidth } from '../../text.js'
 
@@ -19,7 +18,7 @@ export const motion = !tier.legacy
 export const glows = !tier.legacy
 
 // The theme's raw colors (#AARRGGBB), with OLED mode applied.
-export const rawTheme = () => applyOledMode(glassTheme, settings.all().oledMode)
+export const rawTheme = () => applyOledMode(glassTheme, 'subtle')
 
 // The Switch User screen's colors: the theme accent, white or the theme's own onSurface on the
 // dark scrim, and a badge ink that reads on the accent.

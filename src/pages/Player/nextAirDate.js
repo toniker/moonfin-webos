@@ -7,7 +7,7 @@ import { daysBetween, followsEpisode } from '../../utils/calendarEntries.js'
 import { parseAirDate } from '../../utils/serverDate.js'
 
 export const findNextAirDate = async (item, s) => {
-  if (s.showNextAirDate === false || s.nextUpBehavior === 'disabled') return null
+  if (s.showNextAirDate === false) return null
   if (!item || item.Type !== 'Episode' || !item.SeriesId) return null
   try {
     // The lookup goes by the series' provider ids, which the episode doesn't carry.

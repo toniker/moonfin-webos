@@ -56,14 +56,6 @@ assert.equal(sec.clampSecondaryDelay(0.1 + 0.2), 0.3, 'steps land on tenths')
 assert.equal(sec.offsetLabel(-0.5), '-0.5s')
 assert.equal(sec.offsetLabel(0), 'None')
 
-const s = { secondarySubtitleSize: 0, secondarySubtitleOffset: 8, secondarySubtitleColor: '' }
-assert.equal(sec.stepSecondarySetting(s, 'secondarySubtitleSize', 1, 44), 48, 'an unset size starts from the primary one')
-assert.equal(sec.stepSecondarySetting({ ...s, secondarySubtitleSize: 144 }, 'secondarySubtitleSize', 1, 44), 144)
-assert.equal(sec.stepSecondarySetting({ ...s, secondarySubtitleOffset: 0 }, 'secondarySubtitleOffset', -1), 0)
-assert.equal(sec.stepSecondarySetting(s, 'secondarySubtitleOffset', 1), 10)
-assert.equal(sec.stepSecondarySetting(s, 'secondarySubtitleColor', 1), '#ffffff')
-assert.equal(sec.stepSecondarySetting(s, 'secondarySubtitleColor', -1), '#ff0000', 'colors wrap around')
-
 let now = 0
 let pending = null
 let expired = 0

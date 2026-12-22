@@ -18,24 +18,24 @@ registerHooks({
 const settings = await import('../state/settings.js')
 const { theme, themeColorKey } = await import('./theme.js')
 
-// Glass rings in white, which already stands apart from its blue accent.
+const initial = theme()
+const key = themeColorKey()
+assert.equal(initial.oled, 'subtle')
+assert.equal(initial.focus, '#ffffffff')
+assert.equal(initial.focusOnAccent, initial.focus)
+
+// Retired appearance settings must not alter the fixed C5 theme.
 settings.update({ focusBorderColor: '' })
-const t = theme()
-assert.equal(t.focus, '#ffffffff')
-assert.equal(t.focusOnAccent, t.focus)
-// A Focus Color set apart from the accent is kept, and its ink follows its brightness.
+assert.equal(theme(), initial)
 settings.update({ focusBorderColor: '#ff9800' })
-assert.equal(theme().focusOnAccent, '#ff9800ff')
+assert.equal(theme().focus, '#ffffffff')
+assert.equal(theme().focusOnAccent, initial.focus)
 settings.update({ focusBorderColor: '#ffffff' })
 assert.equal(theme().onFocus, '#000000ff')
 
-// A setting that isn't a color rebuilds theme() but leaves the key alone. A focus color moves it.
-const before = theme()
-const key = themeColorKey()
+// Theme tokens and their key stay stable across unrelated settings writes.
 settings.update({ homeRowsSpacing: 'compact' })
-assert.notEqual(theme(), before)
+assert.equal(theme(), initial)
 assert.equal(themeColorKey(), key)
-settings.update({ focusBorderColor: '#ff9800' })
-assert.notEqual(themeColorKey(), key)
 
 console.log('themeFocus ok')

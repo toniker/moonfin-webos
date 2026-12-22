@@ -21,6 +21,7 @@ const ITEM_PITCH = 74
 const USER_H = 116
 const FOOTER_H = 69
 const NAV_PAD = 10
+const NAV_OVERLAY = '#00000059'
 // The open rail's fill holds its color for all but its last 16px, where it blends out.
 const SOLID = 0.942857
 const GONE = {
@@ -190,13 +191,13 @@ export default function Sidebar(props) {
         return true
       }}
     >
-      <view width={railW() * SOLID} height={1080} color={t().navOverlay} alpha={open() ? 1 : 0} transition={{ width: grow }} />
+      <view width={railW() * SOLID} height={1080} color={NAV_OVERLAY} alpha={open() ? 1 : 0} transition={{ width: grow }} />
       <view
         x={railW() * SOLID}
         width={railW() * (1 - SOLID)}
         height={1080}
-        colorLeft={t().navOverlay}
-        colorRight={t().navOverlay.slice(0, 7) + '00'}
+        colorLeft={NAV_OVERLAY}
+        colorRight={NAV_OVERLAY.slice(0, 7) + '00'}
         alpha={open() ? 1 : 0}
         transition={{ x: grow, width: grow }}
       />

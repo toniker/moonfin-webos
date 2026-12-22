@@ -4,6 +4,7 @@ import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
 import { loadCalendar, seriesProgress } from '../../../services/calendarApi.js'
 import { shiftedNow } from '../../../utils/clock.js'
 import { addDays, behindOnSeries, calendarAllows, followsSeries, isEpisode, startOfDay } from '../../../utils/calendarEntries.js'
+import { lookKey as calendarLookKey } from './calendarLookKey.js'
 
 // The whole calendar window loaded once and filtered with the calendar settings. loadCalendar
 // caches the fetch, so each screen asks on its own.
@@ -56,12 +57,4 @@ export const filterCalendar = (all, s = settings.all()) => {
   }
 }
 
-// The settings the views draw with, so a change from Settings redraws them.
-const LOOK_KEYS = [
-  'calendarStyle', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies', 'calendarLibraryIds', 'calendarShowSpecials',
-  'calendarShowBadges', 'calendarColorBy', 'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction',
-  'calendarRequestButton', 'calendarIncludeUnmonitored', 'radarrCalendarShowCinema', 'radarrCalendarShowDigital',
-  'radarrCalendarShowPhysical', 'oledMode', 'focusBorderColor',
-  'clockDisplay', 'dateFormat', 'timeOffsetHours', 'calendarWeekStart',
-]
-export const lookKey = (s = settings.all()) => LOOK_KEYS.map((k) => JSON.stringify(s[k])).join('|')
+export const lookKey = (s = settings.all()) => calendarLookKey(s)

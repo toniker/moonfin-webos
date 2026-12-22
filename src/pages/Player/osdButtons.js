@@ -2,14 +2,13 @@
 // active, color }. Icons are public/icons/osd_<Name>.webp.
 import $L from '../../services/i18n.js'
 import { arrange, OSD_BUTTONS, OSD_ORDER_KEY, OSD_HIDDEN_KEY } from '../../utils/buttonLayout.js'
-import { skipBackSeconds, skipForwardSeconds, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
+import { skipBackSeconds, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { getZoomModeOptions } from '../Settings/settingsOptions.js'
 
 const FAVORITE_PINK = '#cf6679ff'
 
 const SEEK_ICONS = { 5: '5', 10: '10', 30: '30' }
 const seekBackIcon = (s) => (SEEK_ICONS[s] ? `osd_Replay${s}` : 'osd_Rewind')
-const seekForwardIcon = (s) => (SEEK_ICONS[s] ? `osd_Forward${s}` : 'osd_Forward')
 
 const zoomLabel = (zoomMode) => {
   const hit = getZoomModeOptions().find((o) => o.value === zoomSettingFromInternal(zoomMode))
@@ -25,7 +24,7 @@ export const osdButtons = (f, s) => {
     { id: 'previous', icon: 'osd_Previous', label: $L('Previous'), action: 'prevTrack' },
     { id: 'rewind', icon: seekBackIcon(skipBackSeconds(s)), label: $L('Seek back'), action: 'rewind' },
     { id: 'playPause', icon: f.isPaused ? 'osd_Play' : 'osd_Pause', label: f.isPaused ? $L('Play') : $L('Pause'), action: 'playPause' },
-    { id: 'forward', icon: seekForwardIcon(skipForwardSeconds(s)), label: $L('Seek forward'), action: 'forward' }
+    { id: 'forward', icon: 'osd_Forward', label: $L('Seek forward'), action: 'forward' }
   )
   if (f.hasNextTrack) top.push({ id: 'nextTrack', icon: 'osd_Next', label: $L('Next'), action: 'nextTrack' })
   else if (f.nextEpisode) top.push({ id: 'next', icon: 'osd_Next', label: $L('Next Episode'), action: 'next' })

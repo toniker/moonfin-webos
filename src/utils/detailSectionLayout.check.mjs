@@ -1,4 +1,4 @@
-// Self-check that a style's Details section switches match what it draws:
+// Self-check that the section editor matches the active Details screens:
 // node src/utils/detailSectionLayout.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -11,37 +11,16 @@ registerHooks({
 })
 const { offeredSections } = await import('./detailSectionLayout.js')
 
-const offers = (style, id) => offeredSections(style, true).some((s) => s.id === id)
-const stylesWith = (id) => ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'].filter((st) => offers(st, id))
+const offers = (style, id, seerr = true) => offeredSections(style, seerr).some((s) => s.id === id)
+const active = offeredSections('v4', true)
+const sections = (list) => list.map((s) => s.id)
+assert.deepEqual(sections(offeredSections('v9', true)), sections(active), 'old saved styles use the active section set')
+assert.deepEqual(sections(offeredSections('v2', true)), sections(active), 'Modern fallbacks use the same section set')
 
-// Stage, Premiere and Frost draw chapters, so they get the switch.
-assert.deepEqual(stylesWith('chapters'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
+assert.ok(offers('v4', 'cast') && offers('v4', 'mediaInfo') && offers('v4', 'playlistOrder'))
+assert.ok(offers('v4', 'versionBadge') && offers('v4', 'upNext') && offers('v4', 'moreEpisodes'), 'Modern-only fallbacks keep their section switches')
+assert.ok(!offers('v4', 'poster'), 'the removed Classic poster switch is not offered')
+assert.ok(!offers('v4', 'seerrCollection', false), 'a server without Seerr lists no Seerr switch')
+assert.ok(offers('v4', 'seerrCollection'), 'Modern fallback keeps the Seerr collection switch')
 
-// Marquee's Details tab and Stage draw reviews, and Minimalist draws its own movies and shows without
-// them.
-assert.deepEqual(stylesWith('reviews'), ['v1', 'v2', 'v3', 'v4', 'v6', 'v8', 'v10'])
-assert.ok(offers('v6', 'reviews') && !offers('v7', 'reviews'), 'Stage has Reviews, and Premiere doesn\'t')
-
-// Seerr's collection banner: Classic, Modern, Spotlight and Marquee, with Quick Look through its Modern
-// page. Minimalist draws its own movies, so it never shows the banner.
-assert.deepEqual(stylesWith('seerrCollection'), ['v1', 'v2', 'v3', 'v8', 'v10'])
-assert.ok(!offeredSections('v6', false).some((s) => s.id === 'seerrCollection'), 'a server without Seerr lists no Seerr switch')
-
-assert.deepEqual(stylesWith('playlistOrder'), ['v2', 'v3', 'v4', 'v8', 'v10'])
-
-// Modern draws the version badge too, and Spotlight's person page has no music videos to switch off.
-assert.deepEqual(stylesWith('versionBadge'), ['v2', 'v3', 'v5', 'v8', 'v10'])
-assert.deepEqual(stylesWith('musicVideos'), ['v1', 'v2', 'v4', 'v6', 'v7', 'v8', 'v9', 'v10'])
-assert.ok(offers('v3', 'birthplace') && offers('v3', 'guestAppearances'))
-
-// Minimalist keeps only the Spotlight sections of the pages it hands over, and More episodes switches its own rail.
-assert.deepEqual(offeredSections('v3', true).filter((s) => !offers('v5', s.id)).map((s) => s.id), ['reviews', 'seerrGenresTags', 'seerrStats', 'seerrStreaming', 'seerrRecommendations', 'seerrSimilar', 'seerrCollection', 'playlistOrder'])
-assert.ok(offers('v5', 'moreEpisodes') && !offers('v4', 'moreEpisodes'))
-assert.ok(offers('v5', 'versionBadge') && offers('v5', 'logo') && !offers('v5', 'poster'))
-
-// Stage, Premiere and Frost hand people, music and books to Modern, which draws the logo and media info.
-for (const style of ['v6', 'v7', 'v9']) assert.ok(['mediaInfo', 'logo', 'collections'].every((id) => offers(style, id)), style)
-
-// Every style draws the collections a title is in, Minimalist behind its button and Frost in a tab.
-assert.deepEqual(stylesWith('collections'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
 console.log('detail sections ok')

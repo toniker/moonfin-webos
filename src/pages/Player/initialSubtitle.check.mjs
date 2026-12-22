@@ -26,6 +26,36 @@ const prefs = {subtitleLanguage: 'eng', subtitleMode: 'always'};
 const pick = (subtitleStreams, settings = prefs) =>
 	resolveInitialSubtitle({subtitleStreams}, item, undefined, settings, null);
 
+const english = [{index: 1, language: 'eng', codec: 'subrip'}];
+for (const subtitleMode of ['none', 'foreign', 'forced', 'flagged', 'default']) {
+	assert.equal(
+		(await pick(english, {...prefs, subtitleMode})).index,
+		1,
+		`always-on playback ignores retired ${subtitleMode} mode`
+	);
+	assert.equal(
+		(await pick([
+			{index: 2, language: 'eng', codec: 'subrip'},
+			{index: 3, language: 'spa', codec: 'subrip'}
+		], {...prefs, subtitleLanguage: 'fra', fallbackSubtitleLanguage: 'spa', subtitleMode: 'none'})).index,
+		3,
+		'always-on selection preserves the configured language fallback'
+	);
+}
+assert.equal(
+	await resolveInitialSubtitle({subtitleStreams: english}, item, -1, {...prefs, subtitleMode: 'none'}),
+	null,
+	'an explicit per-title Off choice still wins'
+);
+assert.equal(
+	(await pick([
+		{index: 2, language: 'eng', codec: 'subrip'},
+		{index: 3, language: 'eng', codec: 'subrip', isHearingImpaired: true}
+	], {...prefs, subtitleMode: 'none', preferSdhSubtitles: true, preferTextSubtitles: true})).index,
+	3,
+	'always-on selection preserves the SDH and text preferences'
+);
+
 // Burn-in bitmap codecs lose to a same-language SRT even when listed first or marked default.
 for (const codec of ['dvdsub', 'vobsub', 'dvd_subtitle', 'dvbsub', 'dvb_subtitle']) {
 	const bitmapFirst = [

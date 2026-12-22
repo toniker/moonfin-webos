@@ -27,11 +27,8 @@ assert.deepEqual(r.marqueeVisibleTabs(tabs, { extras: [{ on: true, has: false }]
 assert.deepEqual(r.marqueeVisibleTabs(tabs, { extras: [{ on: true, has: true }], similar: [{ on: true, has: false }] }, seen), ['main', 'extras', 'similar'])
 assert.deepEqual(r.marqueeVisibleTabs(tabs, { extras: [{ on: false, has: true }], similar: [{ on: true, has: false }] }, seen), ['main', 'similar'])
 
-// Seasons the server says are empty get no tab, and a season's episodes match by id, else by number.
+// Seasons the server says are empty get no tab.
 assert.deepEqual(r.marqueeSeasonTabs([{ Id: 'a', ChildCount: 0 }, { Id: 'b', ChildCount: 3 }, { Id: 'c' }]).map((s) => s.Id), ['b', 'c'])
-const eps = [{ Id: '1', SeasonId: 's1' }, { Id: '2', ParentIndexNumber: 2 }, { Id: '3' }, { Id: '4', SeasonId: 's2', ParentIndexNumber: 1 }]
-assert.deepEqual(r.marqueeSeasonEpisodes(eps, { Id: 's1', IndexNumber: 1 }).map((e) => e.Id), ['1'])
-assert.deepEqual(r.marqueeSeasonEpisodes(eps, { Id: 's2', IndexNumber: 2 }).map((e) => e.Id), ['2', '4'])
 
 // A season opens on the episode stopped part way, else the first unwatched, else the first.
 const ep = (Id, Played, PlaybackPositionTicks = 0) => ({ Id, UserData: { Played, PlaybackPositionTicks } })
@@ -140,9 +137,4 @@ assert.deepEqual(filmIds([film('new', 2000)], play), ['m2', 'show', 'm1', 'new']
 assert.deepEqual(filmIds([film('new', 2000)], { ...play, sort: 'releaseAscending', index: ['m2', 'm1', 'e1'] }), ['m2', 'new', 'm1', 'show'])
 assert.deepEqual(filmIds([film('new', 2000)], { followsPlay: false, sort: 'custom' }), ['new', 'm1', 'show', 'm2'])
 
-// A show's page takes where to open once, and only its own.
-r.setMarqueeOpenOn({ seriesId: 'show', seasonId: 's2', episodeId: 'e5' })
-assert.equal(r.takeMarqueeOpenOn('other'), null)
-assert.equal(r.takeMarqueeOpenOn('show').episodeId, 'e5')
-assert.equal(r.takeMarqueeOpenOn('show'), null)
 console.log('marquee ok')

@@ -4,16 +4,13 @@ import CountdownRing from './CountdownRing.jsx'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { rgba, theme } from '../../theme.js'
-import * as settings from '../../../state/settings.js'
-import { lineCount, textWidth } from './look.js'
+import { textWidth } from './look.js'
 import { accentButtonFocus, formatRemaining, panelFill, panelShadow } from './overlayLook.js'
 
-const COVER = { resizeMode: { type: 'cover' } }
-
-// The Next Up card. `card` is { title, pill ('S1:E18'), image, minimal, airs, timeout }
-// and `countdown` the seconds left, or null. The ring sits in the Play Next button and the timer
-// under the title, as the Media Segment Countdown setting picks. With airs (the air date card) it
-// says when the next episode airs and has only its close button. It sits right 35, bottom 174,
+// The compact Next Up card. `card` is { title, pill ('S1:E18'), airs, timeout } and `countdown`
+// the seconds left, or null. The ring sits in the Play Next button and the timer under the title.
+// With airs (the air date card) it says when the next episode airs and has only its close button.
+// It sits right 35, bottom 174,
 // holds the remote while it's up and calls onNextUp('play' | 'hide') on its holder. Back hides it,
 // and every other key but Stop stops here. `show` draws it.
 export default function NextUpCard(props) {
@@ -31,25 +28,21 @@ export default function NextUpCard(props) {
 
   const look = createMemo(() => {
     const c = props.card || {}
-    const minimal = !!c.minimal
-    const w = minimal ? 435 : 493
-    const thumbH = !minimal && c.image ? w * 0.5625 : 0
-    // The settings preview hands over the countdown style being tried.
-    const style = c.countdownStyle || settings.get('nextUpCountdownStyle') || 'both'
+    const w = 435
     const counting = !c.airs && props.countdown != null && c.timeout > 0
-    const ring = counting && (style === 'progressBar' || style === 'both')
-    const timer = counting && (style === 'timer' || style === 'both')
-    let y = thumbH + 23
+    const ring = counting
+    const timer = counting
+    let y = 23
     const eyebrowY = y
     y += 33
     const rowH = c.pill ? 41 : 0
     const pillW = c.pill ? textWidth(c.pill, 16, 'bold') + 26 : 0
     const pillsY = y + 10
     if (rowH) y = pillsY + rowH
-    const titleSize = minimal ? 20 : 23
-    const titleLh = minimal ? 26 : 29.9
+    const titleSize = 20
+    const titleLh = 26
     const titleY = y + 12
-    const lines = c.title ? Math.min(minimal ? 1 : 2, lineCount(c.title, titleSize, 'bold', w - 52)) : 0
+    const lines = c.title ? 1 : 0
     y = titleY + lines * titleLh
     const airsY = y + 6
     if (c.airs) y = airsY + 33
@@ -64,11 +57,8 @@ export default function NextUpCard(props) {
       y: 906 - h,
       w,
       h,
-      thumb: thumbH ? 1 : 0,
-      thumbH: thumbH || 1,
-      image: thumbH ? c.image : '',
       eyebrowY,
-      eyebrowSize: minimal ? 16 : 17,
+      eyebrowSize: 16,
       pill: c.pill ? 1 : 0,
       pillLabel: c.pill || ' ',
       pillW: pillW || 1,
@@ -80,7 +70,7 @@ export default function NextUpCard(props) {
       titleY,
       titleLines: Math.max(1, lines),
       airs: c.airs || '',
-      airsSize: minimal ? 17 : 18,
+      airsSize: 17,
       airsY,
       timer: timer ? $L('Ends in {time}').replace('{time}', formatRemaining(props.countdown)) : '',
       timerY,
@@ -141,12 +131,6 @@ export default function NextUpCard(props) {
     >
       <view width={look().w} height={look().h} borderRadius={corner} color="#00000000" shadow={shadow} />
       <view width={look().w} height={look().h} borderRadius={corner} color={fill} border={t.cardBorder.w ? { width: t.cardBorder.w, color: hex(t.cardBorder.color) } : undefined} />
-      <view width={look().w} height={look().thumbH} alpha={look().thumb}>
-        <view width={look().w} height={look().thumbH} borderRadius={[corner, corner, 0, 0]} color="#00000066" />
-        <view width={look().w} height={look().thumbH} borderRadius={[corner, corner, 0, 0]} src={look().image} textureOptions={COVER} />
-        <view y={look().thumbH * 0.45} width={look().w} height={look().thumbH * 0.51} colorTop="#00000000" colorBottom="#000000de" />
-        <view y={look().thumbH * 0.96} width={look().w} height={look().thumbH * 0.04} color="#000000de" />
-      </view>
       <text fontFamily={bold} fontSize={look().eyebrowSize} letterSpacing={1.7} x={26} y={look().eyebrowY + 1} lineHeight={33} color={t.os(0.85)}>
         {upNext}
       </text>
