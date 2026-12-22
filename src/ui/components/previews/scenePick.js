@@ -45,7 +45,6 @@ export const settingsPick = (scene, row, s) => {
     homeRows: true,
     focusCard: focusKey === 'focusBorderColor' || seasonal,
     atUiScale: focusKey === 'uiScale' || focusKey === 'homeRowsPosterSize',
-    screensaver: stage === 'screensaver',
   }
 }
 

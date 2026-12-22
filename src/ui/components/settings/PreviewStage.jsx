@@ -8,7 +8,6 @@ import MediaBarPreview from '../previews/MediaBarPreview.jsx'
 import DetailPreview from '../previews/DetailPreview.jsx'
 import PlayerPreview from '../previews/PlayerPreview.jsx'
 import KeyboardPreview from '../previews/KeyboardPreview.jsx'
-import ScreensaverPreview from '../previews/ScreensaverPreview.jsx'
 import ScreenPreview from '../previews/ScreenPreview.jsx'
 import { cornerMask } from '../previews/cornerMask.js'
 import { over } from './look.js'
@@ -31,7 +30,6 @@ export default function PreviewStage(props) {
   const p = () => props.pick || {}
   const kind = () => p().kind || ''
   const rows = () => (p().homeRows ? props.homeRows || null : null)
-  const saver = () => kind() === 'home' && !!p().screensaver && s().screensaverEnabled !== false
   const corners = () => [cornerMask(), { x: 0, y: 0, w: props.w, h: props.h, radius: props.radius }]
   onMount(() => {
     const off = subscribePreviewItems((list) => setItems(list.slice()))
@@ -62,11 +60,6 @@ export default function PreviewStage(props) {
               <ScreenPreview s={s()} t={t()} items={items()} pick={p()} library={props.library} />
             </Match>
           </Switch>
-        </view>
-        <view>
-          <Show when={saver()}>
-            <ScreensaverPreview s={s()} t={t()} items={items()} />
-          </Show>
         </view>
       </view>
       <view>

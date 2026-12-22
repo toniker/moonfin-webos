@@ -126,11 +126,6 @@ const pressKey = (keyCode) => {
 	});
 };
 
-// A press that wakes the screensaver stops there, so it can't act on a page the viewer can't see.
-const navigate = (keyCode) => {
-	if (!app()?.wakeScreensaver?.()) pressKey(keyCode);
-};
-
 const handlePlaystate = async (data) => {
 	if (typeof data?.Command !== 'string') return;
 	const commandName = data.Command.toLowerCase();
@@ -221,24 +216,24 @@ const handleGeneralCommand = async (data) => {
 			await stepVolume(-VOLUME_STEP);
 			break;
 		case 'moveup':
-			navigate(KEYS.UP);
+			pressKey(KEYS.UP);
 			break;
 		case 'movedown':
-			navigate(KEYS.DOWN);
+			pressKey(KEYS.DOWN);
 			break;
 		case 'moveleft':
-			navigate(KEYS.LEFT);
+			pressKey(KEYS.LEFT);
 			break;
 		case 'moveright':
-			navigate(KEYS.RIGHT);
+			pressKey(KEYS.RIGHT);
 			break;
 		case 'select':
-			navigate(KEYS.ENTER);
+			pressKey(KEYS.ENTER);
 			break;
 		case 'back':
 			navigationGeneration++;
 			if (remoteSearch?.opening) remoteSearch.close();
-			navigate(KEYS.BACK);
+			pressKey(KEYS.BACK);
 			break;
 		case 'setaudiostreamindex': {
 			const index = toInt(arg('Index'));
@@ -270,7 +265,6 @@ const handleGeneralCommand = async (data) => {
 			break;
 		case 'sendstring':
 			if (remoteSearch?.active) {
-				app()?.notifyInteraction?.();
 				remoteSearch.receive(args);
 			} else if (arg('MoonfinInputId') == null) {
 				// Another controller's text has no Search to land in yet, so it opens one.

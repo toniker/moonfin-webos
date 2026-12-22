@@ -24,7 +24,6 @@
 // on-screen keyboard, a dialog that doesn't cover the screen), only controls inside it take the pointer.
 import { createSignal } from 'solid-js'
 import { activeElement, rootNode } from '@solidtv/solid'
-import { wake } from '../state/shell/idle.js'
 import { frame, targetAt as hitAt } from './pointerHit.js'
 import { KEYS } from '../utils/keys.js'
 
@@ -158,7 +157,6 @@ const onMove = (e) => {
   if (e.clientX === lastX && e.clientY === lastY) return
   lastX = e.clientX
   lastY = e.clientY
-  wake()
   cursorAt = toStage(e)
   setShown(true)
   if (!moveFrame) moveFrame = requestAnimationFrame(moved)
@@ -166,7 +164,6 @@ const onMove = (e) => {
 
 const onClick = (e) => {
   if (!onCanvas(e)) return
-  if (wake()) return
   if (Date.now() - enterAt < SAME_PRESS_MS) return
   const p = toStage(e)
   const t = targetAt(p.x, p.y)

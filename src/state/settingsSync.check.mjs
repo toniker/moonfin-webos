@@ -34,8 +34,6 @@ const named = {
   watchedIndicatorBehavior: ['hideCount', 'watchedIndicator', 'hideUnwatched'],
   genresRowItemFilter: ['Series', 'genresRowItemFilter', 'series'],
   videoStartDelay: [0.5, 'videoStartDelay', 500],
-  screensaverTimeout: [300, 'screensaverTimeout', 'm5'],
-  screensaverDimmingLevel: [25, 'screensaverDimming', 25],
   enablePgsRendering: [false, 'pgsDirectPlay', false],
   favoritesRowSortBy: ['DateCreated', 'favoritesRowSortBy', 'dateAdded'],
   studiosRowSortBy: ['Random', 'studiosRowSortBy', 'random'],
@@ -61,7 +59,7 @@ const oldTv = resolveFromEnvelope({ tv: { genresRowSortBy: 'DateCreated' }, glob
 assert.deepEqual([oldTv.genresRowSortBy, oldTv.genresRowSortOrder], ['DateCreated', undefined], "another profile's direction isn't laid on this one's sort")
 
 // Pulls against a made up server, which keeps what's pushed to it.
-const tv = { genresRowSortBy: 'dateAdded', genresRowSortOrder: 'descending', screensaverTimeout: 'm2', videoStartDelay: 1500 }
+const tv = { genresRowSortBy: 'dateAdded', genresRowSortOrder: 'descending', videoStartDelay: 1500 }
 globalThis.window = { screen: {} }
 const calls = []
 let whileReading = async () => {}
@@ -82,7 +80,6 @@ const { flushSettingsPush, pullLatestSettings, syncOnLogin } = await import('./s
 await syncOnLogin('http://tv.test', 'token')
 assert.ok(calls.includes('/Moonfin/Ping?profile=tv'), "the admin's TV defaults are asked for")
 assert.equal(settings.get('videoStartDelay'), 1.5)
-assert.equal(settings.get('screensaverTimeout'), 90, '90 seconds goes out as 2 minutes, so that coming back changes nothing')
 assert.deepEqual([settings.get('genresRowSortBy'), settings.get('genresRowSortOrder')], ['DateCreated', 'auto'], 'Auto stays while it gives the same direction')
 
 tv.genresRowSortOrder = 'ascending'

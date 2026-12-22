@@ -377,41 +377,6 @@ const makeActions = (page, data) => {
         onSave: (picked) => settings.update({ excludedGenres: picked }),
         returnFocusTo: 'setting-excludedGenres',
       })),
-    openScreensaverLibraries: () =>
-      openWhenLoaded(
-        page,
-        async () =>
-          (((await api.getAllLibraries()) || {}).Items || []).filter((lib) => {
-            const type = lib && lib.CollectionType
-            return type === 'movies' || type === 'tvshows' || !type
-          }),
-        (libraries) => ({
-          title: $L('Source Libraries'),
-          options: asOptions(libraries),
-          picked: listOf(s().screensaverLibraryIds),
-          sortByLabel: true,
-          onSave: (picked) => settings.update({ screensaverLibraryIds: picked }),
-          returnFocusTo: 'setting-screensaverLibraries',
-        })
-      ),
-    openScreensaverCollections: () =>
-      openWhenLoaded(page, async () => ((await api.getCollections(500, 'SortName', 'Ascending')) || {}).Items || [], (collections) => ({
-        title: $L('Source Collections'),
-        options: asOptions(collections),
-        picked: listOf(s().screensaverCollectionIds),
-        sortByLabel: true,
-        onSave: (picked) => settings.update({ screensaverCollectionIds: picked }),
-        returnFocusTo: 'setting-screensaverCollections',
-      })),
-    openScreensaverGenres: () =>
-      openWhenLoaded(page, loadGenreNames, (names) => ({
-        title: $L('Excluded Genres'),
-        options: names.map((name) => ({ value: name, label: name })),
-        picked: listOf(s().screensaverExcludedGenres),
-        sortByLabel: true,
-        onSave: (picked) => settings.update({ screensaverExcludedGenres: picked }),
-        returnFocusTo: 'setting-screensaverGenres',
-      })),
     openCalendarLibraries: () =>
       checklist({
         title: $L('Libraries'),

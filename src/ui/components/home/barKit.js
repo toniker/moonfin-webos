@@ -4,7 +4,6 @@ import { getServerUrl, createApiForServer, api } from '../../../services/jellyfi
 import { formatDuration, getFeaturedBackdropUrl, getImageUrl, getLogoUrl } from '../../../utils/helpers.js'
 import { carouselIntervalMs } from '../../../utils/carouselTiming.js'
 import { loadNewReleases, newReleaseKindsOf } from '../../../utils/mediaBarNewRelease.js'
-import { shell } from '../../../state/shell/shellState.js'
 import * as settings from '../../../state/settings.js'
 import { onScreen } from './onScreen.js'
 import { detailMetaLine } from '../../../utils/detailMetaLine.js'
@@ -66,9 +65,9 @@ export const frostOf = (item) => {
 export const restartCarousel = (bar, step) => {
   stopCarousel(bar)
   const ms = carouselIntervalMs(settings.get('autoAdvance'), settings.get('autoAdvanceInterval'), settings.get('carouselSpeed'))
-  if (!bar._focused || shell.saver || ms <= 0 || (bar.items || []).length < 2 || bar.trailerHolding) return
+  if (!bar._focused || ms <= 0 || (bar.items || []).length < 2 || bar.trailerHolding) return
   bar._timer = bar.$setInterval(() => {
-    if (onScreen(bar) && !shell.saver && !bar.trailerPreparing) step()
+    if (onScreen(bar) && !bar.trailerPreparing) step()
   }, ms)
 }
 

@@ -3,7 +3,6 @@
 import { appState } from '../reactive.js'
 
 export const shell = appState.plugin({
-  saver: false,
   timesUp: false,
   nextAccess: null,
   messages: 0,

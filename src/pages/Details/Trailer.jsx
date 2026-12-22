@@ -7,7 +7,6 @@ import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { initVideo, keepScreenOn } from '../../services/video.js'
-import { holdScreensaver } from '../../state/shell/idle.js'
 import { claimSharedVideo, releaseSharedVideo } from '../../utils/sharedVideoOwner.js'
 import { resetVideoBox } from '../../utils/videoCover.js'
 import { volumeLevel } from '../../utils/volumeLevel.js'
@@ -41,9 +40,7 @@ export default function Trailer(props) {
     toast($L('This item could not be played.'))
     leave()
   }
-  // A playing trailer takes no key presses, so it holds the TV's screen and the app's screensaver off.
   const screenOn = (on) => {
-    holdScreensaver('detailsTrailer', on)
     initVideo().then(() => keepScreenOn(on)).catch(() => {})
   }
   const detach = () => {

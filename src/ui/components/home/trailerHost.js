@@ -3,7 +3,7 @@
 // waits, from the first frame), trailerActive (the bar clears the way, three seconds later) and
 // trailerPreparing (the carousel skips its turns while the trailer is on its way, for 20 seconds at
 // most), with Home told through the context's onBarTrailer(active). Home calls sync() when the
-// screensaver, Time's up or the route changes, so a trailer never outlives the page or fights the
+// Time's up or the route changes, so a trailer never outlives the page or fights the
 // player.
 // rect is the video's frame in 1920x1080 pixels. Anything outside it is the bar's to keep opaque.
 // The trailer's captions draw over that frame and show once the trailer does.
@@ -12,7 +12,6 @@ import { createTrailerPreview, mayPlay } from './trailerPreview.js'
 import { mountTrailerCaption } from './TrailerCaption.jsx'
 import * as settings from '../../../state/settings.js'
 import { shell } from '../../../state/shell/shellState.js'
-import { holdScreensaver } from '../../../state/shell/idle.js'
 import { getStore } from '../../../state/store.js'
 import { afterHomeReady } from '../../../utils/homeReady.js'
 import { router } from '../../../app/router.js'
@@ -34,7 +33,6 @@ export const trailerHost = (bar, { current, hidesChrome = false, rect = () => FU
     bar.trailerHolding = holding
     bar.trailerActive = active
     setCaptionShown(active)
-    holdScreensaver('trailer', active)
     const store = getStore()
     const hide = active && hidesChrome && focused
     if (store && hide !== hidNav) {
@@ -55,7 +53,6 @@ export const trailerHost = (bar, { current, hidesChrome = false, rect = () => FU
         homeReady,
         focused: focused && (!path || path === '/home'),
         item,
-        saver: shell.saver,
         timesUp: shell.timesUp,
         hidden: document.hidden,
       })

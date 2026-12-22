@@ -25,7 +25,7 @@ import { coverRect } from './trailerPreview.js'
 
 const noop = () => {}
 
-export const createCardPreview = ({ getSettings, api, platform, onPhase, onActive }) => {
+export const createCardPreview = ({ getSettings, api, platform, onPhase }) => {
   const timers = { dwell: null, open: null, cap: null }
   let enabled = false
   let audioEnabled = true
@@ -105,7 +105,6 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
         // the server hears nothing more
       }
     }
-    if (was.announced && onActive) onActive(false)
     notify(was, 'idle')
   }
 
@@ -141,8 +140,6 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
         }, PREVIEW_PLAY_CAP_MS)
       }
       place(entry)
-      entry.announced = true
-      if (onActive) onActive(true)
       notify(entry, 'playing')
     }
     video.onended = () => {

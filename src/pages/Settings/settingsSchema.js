@@ -22,7 +22,6 @@ const toggleMergeLibraries = (settings, setSetting) => {
 
 import {
 	getAccentColorOptions,
-	getAgeRatingOptions,
 	getAudioLanguageOptions,
 	getAutoAdvanceIntervalOptions,
 	getAutoLoginOptions,
@@ -77,19 +76,11 @@ import {
 	getPosterSizeOptions,
 	getRecommendationSystemSourceOptions,
 	getResumeRewindOptions,
-	getScreensaverBackdropOptions,
-	getScreensaverComponentOptions,
-	getScreensaverDimmingOptions,
-	getScreensaverMovementOptions,
-	getScreensaverPositionOptions,
-	getScreensaverSizeOptions,
-	getScreensaverTimeoutOptions,
 	getSeasonalDensityOptions,
 	getSeasonalThemeOptions,
 	getSeekStepOptions,
 	getServerSortOptions,
 	getSkipLengthOptions,
-	getSleepAfterIdleOptions,
 	getSortOrderOptions,
 	getStillWatchingBehaviorOptions,
 	getSubtitleBackgroundColorOptions,
@@ -223,7 +214,6 @@ const getNewMediaScopeOptions = () => [
 	{value: 'watching', label: $L('Only shows I watch')}
 ];
 const whenCalendar = (ctx) => ctx.seerr.pluginInfo?.calendarAvailable === true;
-const whenScreensaver = (ctx) => ctx.settings.screensaverEnabled;
 const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
 // Each switch shows under its screen's style while the theme lays that screen out.
 const themeLayoutRow = (key, ...screens) => ({kind: KIND.TOGGLE, key, label: () => $L("Use the Theme's Layout"), desc: () => $L('The theme lays out this page its own way, in place of the style above'), icon: 'dashboard_customize_outlined', when: (ctx) => screens.some((screen) => activeHasTree(ctx.settings, screen))});
@@ -239,9 +229,6 @@ const whenMediaBarRatingLabels = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBa
 const whenMediaBarRatingBadges = (ctx) => drawnBarStyle(ctx.settings) === 'moonfin';
 // Banner and Bookshelf never play a trailer.
 const whenMediaBarTrailers = (ctx) => ['banner', 'bookshelf'].indexOf(drawnBarStyle(ctx.settings)) < 0;
-const whenScreensaverLibrary = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverBackdrop === 'library';
-const whenScreensaverComponent = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverComponent !== 'none';
-const whenScreensaverStatic = (ctx) => whenScreensaverComponent(ctx) && ctx.settings.screensaverMovement === 'staticCorner';
 const whenTrickplay = (ctx) => isTrickplayOn(ctx.settings);
 const whenPassthrough = (ctx) => ctx.settings.audioPassthroughMode === 'manual';
 // The platforms where the app can be told to accept a certificate the device refuses
@@ -460,7 +447,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'showPosterLabels', label: () => $L('Poster Labels'), desc: () => $L('Show the labels on posters, such as 4K or HDR'), icon: 'label_outline', when: (ctx) => ctx.posterLabelsAvailable},
 					{kind: KIND.SECTION, id: 'extras', label: () => $L('Extras')},
 					{kind: KIND.NAV, id: 'seasonalEffects', label: () => $L('Seasonal Effects'), desc: () => $L('Visual effects and seasonal decorations'), icon: 'auto_awesome', action: (ctx) => ctx.actions.openScreen('appearance', 'seasonalEffects', 'setting-seasonalEffects')},
-					{kind: KIND.NAV, id: 'screensaver', label: () => $L('Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper', action: (ctx) => ctx.actions.openScreen('appearance', 'screensaver', 'setting-screensaver')}
 				]
 			},
 			{
@@ -843,68 +829,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'seasonalFollower', label: () => $L('Focus Follower'), desc: () => $L("A holiday piece, like Halloween's planchette, follows what you select on Home"), icon: 'ads_click'}
 				]
 			},
-			{
-				id: 'screensaver',
-				clean: true,
-				icon: 'wallpaper',
-				menu: false,
-				label: () => $L('Screensaver'),
-				description: () => $L('Enable the built-in screensaver'),
-				rows: [
-					{kind: KIND.SECTION, id: 'screensaverGeneral', label: () => $L('General Settings')},
-					{kind: KIND.TOGGLE, key: 'screensaverEnabled', label: () => $L('In-App Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper'},
-					{kind: KIND.OPTION, key: 'screensaverTimeout', label: () => $L('Timeout'), options: getScreensaverTimeoutOptions, fallback: (ctx) => $L('{minutes} min').replace('{minutes}', ctx.settings.screensaverTimeout / 60), icon: 'timer', when: whenScreensaver},
-					{kind: KIND.OPTION, key: 'screensaverDimmingLevel', label: () => $L('Dimming Level'), options: getScreensaverDimmingOptions, fallback: (ctx) => `${ctx.settings.screensaverDimmingLevel}%`, icon: 'brightness_6', when: whenScreensaver},
-
-					{kind: KIND.OPTION, key: 'sleepAfterIdle', label: () => $L('Let TV Sleep After'), desc: () => $L("Close Moonfin after this long without a button press so your TV's own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point."), options: getSleepAfterIdleOptions, fallback: () => $L('Off'), icon: 'bedtime'},
-					{kind: KIND.SECTION, id: 'screensaverVisual', label: () => $L('Visual Components'), when: whenScreensaver},
-					{kind: KIND.OPTION, key: 'screensaverBackdrop', label: () => $L('Backdrop'), options: getScreensaverBackdropOptions, fallback: () => $L('Library Art'), icon: 'auto_awesome', when: whenScreensaver},
-					{kind: KIND.OPTION, key: 'screensaverComponent', label: () => $L('Additional Component'), options: getScreensaverComponentOptions, fallback: () => $L('Moonfin Logo'), icon: 'widgets_outlined', when: whenScreensaver},
-					{kind: KIND.OPTION, key: 'screensaverMovement', label: () => $L('Component Movement'), options: getScreensaverMovementOptions, fallback: () => $L('Moderate'), icon: 'speed_rounded', when: whenScreensaverComponent},
-					{kind: KIND.OPTION, key: 'screensaverSize', label: () => $L('Component Size'), options: getScreensaverSizeOptions, fallback: () => $L('Medium'), icon: 'photo_size_select_actual_outlined', when: whenScreensaverComponent},
-					{kind: KIND.OPTION, key: 'screensaverPosition', label: () => $L('Component Position'), options: getScreensaverPositionOptions, fallback: () => $L('Middle'), icon: 'grid_view_rounded', when: whenScreensaverStatic},
-					{kind: KIND.SECTION, id: 'screensaverLibraryContent', label: () => $L('Library Content'), when: whenScreensaverLibrary},
-					{kind: KIND.OPTION, key: 'screensaverContentType', label: () => $L('Content Type'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'category', when: whenScreensaverLibrary, padded: true},
-					{
-						kind: KIND.NAV,
-						id: 'screensaverLibraries',
-						label: () => $L('Source Libraries'),
-						desc: (ctx) => (Array.isArray(ctx.settings.screensaverLibraryIds) && ctx.settings.screensaverLibraryIds.length > 0
-							? countLabel(ctx.settings.screensaverLibraryIds.length)
-							: $L('All (Default)')),
-						icon: 'folder',
-						when: whenScreensaverLibrary,
-						chevron: false,
-						action: (ctx) => ctx.actions.openScreensaverLibraries()
-					},
-					{
-						kind: KIND.NAV,
-						id: 'screensaverCollections',
-						label: () => $L('Source Collections'),
-						desc: (ctx) => (Array.isArray(ctx.settings.screensaverCollectionIds) && ctx.settings.screensaverCollectionIds.length > 0
-							? countLabel(ctx.settings.screensaverCollectionIds.length)
-							: $L('None selected')),
-						icon: 'collections_bookmark',
-						when: whenScreensaverLibrary,
-						chevron: false,
-						action: (ctx) => ctx.actions.openScreensaverCollections()
-					},
-					{
-						kind: KIND.NAV,
-						id: 'screensaverGenres',
-						label: () => $L('Excluded Genres'),
-						desc: (ctx) => (Array.isArray(ctx.settings.screensaverExcludedGenres) && ctx.settings.screensaverExcludedGenres.length > 0
-							? countLabel(ctx.settings.screensaverExcludedGenres.length)
-							: $L('None excluded')),
-						icon: 'label_off',
-						when: whenScreensaverLibrary,
-						chevron: false,
-						action: (ctx) => ctx.actions.openScreensaverGenres()
-					},
-					{kind: KIND.OPTION, key: 'screensaverMaxRating', label: () => $L('Max Age Rating'), options: getAgeRatingOptions, fallback: 'PG-13', icon: 'shield', when: whenScreensaverLibrary, padded: true},
-					{kind: KIND.TOGGLE, key: 'screensaverAgeFilter', label: () => $L('Require Age Rating'), desc: () => $L('Only show rated content'), icon: 'verified_user', when: whenScreensaverLibrary}
-				]
-			}
 		]
 	},
 	{

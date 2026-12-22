@@ -9,7 +9,6 @@ const CROP_PADDING_RATIO = 0.06;
 // runs just as playback is starting.
 const SCAN_WIDTH = 240;
 
-// A set left on the screensaver walks the library, so only the last few logos are kept.
 const CACHE_LIMIT = 16;
 
 const cache = new Map();

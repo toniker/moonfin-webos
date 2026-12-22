@@ -204,71 +204,6 @@ export const getUiScaleOptions = () => [
 	{ value: 1.3, label: $L('Maximum') }
 ];
 
-export const getScreensaverBackdropOptions = () => [
-	{ value: 'library', label: $L('Library Art') },
-	{ value: 'black', label: $L('Black') },
-	{ value: 'moonfin', label: $L('Moonfin') },
-	{ value: 'calm', label: $L('Calm') },
-	{ value: 'neonPulse', label: $L('Neon Pulse') },
-	{ value: 'aurora', label: $L('Aurora') }
-];
-
-export const getScreensaverComponentOptions = () => [
-	{ value: 'none', label: $L('None') },
-	{ value: 'moonfinLogo', label: $L('Moonfin Logo') },
-	{ value: 'clock', label: $L('Clock') },
-	{ value: 'runner', label: $L('Runner') }
-];
-
-export const getScreensaverMovementOptions = () => [
-	{ value: 'staticCorner', label: $L('Static') },
-	{ value: 'slow', label: $L('Slow') },
-	{ value: 'moderate', label: $L('Moderate') },
-	{ value: 'fast', label: $L('Fast') },
-	{ value: 'ultra', label: $L('Ultra') }
-];
-
-export const getScreensaverSizeOptions = () => [
-	{ value: 'thumbnail', label: $L('Thumbnail') },
-	{ value: 'small', label: $L('Small') },
-	{ value: 'medium', label: $L('Medium') },
-	{ value: 'large', label: $L('Large') }
-];
-
-export const getScreensaverPositionOptions = () => [
-	{ value: 'topLeft', label: $L('Top-Left') },
-	{ value: 'topCenter', label: $L('Top-Center') },
-	{ value: 'topRight', label: $L('Top-Right') },
-	{ value: 'middleLeft', label: $L('Middle-Left') },
-	{ value: 'middle', label: $L('Middle') },
-	{ value: 'middleRight', label: $L('Middle-Right') },
-	{ value: 'bottomLeft', label: $L('Bottom-Left') },
-	{ value: 'bottomCenter', label: $L('Bottom-Center') },
-	{ value: 'bottomRight', label: $L('Bottom-Right') }
-];
-
-export const getScreensaverTimeoutOptions = () => [
-	{ value: 30, label: $L('30 seconds') },
-	{ value: 60, label: $L('1 minute') },
-	{ value: 90, label: $L('90 seconds') },
-	{ value: 120, label: $L('2 minutes') },
-	{ value: 180, label: $L('3 minutes') },
-	{ value: 300, label: $L('5 minutes') }
-];
-
-export const getScreensaverDimmingOptions = () => [
-	{ value: 0, label: $L('Off') },
-	{ value: 25, label: $L('25%') },
-	{ value: 50, label: $L('50%') },
-	{ value: 75, label: $L('75%') },
-	{ value: 100, label: $L('100%') }
-];
-
-export const getSleepAfterIdleOptions = () => [
-	{ value: 0, label: $L('Off') },
-	...[15, 30, 60, 120].map((minutes) => ({ value: minutes, label: $L('{minutes} min').replace('{minutes}', minutes) }))
-];
-
 
 export const getNavPositionOptions = () => [
 	{ value: 'top', label: $L('Top Bar') },
@@ -850,14 +785,6 @@ export const getOverlayColorOptions = () => [
 	{ value: 'indigo', label: $L('Indigo') },
 	{ value: 'moonfinCyan', label: $L('Moonfin Cyan') },
 	{ value: 'neonPulseMagenta', label: $L('Neon Magenta') }
-];
-
-export const getAgeRatingOptions = () => [
-	{ value: 0, label: $L('G') },
-	{ value: 7, label: $L('PG') },
-	{ value: 13, label: $L('PG-13') },
-	{ value: 17, label: $L('R') },
-	{ value: 18, label: $L('NC-17') }
 ];
 
 export const getLabel = (options, value, fallback) => {

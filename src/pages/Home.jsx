@@ -692,18 +692,18 @@ export default function Home(props) {
   )
   createEffect(
     on(
-      [() => shell.saver, () => shell.timesUp],
+      [() => shell.timesUp],
       syncTrailer,
       { defer: true },
     ),
   )
   // Theme Music on Home Rows plays the settled title's song while the rows have focus, and gives way
-  // to the bar's trailer, a card preview with sound and the screensaver.
+  // to the bar's trailer and a card preview with sound.
   const themeOwner = {}
   createEffect(() => {
     const it = backItem()
     const st = s()
-    const on = active() && mode() === 'rows' && !trailerOn() && !shell.saver && !(previewKey() && st.previewAudioEnabled) && st.themeMusicEnabled && st.themeMusicOnHomeRows
+    const on = active() && mode() === 'rows' && !trailerOn() && !(previewKey() && st.previewAudioEnabled) && st.themeMusicEnabled && st.themeMusicOnHomeRows
     untrack(() => (on && it ? playThemeMusic(themeOwner, it) : releaseThemeMusic(themeOwner)))
   })
   onCleanup(() => releaseThemeMusic(themeOwner))

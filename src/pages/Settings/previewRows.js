@@ -21,17 +21,11 @@ const NAV_BUTTON_KEYS = [
 	'showLibrariesIndividually', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
 ];
 
-// The settings that change how the scrub thumbnails and the
-// screensaver look, each drawn on the stage rather than in a preview of its own.
 const TRICKPLAY_KEYS = ['trickPlayMode', 'trickPlayPreviewScale', 'trickPlayVerticalPosition', 'trickPlayFollowScrub', 'trickPlayPauseWhileScrubbing'];
 // The subtitle appearance settings, drawn on the player's subtitle line. The HDR ones draw it in
 // the HDR style.
 export const SUBTITLE_HDR_KEYS = ['subtitleHdrSeparate', ...SUBTITLE_STYLE_KEYS.map(hdrKeyFor)];
 const SUBTITLE_LOOK_KEYS = [...SUBTITLE_STYLE_KEYS, ...SUBTITLE_SHARED_STYLE_KEYS, ...SUBTITLE_HDR_KEYS];
-const SCREENSAVER_KEYS = [
-	'screensaverEnabled', 'screensaverDimmingLevel', 'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
-	'screensaverSize', 'screensaverPosition'
-];
 // The Calendar screen's settings and its Libraries link. Week start draws the month grid. The select
 // action only acts on a press, so it's left out.
 const CALENDAR_KEYS = [
@@ -74,7 +68,6 @@ const HOME_LOOK_KEYS = [
 // The screens and sections whose every tile keeps the stage on one look, with the scene it's
 // drawn on. A tile there that doesn't change the look still keeps it up and says it isn't shown.
 const STAGES = {
-	screensaver: {scene: 'home', screens: ['appearance.screensaver'], links: ['screensaver']},
 	trickplay: {scene: 'player', screens: ['playback.player.trickPlay'], links: []},
 	subtitles: {scene: 'player', screens: ['playback.subtitleCustomization'], links: ['subtitleCustomization']}
 };
@@ -150,7 +143,6 @@ export const SCENE_BY_KEY = {
 	], 'player'),
 	...sceneFor(TRICKPLAY_KEYS, 'player'),
 	...sceneFor([...SUBTITLE_LOOK_KEYS, 'subtitleCustomization'], 'player'),
-	...sceneFor([...SCREENSAVER_KEYS, 'screensaver'], 'home'),
 	keyboardStyle: 'search',
 	...sceneFor(SEASONAL_KEYS, 'home'),
 	...sceneFor(CALENDAR_KEYS, 'calendar'),

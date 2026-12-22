@@ -51,7 +51,7 @@ const readFocus = () => {
 
 // The seasonal effect on Home: the falling, flying and bursting particles, and the drawing that
 // follows focus. App mounts it twice, with layer="particles" under the nav and layer="follower"
-// over it. `on` says when it shows: Home with no screensaver or Shuffle overlay over it. `prefs`
+// over it. `on` says when it shows: Home with no Shuffle overlay over it. `prefs`
 // stands in for the saved settings, for the settings live preview, which also gives the card it holds
 // as `held`, a rect on the 1920 by 1080 screen. The particles are renderer nodes moved straight from
 // one clock per frame, outside Solid.

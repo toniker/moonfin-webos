@@ -25,7 +25,6 @@ import * as settings from './state/settings.js'
 import { getStore, toast } from './state/store.js'
 import { flushSettingsPush } from './state/settingsSync.js'
 import { shell, setShellApp } from './state/shell/shellState.js'
-import { startIdle, wake } from './state/shell/idle.js'
 import { markPopupsRead, pendingPopups } from './state/shell/messages.js'
 import { startConnection } from './state/shell/connection.js'
 import { releaseVideos, startLifecycle } from './state/shell/lifecycle.js'
@@ -52,8 +51,7 @@ const AccountMenu = lazy(() => import('./ui/components/shell/AccountMenu.jsx'))
 const AvatarPicker = lazy(() => import('./ui/components/shell/AvatarPicker.jsx'))
 const ServerMessages = lazy(() => import('./ui/components/shell/ServerMessages.jsx'))
 const UpdateNotification = lazy(() => import('./ui/components/shell/UpdateNotification.jsx'))
-const Screensaver = lazy(() => import('./ui/components/shell/Screensaver.jsx'))
-const PRELOADS = [Details, DetailModals, AccountMenu, ServerMessages, AvatarPicker, UpdateNotification, Screensaver]
+const PRELOADS = [Details, DetailModals, AccountMenu, ServerMessages, AvatarPicker, UpdateNotification]
 
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
@@ -68,14 +66,12 @@ const paintPage = (css) => {
   document.body.style.background = css
 }
 
-// The screens before Home, which draw no nav bar and never get the screensaver.
+// The screens before Home, which draw no nav bar.
 const GATE_ROUTES = ['/', '/login', '/pin', '/setup']
 const NO_NAV =
   /^\/(library|genre|genres|favorites|player|trailer|seerr\/browse)(\/|$)/
 // While Time's up shows, Back and the arrows reach nothing behind it.
 const SWALLOW = { 8: 1, 27: 1, 461: 1, 10009: 1, 37: 1, 38: 1, 39: 1, 40: 1 }
-// The screensaver stays built through its 1s fade out.
-const SAVER_FADE_MS = 1000
 
 // Each overlay sits in a container of its own, so it keeps its place in the draw order whenever it
 // mounts. Plain modules reach the shell through shellApp() (state/shell/shellState.js).
@@ -87,7 +83,6 @@ const Shell = (props) => {
   const routePath = createMemo(() => router.state.path || '/')
   const atPlayer = createMemo(() => routePath().indexOf('/player') === 0)
   const [overlay, setOverlay] = createSignal('')
-  const [saverBuilt, setSaverBuilt] = createSignal(false)
   const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null })
   const refs = {}
   let toNav = false
@@ -108,22 +103,9 @@ const Shell = (props) => {
     return cssColor(t.background)
   })
   createEffect(on(pageBackground, paintPage))
-  const seasonalOn = () => !shell.saver && routePath() === '/home'
-  let saverTimer = null
-  createEffect(
-    on(
-      () => shell.saver,
-      (on) => {
-        clearTimeout(saverTimer)
-        if (on) setSaverBuilt(true)
-        else saverTimer = setTimeout(() => setSaverBuilt(false), SAVER_FADE_MS)
-      },
-      { defer: true },
-    ),
-  )
-  onCleanup(() => clearTimeout(saverTimer))
+  const seasonalOn = () => routePath() === '/home'
 
-  // A gate, a dialog or Time's up is on screen. The screensaver keeps its own list (state/shell/idle.js).
+  // A gate, a dialog or Time's up is on screen.
   const shellBusy = () => GATE_ROUTES.indexOf(routePath()) >= 0 || !!overlay() || shell.timesUp
   const restoreFocus = () => {
     if (shell.timesUp && timesUpRef) timesUpRef.setFocus()
@@ -414,12 +396,10 @@ const Shell = (props) => {
     }
     setTimeout(() => preloadNext(i), 1000)
   }
-  // Ahead of the focus manager, so the key that wakes the screensaver goes no further. While Time's
-  // up shows, a page that opened under it may have taken focus, so it takes it back first.
   const onKey = (e) => {
     keyAt = Date.now()
     if (shell.timesUp && timesUpRef && !isInside(activeElement(), timesUpRef)) timesUpRef.setFocus()
-    if (wake() || (shell.timesUp && SWALLOW[e.keyCode])) {
+    if (shell.timesUp && SWALLOW[e.keyCode]) {
       e.preventDefault()
       e.stopPropagation()
     }
@@ -428,15 +408,12 @@ const Shell = (props) => {
     window.addEventListener('keydown', onKey, true)
     onCleanup(startPointer())
     afterHomeReady().then(() => preloadNext())
-    startIdle()
     startConnection()
     // A Smart Hub tile's title opens once someone is past the gates.
     startLifecycle(() => store.authenticated && !!store.user && !shell.timesUp && GATE_ROUTES.indexOf(routePath()) < 0)
     scheduleUpdateCheck()
     remoteControl.setAppControls({
       current: {
-        wakeScreensaver: wake,
-        notifyInteraction: wake,
         showMessage: (text, header) => app.showRemoteMessage(text, header),
         goHome: () => {
           if (!store.authenticated || shellBusy()) return
@@ -445,7 +422,6 @@ const Shell = (props) => {
         },
         // A phone's search: Search takes it from offerRemoteSearch, or hears it when already open.
         goToSearch: (search) => {
-          wake()
           if (!store.authenticated || shellBusy()) return search.close()
           offerRemoteSearch(search)
           store.navSection = 'search'
@@ -580,9 +556,6 @@ const Shell = (props) => {
       <NotificationToast lane="remoteNote" note={notes().remoteNote} onNoteDone={app.onNoteDone} />
       <PointerRing />
       <view>
-        <Show when={shell.saver || saverBuilt()}>
-          <Screensaver visible={shell.saver} />
-        </Show>
       </view>
     </view>
   )

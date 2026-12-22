@@ -75,7 +75,6 @@ const SERVER_TO_LOCAL = {
   subtitlesShadowBlur: 'subtitleDropShadowBlur',
   subtitlesFont: 'subtitleFont',
   unpauseRewindDuration: 'unpauseRewind',
-  screensaverDimming: 'screensaverDimmingLevel',
   pgsDirectPlay: 'enablePgsRendering',
   confirmExit: 'exitConfirmation',
 }
@@ -150,16 +149,6 @@ const SORTED_ROWS = ['favoritesRow', 'collectionsRow', 'genresRow', 'playlistsRo
 // An older word for no preference, which is stored empty.
 const trackLanguage = { fromServer: (v) => (v === 'anyLanguage' ? '' : v) }
 
-// The server only knows these minutes, so 30 and 90 seconds go out as the next one up.
-const SCREENSAVER_MINUTES = [1, 2, 3, 5, 10, 15, 30]
-const screensaverTimeout = {
-  toServer: (v) => `m${SCREENSAVER_MINUTES.find((m) => m * 60 >= v) || 30}`,
-  fromServer: (v) => {
-    const minutes = SCREENSAVER_MINUTES.find((m) => `m${m}` === v)
-    return minutes && minutes * 60
-  },
-}
-
 // Below this a time is the seconds an older build sent, since nothing stored as milliseconds is this short.
 const MIN_MS = 100
 const seconds = {
@@ -210,8 +199,6 @@ const VALUE_CONVERSIONS = {
   featuredTrailerMuted: { toServer: (v) => !v, fromServer: (v) => !v },
   mediaBarLibraryIds: { fromServer: normalizeGuidArray },
   mediaBarCollectionIds: { fromServer: normalizeGuidArray },
-  screensaverLibraryIds: { fromServer: normalizeGuidArray },
-  screensaverCollectionIds: { fromServer: normalizeGuidArray },
   featuredContentType: contentType,
   mediaBarSourceType: {
     fromServer: (v) => (MEDIA_BAR_SOURCES.includes(v) ? v : LEGACY_MEDIA_BAR_SOURCES.includes(v) ? 'random' : undefined),
@@ -229,10 +216,8 @@ const VALUE_CONVERSIONS = {
   mediaTypeBadgeBehavior: oneOf(['always', 'mixedRowsOnly', 'never']),
   seasonalRowCountry: { fromServer: normalizeSeasonalRowCountry },
   seasonalRowHiddenHolidays: { fromServer: normalizeSeasonalHiddenHolidays },
-  screensaverContentType: contentType,
   // A toggle here and a three way choice elsewhere. Anything but "never" shows a clock.
   showClock: { toServer: (v) => (v ? 'always' : 'never'), fromServer: (v) => v !== 'never' },
-  screensaverMode: { fromServer: (v) => (v === 'off' ? undefined : v) },
   nextUpTimeout: seconds,
   // Both sides label an empty preference Auto, but the other clients store the word.
   audioLanguage: { toServer: (v) => (v === '' ? 'auto' : v), fromServer: (v) => (v === 'auto' ? '' : v) },
@@ -253,7 +238,6 @@ const VALUE_CONVERSIONS = {
   subtitleLanguage: trackLanguage,
   fallbackAudioLanguage: trackLanguage,
   fallbackSubtitleLanguage: trackLanguage,
-  screensaverTimeout,
   autoAdvanceInterval: seconds,
   mdblistRatingSources: { toServer: ratingSourcesToServer, fromServer: normalizeRatingSources },
   homeRowsMdblistRatingSources: surfaceRatingSources,
@@ -357,11 +341,6 @@ export const SYNCABLE_KEYS = [
   'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
   'showNextAirDate',
   'showServerMessagesButton',
-  'screensaverEnabled', 'screensaverTimeout', 'screensaverDimmingLevel', 'screensaverMode', 'screensaverClockMode',
-  'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
-  'screensaverPosition', 'screensaverSize', 'screensaverContentType',
-  'screensaverLibraryIds', 'screensaverCollectionIds', 'screensaverExcludedGenres',
-  'sleepAfterIdle',
   'navbarAlwaysExpanded', 'oledMode', 'themeMusicLoop',
   // Settings this app has no screen for ride along so another client's value survives.
   'showCastButton',
@@ -565,9 +544,8 @@ const noteChanged = (keys) => {
   pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
 }
 
-// Whether the server's value is just what this device sent, so 90 seconds and Auto stay as picked.
+// Keep Auto when the server echoes the resolved sort order.
 const comesFromHere = (key, incoming, prev, resolved) => {
-  if (key === 'screensaverTimeout') return screensaverTimeout.toServer(prev[key]) === screensaverTimeout.toServer(incoming)
   if (!key.endsWith('SortOrder') || prev[key] !== 'auto') return false
   const by = key.replace('SortOrder', 'SortBy')
   return resolveSortOrder(resolved[by] || prev[by], 'auto') === incoming

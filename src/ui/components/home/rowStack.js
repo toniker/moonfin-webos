@@ -14,7 +14,6 @@ import { mediaPreviewAllowedOnDevice } from '../../../services/mediaPreviewSourc
 import { getDeviceCapabilities } from '../../../services/deviceProfile.js'
 import * as cache from '../../../state/browseCache.js'
 import * as settings from '../../../state/settings.js'
-import { holdScreensaver } from '../../../state/shell/idle.js'
 import { shell } from '../../../state/shell/shellState.js'
 import { getPlatform } from '../../../platform.js'
 
@@ -81,7 +80,7 @@ export const shapeRows = (rows, s, rt, lookOf) =>
   })
 
 // The rows' card previews. They follow the setting and the device gate, and stop whenever `shown()`
-// turns false, the screensaver comes up or the app goes to the background. `previewKey()` is the
+// turns false, or the app goes to the background. `previewKey()` is the
 // card playing ('rowKey|cardKey') and `cardHole()` its art's rect, cleared so the video shows.
 export const createRowPreview = (shown) => {
   const [previewKey, setPreviewKey] = createSignal('')
@@ -102,12 +101,11 @@ export const createRowPreview = (shown) => {
         setCardHole(r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h), r: r.r } : null)
       })
     },
-    onActive: (on) => holdScreensaver('preview', on),
   })
   const sync = () => {
     const st = settings.all()
     const allowed = mediaPreviewAllowedOnDevice({ platform, webosVersion, performanceMode: st.performanceMode })
-    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && untrack(shown) && !cache.appHidden() && !shell.saver && !shell.timesUp)
+    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && untrack(shown) && !cache.appHidden() && !shell.timesUp)
     preview.setAudioEnabled(st.previewAudioEnabled !== false)
   }
   if (platform === 'webos') {
@@ -119,7 +117,7 @@ export const createRowPreview = (shown) => {
       .catch(() => {})
   }
   createEffect(on(shown, sync))
-  createEffect(on([() => shell.saver, () => shell.timesUp, () => settings.all()], sync, { defer: true }))
+  createEffect(on([() => shell.timesUp, () => settings.all()], sync, { defer: true }))
   const offVisible = cache.watchAppVisible((hidden) => {
     if (hidden) preview.stop('hidden')
     sync()
