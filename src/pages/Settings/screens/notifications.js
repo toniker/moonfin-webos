@@ -27,8 +27,6 @@ const ICONS = {
   newMediaSummary: 'new_releases_outlined',
   calendar: 'event_outlined',
   message: 'forum',
-  recording: 'event_available_outlined',
-  recordingFailed: 'event_available_outlined',
 }
 
 // The plugin's routes on the TV: /item/<id>, /seerr/media/<tmdb>?mediaType=, /seerr/requests?tab=

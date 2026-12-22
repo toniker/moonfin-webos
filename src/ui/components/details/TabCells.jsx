@@ -1,4 +1,3 @@
-import $L from '../../../services/i18n.js'
 import { For, createEffect, createMemo, createSelector, createSignal, on } from 'solid-js'
 import ClassicCard from '../home/ClassicCard.jsx'
 import { classicCard } from '../home/cards.js'
@@ -7,7 +6,6 @@ import * as settings from '../../../state/settings.js'
 import StillLabels from './StillLabels.jsx'
 import { cssShift, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { textWidth } from './measure.js'
 import { byKey } from './keyed.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { pointerFocus } from '../../../app/pointer.js'
@@ -26,7 +24,7 @@ import { rgba, theme } from '../../theme.js'
 // resetCur().
 const WINDOW = 400
 const GONE = {
-  k: '', x: 0, y: 0, w: 0, h: 0, idx: -2, name: [], role: [], pills: [], card: { type: 'poster' }, font: 'roboto', nameFont: 'roboto',
+  k: '', x: 0, y: 0, w: 0, h: 0, idx: -2, name: [], role: [], card: { type: 'poster' }, font: 'roboto', nameFont: 'roboto',
   authorFont: 'roboto', previewFont: 'roboto', overviewFont: 'roboto', iconFont: 'roboto', t: '', text: '', label: '', fill: '#00000000', color: '#00000000',
 }
 // A row with a thumbnail centers its number and duration, and starts its title past the thumbnail.
@@ -69,25 +67,6 @@ export default function TabCells(props) {
   const regular = () => uiFont('regular')
   const bold = () => uiFont('bold')
   const medium = () => uiFont('medium')
-  const incompleteText = $L('Incomplete')
-  const incompleteW = () => 2 + 6 + 12 + 3 + textWidth(incompleteText, 12, 'bold') + 8
-
-  // The episodes' anime marker pills and incomplete badges, and the text lines of people and studio
-  // cells, laid flat so no list sits inside another.
-  const episodePills = createMemo(() => {
-    const out = []
-    groups().episode.forEach((k) => {
-      const c = at(k)
-      ;(c.pills || []).forEach((p) => out.push({ ...p, k: `${c.k}:${p.key}`, x: c.x + 296 + p.x, y: c.y + c.pillsY }))
-    })
-    return out
-  })
-  const badges = createMemo(() =>
-    groups()
-      .episode.map(at)
-      .filter((c) => c.incomplete)
-      .map((c) => ({ k: c.k, x: c.x + c.incompleteX, y: c.y + c.incompleteY })),
-  )
   const lines = createMemo(() => {
     const out = []
     groups().person.forEach((k) => {
@@ -101,8 +80,6 @@ export default function TabCells(props) {
     })
     return out
   })
-  const pillsK = byKey(episodePills, GONE)
-  const badgesK = byKey(badges, GONE)
   const linesK = byKey(lines, GONE)
 
   const focusable = () => cells().filter((c) => c.idx >= 0)
@@ -449,38 +426,6 @@ export default function TabCells(props) {
                 color={theme().os(0.8)}
               >
                 {at(k).overview}
-              </text>
-            </view>
-          )}
-        </For>
-      </view>
-      <view>
-        <For each={badgesK.keys()}>
-          {(k) => (
-            <view x={badgesK.at(k).x} y={badgesK.at(k).y} width={incompleteW()} height={23} borderRadius={11.5} color="#1e1e24ff">
-              <view x={1} y={1} width={incompleteW() - 2} height={21} borderRadius={10.5} color="#e0a33cff" />
-              <view x={7} y={5.5} width={12} height={12} src="icons/home_incomplete.webp" color="#1e1e24ff" />
-              <text x={22} y={-5 + cssShift(12)} fontFamily={bold()} fontSize={12} lineHeight={33} color="#1e1e24ff">
-                {incompleteText}
-              </text>
-            </view>
-          )}
-        </For>
-      </view>
-      <view>
-        <For each={pillsK.keys()}>
-          {(k) => (
-            <view
-              x={pillsK.at(k).x}
-              y={pillsK.at(k).y}
-              width={pillsK.at(k).w}
-              height={36.5}
-              borderRadius={11}
-              color={pillsK.at(k).fill}
-              border={{ width: 1, color: hex(pillsK.at(k).border || '#00000000') }}
-            >
-              <text x={15} y={4 + cssShift(19)} fontFamily={bold()} fontSize={19} lineHeight={28.5} letterSpacing={0.2} color={pillsK.at(k).text}>
-                {pillsK.at(k).label}
               </text>
             </view>
           )}

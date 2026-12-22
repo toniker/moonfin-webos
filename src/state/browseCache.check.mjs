@@ -73,10 +73,9 @@ assert.ok(!isEmptySection('latest-media'))
 assert.ok(isEmptySection('nextup'))
 // Seeding happens once per account, from stored rows no older than three days, never for On Now.
 resetEmptySections()
-seedEmptySections(['resume', 'genres', 'onnow'], { timestamp: Date.now(), rowData: [{ id: 'resume', items: [{ Id: 'a' }] }] })
+seedEmptySections(['resume', 'genres'], { timestamp: Date.now(), rowData: [{ id: 'resume', items: [{ Id: 'a' }] }] })
 assert.ok(!isEmptySection('resume'))
 assert.ok(isEmptySection('genres'))
-assert.ok(!isEmptySection('onnow'))
 seedEmptySections(['resume'], { timestamp: Date.now(), rowData: [{ id: 'x', items: [{ Id: 'a' }] }] })
 assert.ok(!isEmptySection('resume'))
 resetEmptySections()
@@ -140,8 +139,7 @@ assert.notEqual(featuredConfigKey({ mediaBarFollowedFirst: true }), featuredConf
 assert.notEqual(featuredConfigKey({ syncProfile: 'global' }), featuredConfigKey({ syncProfile: 'tv' }))
 assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'resume', enabled: true }] }))
 assert.ok(hasDynamicRowConfig({ displayGenresRows: true }))
-assert.ok(hasDynamicRowConfig({ homeRows: [{ id: 'sinceyouwatched1', enabled: true }] }))
-assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'onnow', enabled: false }] }))
+assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'sinceyouwatched1', enabled: true }] }))
 
 // The media bar's own store answers its key for three days. Another user, server, bar setting or
 // parental block, an empty set and anything unreadable all miss.

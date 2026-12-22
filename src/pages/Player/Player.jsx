@@ -8,7 +8,6 @@ import playbackErrorMessage from './playbackErrorMessage.js'
 import NextUpCard from '../../ui/components/player/NextUpCard.jsx'
 import SkipPrompt from '../../ui/components/player/SkipPrompt.jsx'
 import StillWatchingDialog from '../../ui/components/player/StillWatchingDialog.jsx'
-import { episodeMarker, markerPills } from '../../ui/components/player/animePills.js'
 import { getImageUrl, getLogoUrl } from '../../utils/helpers.js'
 import { airsText } from '../../utils/calendarEntries.js'
 import EpisodeBrowser from '../../ui/components/player/EpisodeBrowser.jsx'
@@ -21,9 +20,6 @@ import PlaybackInfo from '../../ui/components/player/PlaybackInfo.jsx'
 import PlaybackStatsOverlay from '../../ui/components/player/PlaybackStatsOverlay.jsx'
 import ChapterModal from '../../ui/components/player/ChapterModal.jsx'
 import CastModal from '../../ui/components/player/CastModal.jsx'
-import ChannelCarousel from '../../ui/components/player/ChannelCarousel.jsx'
-import LiveFailedCard from '../../ui/components/player/LiveFailedCard.jsx'
-import LiveRecordingDialog from '../../ui/components/player/LiveRecordingDialog.jsx'
 import PlayerOsd from '../../ui/components/player/PlayerOsd.jsx'
 import SubtitleSearch from '../../ui/components/modals/SubtitleSearch.jsx'
 import {
@@ -37,19 +33,13 @@ import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
-import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
   initVideo,
-  getHostAudioOutput,
-  getHostDisplay,
-  leavesPlayerInBackground,
-  notePlaybackError,
   registerAppStateObserver,
   setupVisibilityHandler,
 } from '../../services/video.js'
 import { getH264FallbackProfile } from '../../services/deviceProfile.js'
-import { setLiveTvLastChannelId } from '../../services/liveTvLastChannel.js'
 import * as engine from '../../state/videoEngine.js'
 import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
@@ -57,9 +47,7 @@ import { browseRefresh } from '../../state/browseCache.js'
 import { router } from '../../app/router.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
-import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
-import { formatClockTime } from '../../utils/clock.js'
-import { episodeLine, programAiringAt } from '../../utils/liveTvGuide.js'
+import { formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
 import { directPlayAudio, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
 import { languageOwnName } from '../Settings/settingsOptions.js'
 import { shouldAskStillWatching } from '../../utils/stillWatching.js'
@@ -79,11 +67,7 @@ import { drawSubtitles, pictureData } from './subtitleCanvas.js'
 import { languageMatches, languageTag } from '../../utils/audioLanguage.js'
 import { createPopups } from './popups.js'
 import { findNextAirDate } from './nextAirDate.js'
-import { createLiveRecovery } from './liveRecovery.js'
 import { createStreamReconnect } from './streamReconnect.js'
-import { createChannelSwitch, liveTvApiFor } from './channelSwitch.js'
-import { createLiveRecording } from './liveRecording.js'
-import { growingLength } from '../../utils/growingRecording.js'
 import * as bitmapSubs from './bitmapSubs.js'
 import { describeAudioStream, describeSubtitleStream, describeVideoStream, describeVideoSupport } from './playbackLog.js'
 import {
@@ -114,7 +98,6 @@ import { setPlayerControls } from '../../services/remoteControl.js'
 import { errorStep } from './playbackFallback.js'
 import { createServerSeek } from './serverSeek.js'
 import { pointerMoves } from '../../app/pointer.js'
-import { AT_LIVE_SECONDS, isAtLive, liveWindowFor, nextLiveWindow } from './liveWindow.js'
 import SubtitleFetchIndicator from '../../ui/components/player/SubtitleFetchIndicator.jsx'
 import { holdSeekSeconds, holdStep } from '../../ui/components/music/heldSeek.js'
 import { createSubtitleSync } from './subtitleSync.js'
@@ -156,10 +139,8 @@ const MODALS = {
   info: 'playInfo',
   chapters: 'chapterModal',
   cast: 'castModal',
-  channels: 'carousel',
   quality: 'track',
   download: 'subsearch',
-  record: 'record',
 }
 const TEXT_GLOW = { color: '#000000ff', x: 0, y: 0, blur: 12 }
 // Under the controls' top bar at its tallest, 207 for a logo over a title line.
@@ -179,7 +160,7 @@ const clock = (sec0) => {
 const pick = (v) => (v == null || v === '' ? undefined : Number(v))
 
 // The canvas stays transparent here so the video plane under it shows, and only the OSD, subtitles and pickers
-// draw. Props are the route's id and its data: startPositionTicks, resume, live, audioStreamIndex,
+// draw. Props are the route's id and its data: startPositionTicks, resume, audioStreamIndex,
 // subtitleStreamIndex, mediaSourceId, queue, slideshow and server. `s` holds what draws and `my` the rest.
 export default function Player(props) {
   const store = getStore()
@@ -217,10 +198,8 @@ export default function Player(props) {
     hasNext: false,
     nextId: '',
     audioAt: null,
-    isLive: false,
     osdHead: null,
     stats: false,
-    liveProgram: null,
     chapterList: [],
     audioCount: 0,
     subCount: 0,
@@ -233,9 +212,7 @@ export default function Player(props) {
     stepSec: 10,
     osdTp: null,
     castOk: false,
-    recordable: false,
     pauseInfo: null,
-    recordMark: null,
     hdr: false,
     buffered: 0,
     skip: null,
@@ -248,13 +225,10 @@ export default function Player(props) {
     subsearch: null,
     itemId: '',
     preroll: false,
-    liveWindow: null,
     fetching: false,
   })
   const my = {
     zone: 'page',
-    growing: 0,
-    growStart: null,
     pos: 0,
     cueText: createCueText(),
     consecutive: 0,
@@ -324,9 +298,8 @@ export default function Player(props) {
     const behindPreview = !!s.osdTp && isTrickplayOn(settings.all() || {}) && (s.seeking || s.seekGrace)
     return s.buffering && !behindPreview && !s.error
   })
-  // The error screen for anything but a channel, which shows its failed card instead.
   const errorScreen = createMemo(() => {
-    if (!s.error || s.isLive) return null
+    if (!s.error) return null
     const title = $L('Playback Error')
     const titleFont = fontFor(title, 'bold')
     const messageFont = fontFor(s.error)
@@ -345,8 +318,7 @@ export default function Player(props) {
   const trackShown = () => MODALS[s.panel] === 'track'
   const skipShown = () => !!s.skip && s.panel === 'none' && !s.dialog && (s.osd || !s.skipLapsed)
   const nextUpShown = () => s.nextUp && !s.osd && s.panel === 'none' && !s.dialog
-  // The controls show while up with no modal over them. A failed channel's card hides them too.
-  const osdShown = () => s.osd && !s.loading && s.panel === 'none' && s.dialog !== 'lost' && s.dialog !== 'still' && !s.error
+  const osdShown = () => s.osd && !s.loading && s.panel === 'none' && s.dialog !== 'still' && !s.error
   const osdDim = () => {
     const dim = s.hdr ? Number(settings.get('hdrControlsDimming')) || 0 : 0
     return dim > 0 ? 1 - dim / 100 : 1
@@ -355,9 +327,6 @@ export default function Player(props) {
     osdButtons(
       {
         isPaused: s.paused,
-        isLive: s.isLive,
-        liveRewind: !!s.liveWindow,
-        atLive: isAtLive(s.liveWindow, shownPosition()),
         nextEpisode: s.hasNext,
         audioCount: s.audioCount,
         subtitleCount: s.subCount,
@@ -372,8 +341,6 @@ export default function Player(props) {
         canQueue: s.canQueue,
         isFavorite: s.isFavorite,
         canFavorite: !!s.osdHead && !s.preroll,
-        recordable: s.recordable,
-        recordMark: s.recordMark,
       },
       settings.all() || {}
     )
@@ -393,38 +360,6 @@ export default function Player(props) {
     if (!st.showChapterMarkers || !(s.dur > 0)) return []
     return chapterMarkerPositions(s.chapterList, s.dur * 1000).map((ms) => ({ key: String(ms), x: (ms / (s.dur * 1000)) * 1872 }))
   })
-  // The live timeline. With a rewind window the bar runs from its start to the live point, the left label is the
-  // time of day being watched and the right one how far behind live it is. Otherwise it's the program's span, or a
-  // clock and LIVE without guide data.
-  const osdLive = createMemo(() => {
-    if (!s.isLive) return null
-    const st = settings.all() || {}
-    const p = s.liveProgram
-    const now = s.position >= 0 && Date.now()
-    const w = s.liveWindow
-    if (w) {
-      const at = shownPosition()
-      const behind = Math.max(0, w.edge - at)
-      return {
-        episode: episodeLine(p) || '',
-        progress: Math.max(0, Math.min(1, (at - w.start) / (w.edge - w.start))),
-        start: formatClockTime(new Date(now - behind * 1000), st.clockDisplay),
-        end: behind <= AT_LIVE_SECONDS ? $L('LIVE') : `-${formatPlaybackDuration(behind)}`,
-        window: true,
-      }
-    }
-    const start = p ? new Date(p.StartDate) : null
-    const end = p ? new Date(p.EndDate) : null
-    const prog = start && end ? Math.max(0, Math.min(1, (now - start.getTime()) / (end.getTime() - start.getTime()))) : 0
-    return {
-      episode: episodeLine(p) || '',
-      progress: prog,
-      start: formatClockTime(start || new Date(now), st.clockDisplay),
-      end: end ? formatClockTime(end, st.clockDisplay) : $L('LIVE'),
-      window: false,
-    }
-  })
-
   // Details' picks for the feature. After its first start only the version is kept, so coming back to it doesn't
   // undo a track the viewer switched to in the player.
   function featureStart(id) {
@@ -447,10 +382,7 @@ export default function Player(props) {
     my.startReported = false
     my.reReport = false
     my.burnIn = null
-    my.reopened = false
     my.ending = null
-    my.liveLag = null
-    s.liveWindow = null
     my.cinemaWanted = true
     my.cinemaFrom = null
     my.subEarly = null
@@ -475,7 +407,6 @@ export default function Player(props) {
     my.tp = null
     s.osdTp = null
     s.chapterList = []
-    s.liveProgram = null
     dropScrub()
     s.seeking = false
     s.position = (startTicks || 0) / TICKS
@@ -492,26 +423,21 @@ export default function Player(props) {
       if (my.list.length > 1 && my.listPos < my.prerolls) item._preroll = true
       my.item = item
       s.preroll = isPreroll(item)
-      s.isLive = !!props.live || item.Type === 'TvChannel'
-      s.canEpisodes = canBrowseEpisodes({ item, isLiveTV: s.isLive })
+      s.canEpisodes = canBrowseEpisodes({ item })
       // Only a playlist's queue is listed, which Details hands over with its entries.
-      s.canQueue = !!props.queueItems && my.list.length > 1 && !s.isLive
+      s.canQueue = !!props.queueItems && my.list.length > 1
       s.isFavorite = !!(item.UserData && item.UserData.IsFavorite)
       s.castOk = item.Type === 'Episode' && !!(item.SeriesId || item.SeasonId || item.ParentId)
       s.zoomMode = zoomInternalFromSetting(settings.get('playerZoomMode'))
-      my.growing = growingLength(item)
-      s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : my.growing
+      s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : 0
       const st = settings.all()
       if (startTicks == null) {
-        const saved = !s.isLive && props.resume !== false ? (item.UserData && item.UserData.PlaybackPositionTicks) || 0 : 0
+        const saved = props.resume !== false ? (item.UserData && item.UserData.PlaybackPositionTicks) || 0 : 0
         // A group position is exact, and rewinding it only gets the set seeked forward again.
         startTicks = applyResumeRewind(saved, st)
         s.position = startTicks / TICKS
         my.pos = s.position
       }
-      // A growing recording's playlist opens at its newest part, so it's taken back to where it should start once
-      // it plays. A seek sooner doesn't hold on webOS.
-      my.growStart = my.growing ? startTicks / TICKS : null
       const directAllowed = !my.forceTranscode && !st.preferTranscode
       let opts = {
         item,
@@ -519,8 +445,7 @@ export default function Player(props) {
         maxBitrate: my.quality || st.maxBitrate || 0,
         enableDirectPlay: directAllowed,
         enableDirectStream: directAllowed,
-        forceDirectPlay: s.isLive || my.forceTranscode ? false : st.forceDirectPlay,
-        isLiveTV: s.isLive,
+        forceDirectPlay: my.forceTranscode ? false : st.forceDirectPlay,
         audioStreamIndex: picks.audioStreamIndex,
         subtitleStreamIndex: picks.subtitleStreamIndex,
         mediaSourceId: picks.mediaSourceId,
@@ -564,7 +489,7 @@ export default function Player(props) {
         selectPreferredAudioStream(audioStreams, { ...st, originalLanguage: item?.OriginalLanguage }) ||
         audioStreams.find((a) => a.index === info.defaultAudioStreamIndex) ||
         fileDefault
-      if (picks.audioStreamIndex == null && !s.isLive && info.playMethod === PM.DirectPlay && !transcodesAudioCodec(st, autoAudio?.codec)) {
+      if (picks.audioStreamIndex == null && info.playMethod === PM.DirectPlay && !transcodesAudioCodec(autoAudio?.codec)) {
         autoAudio = directPlayAudio(autoAudio, audioStreams, info.selectedAudioStreamIndex)
       }
       const startingAudio = picks.audioStreamIndex != null ? audioStreams.find((a) => a.index === picks.audioStreamIndex) : autoAudio
@@ -575,8 +500,7 @@ export default function Player(props) {
       if (
         picks.audioStreamIndex == null &&
         autoAudio &&
-        !s.isLive &&
-        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, autoAudio.codec)) &&
+        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(autoAudio.codec)) &&
         autoAudio.index !== info.selectedAudioStreamIndex
       ) {
         try {
@@ -627,7 +551,7 @@ export default function Player(props) {
       // Silo planned the original file for a track other than the one it starts on, trusting the player to put it on,
       // so a TV that can't has the server send it. A track Silo wasn't asked for (a preference the player chose itself)
       // couldn't come from the server either, so it keeps the TV's own handling.
-      my.startMustApply = !s.isLive && my.startAudio != null && siloOriginal(info) && my.startAudio === info.selectedAudioStreamIndex &&
+      my.startMustApply = my.startAudio != null && siloOriginal(info) && my.startAudio === info.selectedAudioStreamIndex &&
         !(startsOn && startsOn.index === my.startAudio)
       my.subIndex = -1
       my.quickSubIndex = -1
@@ -639,11 +563,9 @@ export default function Player(props) {
       my.aspect = getVideoDisplayAspectRatio(info.mediaSource)
       applySubtitleStyle()
       s.osdHead = headFor(item)
-      // A video's controls open on the seek bar, Live TV's on the buttons.
       const controls = refs.controls
       if (controls) {
-        if (s.isLive) controls.focusRow('bottom')
-        else controls.setRow('progress')
+        controls.setRow('progress')
       }
       const title = item.SeriesName || item.Name || ''
       s.pauseInfo =
@@ -662,13 +584,13 @@ export default function Player(props) {
         {
           title: item.Name,
           artist: item.SeriesName || (item.ProductionYear ? String(item.ProductionYear) : ''),
-          artwork: s.isLive ? null : getImageUrl(item._serverUrl || getServerUrl(), item.Id, 'Primary', { maxWidth: 512, quality: 80 }),
+          artwork: getImageUrl(item._serverUrl || getServerUrl(), item.Id, 'Primary', { maxWidth: 512, quality: 80 }),
         },
         {
           play: () => engine.isPaused() && togglePlay(),
           pause: () => !engine.isPaused() && togglePlay(),
-          seekforward: s.isLive ? null : () => onOsdAction('forward'),
-          seekbackward: s.isLive ? null : () => onOsdAction('rewind'),
+          seekforward: () => onOsdAction('forward'),
+          seekbackward: () => onOsdAction('rewind'),
           stop: () => exit(),
         }
       )
@@ -681,14 +603,12 @@ export default function Player(props) {
         if (mine !== my.startGen || gone) return
         my.subEarly = choice.index
       }
-      // A channel's wait for its first frame starts with the stream.
-      if (s.isLive) my.recovery.tuned()
       try {
         await openInfo(info, startTicks / TICKS, startTracks(info, choice))
       } catch (e) {
         // AVPlay refusing a stream at prepare rejects here and never reaches onerror, so the transcode
         // fallback runs from here.
-        if (gone || mine !== my.startGen || s.isLive || s.preroll || info.playMethod === PM.Transcode) throw e
+        if (gone || mine !== my.startGen || s.preroll || info.playMethod === PM.Transcode) throw e
         serverLogger.playback('Playback: direct stream rejected at prepare, falling back to transcode', { playMethod: info.playMethod, error: String((e && e.message) || e) })
         my.triedTranscode = true
         engine.release()
@@ -722,12 +642,7 @@ export default function Player(props) {
       reportStartAt(startTicks)
       loadExtras(item, info)
       applyInitialSubtitle(choice)
-      if (!s.isLive) restoreSecondary(item, info.subtitleStreams || [], my.subIndex)
-      if (s.isLive) {
-        setLiveTvLastChannelId(item.Id)
-        loadLineup()
-        loadLiveProgram(item)
-      }
+      restoreSecondary(item, info.subtitleStreams || [], my.subIndex)
     } catch (e) {
       if (mine !== my.startGen || gone) return
       // Silo's admin ended this title's session: the player closes with its own message, not an error.
@@ -760,32 +675,9 @@ export default function Player(props) {
   }
   // The top bar's titles and logo for a channel, an episode or anything else.
   function headFor(item) {
-    if (s.isLive) return { live: true, name: item.Name || 'Live TV', badge: item.ChannelNumber || '', program: '' }
     const logo = getLogoUrl(item._serverUrl || getServerUrl(), item, { maxWidth: 800, quality: 90 })
     if (item.SeriesName) return { logo, name: item.SeriesName, line: [seasonEpisodeCode(item), item.Name].filter(Boolean).join(' - ') }
     return { logo, name: item.Name, line: '' }
-  }
-  // The program airing on the channel, for the top bar and the timeline, checked every minute.
-  function loadLiveProgram(item) {
-    cancel(my.programTimer)
-    const load = async () => {
-      try {
-        const now = Date.now()
-        const res = await api.getLiveTvPrograms([item.Id], new Date(now - 1800000), new Date(now + 10800000))
-        const programs = ((res && res.Items) || []).filter((pr) => pr.StartDate && pr.EndDate)
-        if (my.item !== item || !programs.length) return
-        const pr = programAiringAt(programs, Date.now()) || programs[0]
-        if (s.liveProgram && s.liveProgram.Id === pr.Id) return
-        s.liveProgram = pr
-        s.osdHead = { ...headFor(item), program: pr.Name || '' }
-      } catch (e) {
-        // The controls keep the program they had.
-      }
-    }
-    load()
-    my.programTimer = every(() => {
-      if (my.item === item) load()
-    }, 60000)
   }
   // Every stream opens here. The zoom goes on before it opens, since AVPlay takes its display then.
   async function openInfo(info, startSeconds, tracks) {
@@ -807,7 +699,6 @@ export default function Player(props) {
       playMethod: info.playMethod,
       mediaSource: info.mediaSource,
       startSeconds,
-      isLive: s.isLive,
       runTimeSeconds: (info.runTimeTicks || 0) / TICKS,
       startDelayMs: Math.max(0, Number(settings.get('videoStartDelay') || 0) * 1000),
       forceHlsJs: my.forceHlsJs,
@@ -817,7 +708,6 @@ export default function Player(props) {
     })
     if (gone) return
     engine.setZoom(s.zoomMode, my.aspect)
-    getHostAudioOutput().then((output) => output && serverLogger.playback('Playback: audio output', output))
   }
   function startReporting() {
     playback.startProgressReporting(
@@ -923,14 +813,14 @@ export default function Player(props) {
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
   }
   function canReconnect() {
-    return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
+    return engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
   }
   // Segments, chapters, trickplay and what plays next arrive while the item plays.
   function loadExtras(item, info) {
     const id = item.Id
     my.chapters = []
     // Chapters are an item property, so the playback info may come without them.
-    if (!s.isLive) {
+    {
       const got = (list) => {
         if (s.itemId !== id) return
         my.chapters = (list || []).map((c, i) => ({
@@ -946,15 +836,15 @@ export default function Player(props) {
     // item's own Trickplay field is read instead, at the widest width up to 320. Plex and Silo answer
     // through their own getTrickplayManifest.
     const type = item._serverType || getServerType()
-    if (!s.isLive && (type === 'plex' || type === 'silo')) loadTrickplay(item, info.mediaSourceId)
-    const byWidth = !s.isLive && type !== 'plex' && type !== 'silo' && item.Trickplay && item.Trickplay[info.mediaSourceId]
+    if ((type === 'plex' || type === 'silo')) loadTrickplay(item, info.mediaSourceId)
+    const byWidth = type !== 'plex' && type !== 'silo' && item.Trickplay && item.Trickplay[info.mediaSourceId]
     if (byWidth) {
       const widths = Object.keys(byWidth).map(Number).sort((a, b) => a - b)
       const width = widths.filter((w) => w <= 320).pop() || widths[0]
       my.tp = { info: byWidth[width], width, itemId: id, sourceId: info.mediaSourceId }
       s.osdTp = my.tp
     }
-    if (!s.isLive && !props.slideshow) {
+    if (!props.slideshow) {
       playback.getMediaSegments(id).then((segs) => {
         if (s.itemId === id) my.segments = segs
       })
@@ -995,7 +885,7 @@ export default function Player(props) {
   }
   // The queue Details handed over, or else the episode either side of this one.
   async function findAdjacent(item, step) {
-    if (s.isLive || !item) return null
+    if (!item) return null
     if (my.list.length > 1) {
       const id = my.list[my.listPos + step]
       return id ? apiOf(item).getItem(id).then((it) => (props.server ? { ...it, ...props.server } : it)).catch(() => null) : null
@@ -1027,13 +917,12 @@ export default function Player(props) {
     if (my.secEvents) updateSecondaryCue(t)
     if (s.panel === 'secOffset' || s.panel === 'subOffset') updateOffsetTimeline()
     bitmapSubs.tick(t - my.subDelay)
-    if (s.isLive) updateLiveWindow(t)
     // A trailer with the Skip button runs no segment prompts of its own.
     if (cinemaActive()) updateCinema(t)
     else checkPopups(t)
   }
   function checkPopups(t) {
-    if (s.isLive || !my.info || my.stopped || my.airCard) return
+    if (!my.info || my.stopped || my.airCard) return
     // When the next episode airs, looked up once per item for the card at the end of one with nothing after it.
     if (my.airFor !== s.itemId) {
       const id = (my.airFor = s.itemId)
@@ -1057,14 +946,6 @@ export default function Player(props) {
     }
     setPrompt(r.prompt, r.promptIsNew)
     setNextUp(r.nextUp, r.countdown)
-  }
-  // The rewindable stretch of a live stream. The live point sits as far behind the range's end as playback first
-  // started.
-  function updateLiveWindow(t) {
-    const range = engine.liveRange()
-    if (range && my.liveLag == null && !s.paused && t > range.start) my.liveLag = Math.max(0, range.end - t)
-    const w = nextLiveWindow(s.liveWindow, liveWindowFor(range, my.liveLag))
-    if (w !== s.liveWindow) s.liveWindow = w
   }
   // Cinema Mode's Skip button is up as each trailer starts and gone after ten seconds of it playing, so a
   // pause holds it. Right brings it back, Back puts it away, and Fast Forward skips whether it shows or not.
@@ -1130,10 +1011,6 @@ export default function Player(props) {
         markers: [],
         timeout: settings.get('nextUpTimeout') != null ? settings.get('nextUpTimeout') : 7,
       }
-      episodeMarker(n, settings.all()).then((m) => {
-        const pills = markerPills(m)
-        if (pills.length && s.nextUp && my.next === n) s.nextCard = { ...s.nextCard, markers: pills }
-      })
       s.nextCount = countdown
       s.nextUp = true
       // The card takes the remote when it appears, unless a picker or a dialog is up.
@@ -1209,7 +1086,7 @@ export default function Player(props) {
     else if (root) root.setFocus()
   }
   function focusDefault() {
-    if (s.dialog) focusRef(s.dialog === 'still' ? 'still' : 'liveFailed', 'dialog')
+    if (s.dialog) focusRef('still', 'dialog')
     else if (MODALS[s.panel]) focusRef(MODALS[s.panel], 'modal')
     else if (s.osd) focusRef('controls', 'controls')
     else if (s.nextUp) focusRef('nextup', 'nextup')
@@ -1227,12 +1104,12 @@ export default function Player(props) {
       if ((!s.paused || s.pauseInfo) && s.panel === 'none' && !s.dialog) hideOsd()
     }, settings.get('controlsHideDelay') || 5000)
   }
-  // Controls that were away come up on the seek bar, apart from Live TV's, and the skip prompt keeps the
+  // Controls that were away come up on the seek bar, and the skip prompt keeps the
   // remote when they come up around it.
   function showOsd() {
     refreshTrickplay()
     const osd = refs.controls
-    if (!s.osd && !s.isLive && osd) osd.setRow('progress')
+    if (!s.osd && osd) osd.setRow('progress')
     s.osd = true
     s.position = my.pos
     updateBuffered()
@@ -1266,13 +1143,7 @@ export default function Player(props) {
     if (my.zone !== 'controls' && s.panel === 'none' && !s.dialog && my.zone !== 'skip') focusRef('controls', 'controls')
     armOsdTimer()
   }
-  // Where a seek may land: a live stream's rewind window, a growing recording up to 10 s short of what's recorded
-  // so far, or the title less its last two seconds.
   function seekBounds() {
-    const w = s.liveWindow
-    if (w) return [w.start, w.edge]
-    const r = my.growing ? engine.liveRange() : null
-    if (r) return [0, Math.max(0, r.end - 10)]
     return [0, s.dur > 0 ? s.dur - 2 : Infinity]
   }
   function seekTo(to) {
@@ -1318,7 +1189,7 @@ export default function Player(props) {
     if (r && my.subIndex !== r.index) my.rewindSub = null
     const act = rewindSeek(from, to, my.rewindSub ? my.rewindSub.until : null)
     if (act === 'end') return endRewindSub()
-    if (act !== 'show' || s.isLive || my.subIndex >= 0 || settings.get('rewindSubtitles') !== true) return
+    if (act !== 'show' || my.subIndex >= 0 || settings.get('rewindSubtitles') !== true) return
     const stream = rewindSubtitle((my.info && my.info.subtitleStreams) || [], settings.all() || {}, my.secIndex)
     if (!stream) return
     my.rewindSub = { until: from, index: stream.index, rewound: false }
@@ -1420,14 +1291,8 @@ export default function Player(props) {
     if (held.wasPlaying) engine.play()
   }
 
-  // Every key on the controls restarts their hide timer. Up on live TV opens the channel carousel, and the skip
-  // prompt takes Up from the seek bar.
   function onOsdKey(name, row) {
     bumpOsd()
-    if (name === 'up' && s.isLive) {
-      openCarousel()
-      return true
-    }
     if (row === 'progress' && (name === 'up' || name === 'down')) {
       settleHeldScrub()
       s.seeking = false
@@ -1494,15 +1359,13 @@ export default function Player(props) {
     }
     showOsd()
     // The kid controls have no seek bar, so they only come up.
-    if ((s.isLive && !s.liveWindow)) return
     focusSeekbar()
     onScrub(dir)
   }
-  // Up and Down that reach the page. Live TV's Up opens the carousel. With the controls away, a skip prompt
+  // Up and Down that reach the page. With the controls away, a skip prompt
   // brings them up on itself, even once its seconds ran out, and otherwise they come up on the seek bar.
   function vertical(name, repeat) {
     const z = my.zone
-    if (name === 'up' && s.isLive && s.panel === 'none' && (!s.dialog || s.dialog === 'lost')) return openCarousel()
     if (z === 'skip') {
       showOsd()
       if (name === 'down') focusSeekbar()
@@ -1632,7 +1495,7 @@ export default function Player(props) {
   // The Subtitles button asks which slot first while the setting is on and there's something for
   // the second one. A track already showing keeps the step so it can still be turned off.
   function secondaryOffered() {
-    if (s.isLive || !my.info) return false
+    if (!my.info) return false
     return my.secIndex != null || (settings.get('secondarySubtitlesEnabled') === true && secondaryStreams().length > 0)
   }
   function updateSecondaryCue(t) {
@@ -1960,9 +1823,7 @@ export default function Player(props) {
     else if (kind === 'info') fillInfo()
     else if (kind === 'chapters') openChapters()
     else if (kind === 'cast') refs.castModal.open(my.item)
-    else if (kind === 'channels') fillCarousel()
     else if (kind === 'download') openSubtitleSearch()
-    else if (kind === 'record') refs.record.open(recording(), my.item)
     else if (kind === 'quality') {
       const chosen = my.quality == null ? null : my.quality
       track.open({
@@ -2245,7 +2106,7 @@ export default function Player(props) {
     await start(ep.Id, (ep.UserData && ep.UserData.PlaybackPositionTicks) || 0, featureStart(ep.Id))
     showOsd()
   }
-  const infoSections = (hostAudioOutput, transcodingInfo) =>
+  const infoSections = (transcodingInfo) =>
     buildPlaybackInfo({
       session: playback.getCurrentSession(),
       playMethod: my.info.playMethod,
@@ -2253,12 +2114,7 @@ export default function Player(props) {
       selectedSubtitleIndex: my.subIndex,
       maxBitrate: my.quality || settings.get('maxBitrate'),
       transcodeForced: !!settings.get('preferTranscode'),
-      isLiveTV: s.isLive,
       item: my.item,
-      liveProgram: s.liveProgram,
-      isTizen: false,
-      hostAudioOutput,
-      hostDisplay: getHostDisplay(),
       // Only where the platform says the web player's count is worth reading.
       droppedFrames: (playback.getCurrentSession() || {}).capabilities && playback.getCurrentSession().capabilities.watchesDroppedFrames ? engine.droppedFrames() : null,
       transcodingInfo,
@@ -2268,26 +2124,20 @@ export default function Player(props) {
   const statsBitrate = () => {
     if (my.statsFor === my.info) return my.statsBitrate
     my.statsFor = my.info
-    const section = my.info && infoSections(null, null).find((sec) => sec.id === 'playback')
+    const section = my.info && infoSections(null).find((sec) => sec.id === 'playback')
     const row = section && section.rows.find((r) => r.label === $L('Bitrate'))
     return (my.statsBitrate = row ? row.value : '')
   }
-  // The host's audio output and the transcode are asked for each time the dialog opens, and the rows
-  // go without them until they answer.
   async function fillInfo() {
     const box = refs.playInfo
-    // AVPlay reports none of the stats, so it gets no button.
-    box.open(infoSections(null, null), engine.playbackStats() ? (s.stats ? $L('Hide Playback Stats') : $L('Show Playback Stats')) : '')
-    const [hostAudioOutput, transcodingInfo] = await Promise.all([
-      getHostAudioOutput().catch(() => null),
-      playback.getTranscodingInfo().catch(() => null),
-    ])
-    if (s.panel === 'info' && my.info && refs.playInfo === box) box.setSections(infoSections(hostAudioOutput, transcodingInfo))
+    box.open(infoSections(null), engine.playbackStats() ? (s.stats ? $L('Hide Playback Stats') : $L('Show Playback Stats')) : '')
+    const transcodingInfo = await playback.getTranscodingInfo().catch(() => null)
+    if (s.panel === 'info' && my.info && refs.playInfo === box) box.setSections(infoSections(transcodingInfo))
   }
   // Chapters live on the item, and the list asks the server when the item came without them.
   async function openChapters() {
     const item = my.item
-    const chapters = s.isLive ? [] : await playback.fetchItemChapters(s.itemId, item)
+    const chapters = await playback.fetchItemChapters(s.itemId, item)
     if (s.panel !== 'chapters' || my.item !== item || !refs.chapterModal) return
     refs.chapterModal.open({ chapters, at: my.pos, item })
   }
@@ -2298,7 +2148,6 @@ export default function Player(props) {
   // The person's page takes the player's place, so Back from there skips the player.
   async function onCastMember(person) {
     if (!person || !person.Id) return
-    my.recovery.abandon('the viewer left the player')
     await stopSession()
     router.currentRoute.options.inHistory = false
     router.to(`/person/${person.Id}`)
@@ -2334,7 +2183,7 @@ export default function Player(props) {
     const st = settings.all()
     let notNative = false
     // Only direct play has every track, since a remux carries the one the server built it around.
-    if (my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
+    if (my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(target && target.codec)) {
       try {
         // A track Silo is still being asked for moves its plan, so it's told about this one too.
         if (!my.audioAsk && engine.switchAudio(index, streams)) {
@@ -2409,11 +2258,7 @@ export default function Player(props) {
     } else if (action === 'audio') openPanel('audio')
     else if (action === 'subtitle') openPanel(secondaryOffered() ? 'subSlot' : 'subs')
     else if (action === 'chapter') openPanel('chapters')
-    else if (action === 'channels') openCarousel()
-    else if (action === 'guide') openGuide()
-    else if (action === 'record') openRecord()
     else if (action === 'zoom') toggleZoom()
-    else if (action === 'jumpToLive') jumpToLive()
     else if (action === 'favorite') toggleFavorite()
     else if (MODALS[action]) openPanel(action)
   }
@@ -2421,46 +2266,10 @@ export default function Player(props) {
   async function stepSlideshow(dir) {
     if (my.stepping) return
     my.stepping = true
-    my.recovery.abandon('the viewer left the player')
     await stopSession()
     props.slideshow.onStep(dir)
   }
-  // The Record button's dialog, opened on what the server has now.
-  function openRecord() {
-    recording()
-      .prepare()
-      .then((ready) => ready && !gone && openModal('record'))
-  }
-  // The airing program's recording, which sets the Record button and fills its dialog.
-  function recording() {
-    if (!my.rec) {
-      my.rec = createLiveRecording({
-        api: () => (s.isLive && my.item ? liveTvApiFor(my.item._serverUrl) : null),
-        program: () => s.liveProgram,
-        onChange: (st) => {
-          if (s.recordable !== st.available) s.recordable = st.available
-          if (s.recordMark !== st.mark) s.recordMark = st.mark
-          if (!st.available && s.panel === 'record') closePanel()
-        },
-        toast: (message) => {
-          if (refs.record) refs.record.toast(message)
-        },
-        onChanged: () => my.live && my.live.refreshRecordings(),
-      })
-    }
-    return my.rec
-  }
-  function jumpToLive() {
-    const w = s.liveWindow
-    if (!w) return
-    dropScrub()
-    seekNow(w.edge)
-    if (engine.isPaused()) {
-      engine.play()
-      my.recovery.setPaused(false)
-    }
-  }
-  // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting. Roku has no Stretch.
+  // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting.
   function toggleZoom() {
     const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' ? 'stretch' : 'fit'
     s.zoomMode = next
@@ -2472,168 +2281,12 @@ export default function Player(props) {
     if (!item || !item.Id) return
     const onNow = !s.isFavorite
     s.isFavorite = onNow
-    if (s.isLive && my.live) my.live.markFavorite(item.Id, onNow)
     try {
       await apiOf(item).setFavorite(item.Id, onNow)
     } catch (e) {
       if (my.item !== item) return
       s.isFavorite = !onNow
-      if (s.isLive) {
-        if (my.live) my.live.markFavorite(item.Id, !onNow)
-        if (refs.record) refs.record.toast($L('Failed to update favorite channel'))
-      }
     }
-  }
-
-  // The lineup, the warm guide data and channel switches.
-  function liveSwitch() {
-    if (!my.live) {
-      my.live = createChannelSwitch({
-        play: (channel) => tune(channel),
-        onFailed: (channel) => {
-          if (s.panel === 'channels' && refs.carousel) refs.carousel.showNotice($L('Failed to play {name}').replace('{name}', channel.Name || ''))
-        },
-        onSucceeded: () => {
-          if (s.panel === 'channels') closeCarousel(false)
-        },
-        onRestore: (channel) => {
-          if (s.panel === 'channels' && refs.carousel) refs.carousel.sync(channel.Id)
-        },
-      })
-    }
-    return my.live
-  }
-  function loadLineup() {
-    if (my.item) liveSwitch().tuned(my.item, settings.get('liveTvChannelSortBy'))
-  }
-  // Channel up and down zap through the lineup, and a channel that fails to start hands back to
-  // the one that was playing.
-  function stepChannel(step) {
-    liveSwitch().step(step)
-  }
-  // Opens a channel in place of the one playing. Switches reach it through liveSwitch.
-  async function tune(channel) {
-    my.recovery.abandon('the viewer changed channel')
-    my.lostPending = false
-    if (s.dialog === 'lost') {
-      s.dialog = ''
-      focusDefault()
-    }
-    await stopSession()
-    await start(channel.Id, 0)
-    if (s.osd && s.panel === 'none' && !s.dialog) showOsd()
-  }
-  function retryChannel() {
-    my.recovery.abandon('the viewer retried the channel')
-    tune(my.item || { Id: s.itemId })
-  }
-  function channelPlaying() {
-    if (my.live) my.live.playing(s.itemId)
-  }
-  // A live channel that can't play. A switch goes back to the channel before, the carousel
-  // holds the failed card back until it closes, and otherwise the card shows.
-  function liveFailed() {
-    s.error = ''
-    s.buffering = false
-    // The card stands alone, so the loading layer goes with the error.
-    s.loading = false
-    if (my.live && my.live.failed(s.itemId)) return
-    if (my.item && my.item.Id === s.itemId) loadLineup()
-    if (s.panel === 'channels') my.lostPending = true
-    else openDialog('lost')
-  }
-  // Up on live TV, over the controls or not. The failed card steps aside while it's up.
-  function openCarousel() {
-    if (!s.isLive || s.panel !== 'none' || (s.dialog && s.dialog !== 'lost')) return
-    if (s.dialog === 'lost') {
-      s.dialog = ''
-      my.lostPending = true
-    }
-    openModal('channels')
-  }
-  function fillCarousel() {
-    const sw = liveSwitch()
-    my.carouselOsd = s.osd
-    refs.carousel.open({
-      prewarm: sw.prewarm,
-      api: sw.api || liveTvApiFor(my.item && my.item._serverUrl),
-      channels: sw.lineup.length ? sw.lineup : [my.item],
-      currentChannelId: s.itemId,
-      sortBy: settings.get('liveTvChannelSortBy'),
-    })
-  }
-  // Hands back to the controls as they were, or opens them on play/pause when Down asked for them.
-  function closeCarousel(reveal) {
-    if (refs.carousel && !refs.carousel.destroyed) refs.carousel.close()
-    s.panel = 'none'
-    if (my.lostPending) {
-      my.lostPending = false
-      openDialog('lost')
-    } else if (reveal || my.carouselOsd) {
-      showOsd()
-      if (reveal && refs.controls) refs.controls.focusRow('bottom')
-    } else focusDefault()
-  }
-  function onCarouselSelect(channel) {
-    if (liveSwitch().select(channel) === 'same') closeCarousel(false)
-  }
-  // The Guide button and the remote's Guide key leave the player for the guide, going back to
-  // it when the player was opened from there.
-  async function openGuide() {
-    my.recovery.abandon('the viewer left the player')
-    await stopSession()
-    const history = router.history
-    const prev = history[history.length - 1]
-    if (prev && prev.path === '/livetv') router.back()
-    else {
-      router.currentRoute.options.inHistory = false
-      router.to('/livetv')
-    }
-  }
-  // Asks the server for the channel again on the route the recovery picked, once the stop has freed the tuner.
-  async function reResolveLive({ disableDirectPlay, forceTranscode }) {
-    const wasDirect = playback.isDirectPlay()
-    const mine = my.startGen
-    const left = () => gone || my.stopped || mine !== my.startGen
-    await engine.stop()
-    playback.stopProgressReporting()
-    const stopReport = playback.reportStop(Math.floor(my.pos * TICKS)).catch(() => {})
-    // After a drop, the old stop can close a new stream with the same id. Stopping the old transcode can
-    // take the server over 6 s, so this waits for it, and so does a viewer who leaves meanwhile.
-    if (liveReleased()) await (my.liveStop = stopReport)
-    else if (!wasDirect) await Promise.race([stopReport, new Promise((resolve) => setTimeout(resolve, 3000))])
-    if (left()) return
-    const directAllowed = !my.forceTranscode && !settings.get('preferTranscode')
-    const info = await playback.getPlaybackInfo(s.itemId, {
-      startPositionTicks: 0,
-      maxBitrate: my.quality || settings.get('maxBitrate') || 0,
-      enableDirectPlay: directAllowed && !disableDirectPlay && !forceTranscode,
-      enableDirectStream: directAllowed && !forceTranscode,
-      enableTranscoding: true,
-      mediaSourceId: my.info && my.info.mediaSourceId,
-      item: my.item,
-      isLiveTV: true,
-      stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
-    })
-    // The server opened a stream for a viewer who has since left, so it goes straight back.
-    if (left()) {
-      const current = playback.getCurrentSession()
-      if (info && current && current.playSessionId === info.playSessionId) await playback.reportStop(0).catch(() => {})
-      return
-    }
-    if (!info || !info.url) throw new Error('No playable stream for the channel')
-    await restart(info, 0, {})
-  }
-  // Jellyfin may have let go of this stream when its socket dropped.
-  const liveReleased = () => !!my.droppedSession && my.droppedSession === my.info.playSessionId
-  // The stream the server is already making, opened again with its tuner kept.
-  async function reloadLive() {
-    if (liveReleased()) {
-      serverLogger.playback('Live recovery: the socket dropped, so asking for the channel again')
-      return reResolveLive({})
-    }
-    await engine.stop()
-    await openInfo(my.info, 0, {})
   }
 
   async function stopSession(finished) {
@@ -2653,7 +2306,6 @@ export default function Player(props) {
     } catch (e) {
       // The server may already have ended the session.
     }
-    await my.liveStop
   }
   async function playAdjacent(item, step, finished) {
     if (!item) return
@@ -2704,10 +2356,7 @@ export default function Player(props) {
     }
     await playAdjacent(my.next, 1, finished)
   }
-  // Channel up and down step through chapters and then on to the next or previous item, and
-  // change channels on live TV. An episode skips its chapters and goes straight to the next or previous one.
   function stepChapterOrItem(step) {
-    if (s.isLive) return stepChannel(step)
     showOsd()
     my.consecutive = 0
     // A jump takes a moment to land, so a quick second press steps on from where the first one went.
@@ -2725,10 +2374,6 @@ export default function Player(props) {
     else playPrevious()
   }
   async function onEnded() {
-    if (s.isLive) {
-      my.recovery.recover('ended')
-      return
-    }
     // A slideshow video has no next episode or prompts, it hands over to the slideshow.
     if (props.slideshow) {
       await stopSession(true)
@@ -2763,18 +2408,13 @@ export default function Player(props) {
     const source = (session && session.mediaSource) || info.mediaSource
     const hlsSupported = info.playMethod === PM.Transcode ? (await import('hls.js')).default.isSupported() : false
     const step = errorStep({
-      tizen: false,
       paused: s.paused,
       elementPaused: engine.elementPaused(),
       readyState: engine.readyState(),
       startTimedOut: engine.startTimedOut(),
-      isLive: s.isLive,
-      liveEngaged: s.isLive && my.recovery.engaged(),
       canReconnect: canReconnect(),
       reconnecting: my.reconnect.reconnecting,
       code: err.code,
-      type: err.type,
-      stalled: err.kind === 'stall',
       played: engine.hasMoved(),
       skipTo: s.preroll ? my.list[my.listPos + 1] : null,
       audioOnly: !!source && !(source.MediaStreams || []).some((x) => x.Type === 'Video'),
@@ -2783,11 +2423,9 @@ export default function Player(props) {
       forceHlsJs: my.forceHlsJs,
       hlsRetries: my.hlsRetries,
       hlsSupported,
-      reopened: my.reopened,
     })
     if (step.step === 'ignore') return
     if (step.step === 'reconnect') return my.reconnect.lost(err.message || `error ${err.code || 'timeout'}`)
-    if (step.step === 'recover') return my.recovery.recover('source-error')
     if (step.step === 'skip') {
       playAdjacent({ Id: my.list[my.listPos + 1] }, 1, false)
       return
@@ -2802,14 +2440,8 @@ export default function Player(props) {
       playMethod: info.playMethod,
       position: my.pos,
     })
-    // An Xbox WebView that won't open an HEVC file says so, and the profile remembers it.
-    notePlaybackError(err, source, info.playMethod)
     try {
-      if (step.step === 'reopen') {
-        my.reopened = true
-        if ((await reloadHere()) !== false) return
-      }
-      if (step.step === 'reopen' || step.step === 'transcode') {
+      if (step.step === 'transcode') {
         if (await fallbackStream(false, false)) return
       } else if (step.step === 'h264') {
         if (!step.tier2) my.hlsRetries++
@@ -2845,14 +2477,12 @@ export default function Player(props) {
       audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
       subtitleStreamIndex: keptSubtitle(),
       item: my.item,
-      isLiveTV: s.isLive,
       stereoUpmixEnabled: st.stereoUpmixEnabled,
     })
     if (gone || !info || !info.url) return false
     if (h264) my.forceHlsJs = true
     await restart(info, at, {})
     // The server's stream gets its own wait for a first frame.
-    if (s.isLive) my.recovery.tuned()
     return true
   }
   function showError(message) {
@@ -2862,7 +2492,6 @@ export default function Player(props) {
   }
   // Still Watching draws itself (StillWatchingDialog), and a channel that can't play says so in its card.
   function openDialog(kind) {
-    if (kind === 'lost') s.dialogTitle = $L('Failed to play {name}').replace('{name}', (my.item && my.item.Name) || '')
     s.panel = 'none'
     s.dialog = kind
     focusDefault()
@@ -2876,15 +2505,11 @@ export default function Player(props) {
       my.consecutive = 0
       if (id === 'stop') exit(true)
       else playAdjacent(my.next, 1, true)
-    } else if (kind === 'lost') {
-      if (id === 'retry') retryChannel()
-      else exit()
     }
   }
   async function exit(finished) {
     if (my.closing) return
     my.closing = true
-    my.recovery.abandon('the viewer left the player')
     await stopSession(finished)
     // Leaving a slideshow's own video leaves the slideshow too.
     if (props.slideshow) props.slideshow.onExit()
@@ -2895,12 +2520,10 @@ export default function Player(props) {
     if (!s.dialog) fn()
   }
 
-  // Every error on a live channel goes through liveFailed, which shows the failed card.
   createEffect(
     on(
       () => s.error,
       (v) => {
-        if (v && s.isLive) liveFailed()
         // A slideshow video that can't play moves on after a moment, so the slideshow never stalls on it.
         if (v && props.slideshow) {
           later(async () => {
@@ -2916,31 +2539,8 @@ export default function Player(props) {
   createEffect(on([() => s.cue, () => s.secCue], () => drawSubs(), { defer: true }))
   // A texture made from pixels isn't shared, so the line before goes once the view holds the next.
   createEffect(on(() => s.subTex, (now, before) => before && before !== now && before.destroy()))
-  // The Record button follows the controls and the airing program.
-  createEffect(
-    on(
-      () => s.osd,
-      (v) => {
-        if (s.isLive) recording().sync(v)
-      },
-      { defer: true }
-    )
-  )
-  createEffect(on(() => s.liveProgram, () => recording().sync(s.osd), { defer: true }))
-
   my.popups = createPopups()
   my.sleep = createSleepTimer(() => exit())
-  my.recovery = createLiveRecovery({
-    reResolve: (route) => reResolveLive(route),
-    reload: () => reloadLive(),
-    release: () => stopSession(),
-    onLost: () => liveFailed(),
-    onStatus: (st) => {
-      s.reconnecting = st ? $L('Reconnecting… ({attempt} of {total})').replace('{attempt}', st.attempt).replace('{total}', st.maxAttempts) : ''
-    },
-    isDirectPlay: () => playback.isDirectPlay(),
-    log: (message) => serverLogger.playback(message),
-  })
   my.reconnect = createStreamReconnect({
     reopen: () => reopenSiloAt(my.pos),
     onReconnecting: (onNow) => {
@@ -2962,21 +2562,12 @@ export default function Player(props) {
   const checkSiloToken = () => {
     if (!s.paused && !my.stopped && playback.siloStreamTokenRenewed()) my.serverSeek(posTicks())
   }
-  // A failed reconnect says closed too, so only an open socket closing counts.
-  let socketOpen = serverSocket.isConnected()
   const offs = [
-    serverSocket.onConnectionChange((open) => {
-      const session = playback.getCurrentSession()
-      // Emby keeps the stream until the session goes quiet, so only Jellyfin's is gone with the socket.
-      if (socketOpen && !open && session && session.liveStreamReported &&
-        (session.serverCredentials?.serverType || getServerType()) === 'jellyfin') my.droppedSession = session.playSessionId
-      socketOpen = open
-    }),
     engine.on('time', (t) => {
       onTime(t)
     }),
     engine.on('duration', (d) => {
-      if (d > 0 && isFinite(d) && !my.growing) s.dur = d
+      if (d > 0 && isFinite(d)) s.dur = d
     }),
     engine.on('playing', () => {
       // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
@@ -2985,11 +2576,8 @@ export default function Player(props) {
       s.loading = false
       s.paused = false
       s.buffering = false
-      my.recovery.setPaused(false)
-      my.recovery.update({ playing: true, buffering: false })
       my.reconnect.playing()
       bitmapSubs.setPaused(false, my.pos)
-      channelPlaying()
       engine.setMediaPlaybackState(false)
       // On webOS 3 the video wants the memory, so the pictures of the pages hidden under the player are freed
       // once it plays. They load again when they show.
@@ -2998,11 +2586,6 @@ export default function Player(props) {
         getRenderer().stage.txMemManager.cleanup(true)
       }
       if (my.stopped || !my.info) return
-      if (my.growStart != null) {
-        const at = my.growStart
-        my.growStart = null
-        if (Math.abs(engine.currentTime() - at) > 3) engine.seek(at)
-      }
       // A stop reported while the app was away starts the session over on the server.
       if (my.reReport) {
         my.reReport = false
@@ -3016,7 +2599,6 @@ export default function Player(props) {
       s.paused = true
       // A pause with a description to show puts the controls away so it comes up at once.
       if (s.pauseInfo && !my.held && s.osd && s.panel === 'none') hideOsd()
-      my.recovery.setPaused(true)
       my.reconnect.interrupted()
       bitmapSubs.setPaused(true, my.pos)
       engine.setMediaPlaybackState(true)
@@ -3040,7 +2622,6 @@ export default function Player(props) {
       if (endedId == null || String(endedId) !== String(s.itemId) || my.ending === endedId || my.closing) return
       my.ending = endedId
       my.reconnect.end()
-      my.recovery.abandon('the session ended on the server')
       await stopSession()
       if (gone || my.closing || String(endedId) !== String(s.itemId)) return
       my.closing = true
@@ -3051,7 +2632,6 @@ export default function Player(props) {
     }),
     engine.on('buffering', (b) => {
       s.buffering = b
-      my.recovery.update({ buffering: b })
       if (b) my.reconnect.interrupted()
     }),
     engine.on('ended', () => onEnded()),
@@ -3093,9 +2673,6 @@ export default function Player(props) {
   // DevTools reach the player through the active page.
   if (props.page) props.page.player = { s, my, refs, openPanel, closePanel, openDialog, showOsd, hideOsd, onOsdAction, focusDefault, selectAudio, selectSubtitle, engine }
 
-  // webOS, Fire TV and Xbox: the app going away pauses and reports a stop at once, since script freezes
-  // there and a kill while suspended runs nothing. Fire TV and Xbox leave the player as well. Coming back
-  // plays on if it was playing, and the first play starts the session over.
   function onHidden() {
     if (my.hidden) return
     my.hidden = true
@@ -3104,7 +2681,6 @@ export default function Player(props) {
     playback.reportBackgroundStop(posTicks())
     my.startReported = false
     my.reReport = true
-    if (leavesPlayerInBackground()) exit()
   }
   function onVisible() {
     if (!my.hidden) return
@@ -3136,11 +2712,6 @@ export default function Player(props) {
     if (gone) return
     setupLifecycle()
     every(checkSiloToken, SILO_RENEWAL_CHECK_MS)
-    // A paused live stream sends no time updates, but its rewind window keeps growing, so the
-    // rewind buttons can come up while it waits.
-    every(() => {
-      if (s.isLive && s.paused && !s.loading && !my.stopped) updateLiveWindow(my.pos)
-    }, 1000)
     // A route without a start position starts where the item was left.
     const given = props.startPositionTicks != null && props.startPositionTicks !== ''
     const ticks = props.resume === false ? 0 : given ? Number(props.startPositionTicks) || 0 : null
@@ -3159,10 +2730,7 @@ export default function Player(props) {
     store.navVisible = true
     my.sleep.clear()
     my.secGen++
-    my.recovery.abandon('the viewer left the player')
     if (!my.stopped) stopSession()
-    if (my.live) my.live.dispose()
-    if (my.rec) my.rec.dispose()
     disposeTextSource()
     if (s.subTex) s.subTex.destroy()
     if (my.offMedia) my.offMedia()
@@ -3260,26 +2828,24 @@ export default function Player(props) {
       onFastForward={() => {
         whenFree(() => {
           if (cinemaActive() && !MODALS[s.panel]) return skipTrailer()
-          if (!s.isLive || s.liveWindow) onOsdAction('forward')
+          onOsdAction('forward')
           showOsd()
         })
         return true
       }}
       onRewind={() => {
         whenFree(() => {
-          if (!s.isLive || s.liveWindow) onOsdAction('rewind')
+          onOsdAction('rewind')
           showOsd()
         })
         return true
       }}
       onChannelUp={() => {
-        if (s.isLive && (!MODALS[s.panel] || s.dialog === 'lost')) stepChannel(1)
-        else whenFree(() => stepChapterOrItem(1))
+        whenFree(() => stepChapterOrItem(1))
         return true
       }}
       onChannelDown={() => {
-        if (s.isLive && (!MODALS[s.panel] || s.dialog === 'lost')) stepChannel(-1)
-        else whenFree(() => stepChapterOrItem(-1))
+        whenFree(() => stepChapterOrItem(-1))
         return true
       }}
       onBack={() => {
@@ -3298,14 +2864,8 @@ export default function Player(props) {
         else exit()
         return true
       }}
-      // The remote's Subtitles, Audio and Record buttons open what their OSD buttons open and close it again,
-      // and Guide leaves for the guide on live TV.
       onKeyPress={(e) => {
         const shortcut = remoteShortcut(e)
-        if (shortcut === 'guide' && s.isLive) {
-          openGuide()
-          return true
-        }
         if (shortcut === 'subtitle' && s.panel === 'none' && !s.dialog && !props.slideshow && !cinemaActive() && settings.get('quickSubtitleToggle') === true) {
           if (!e.repeat) toggleSubtitlesQuick()
           return true
@@ -3315,7 +2875,6 @@ export default function Player(props) {
           activeModal: open,
           hasSubtitles: s.subCount > 0 || !!s.itemId,
           audioTrackCount: s.audioCount,
-          recordable: s.isLive && s.recordable,
         })
         if (act === 'close') closePanel()
         else if (act === 'open') onOsdAction(shortcut)
@@ -3345,7 +2904,6 @@ export default function Player(props) {
           progress={progress()}
           buffered={s.buffered}
           marks={osdMarks()}
-          live={osdLive()}
           buttons={osdBtns()}
           tp={s.osdTp}
           pos={shownPosition() * 1000}
@@ -3532,24 +3090,8 @@ export default function Player(props) {
       </view>
 
       <view>
-        <Show when={pageIs('channels')}>
-          <ChannelCarousel
-            ref={(n) => (refs.carousel = n)}
-            onCarouselSelect={onCarouselSelect}
-            onCarouselDismiss={() => closeCarousel(false)}
-            onCarouselControls={() => closeCarousel(true)}
-          />
-        </Show>
       </view>
-      <LiveFailedCard
-        ref={(n) => (refs.liveFailed = n)}
-        show={s.dialog === 'lost'}
-        message={s.dialogTitle}
-        onDialog={onDialog}
-        openCarousel={openCarousel}
-      />
       <StillWatchingDialog ref={(n) => (refs.still = n)} show={s.dialog === 'still'} onDialog={onDialog} />
-      <LiveRecordingDialog ref={(n) => (refs.record = n)} up={s.panel === 'record'} closePanel={closePanel} />
     </view>
   )
 }

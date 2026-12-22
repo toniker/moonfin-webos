@@ -42,9 +42,8 @@ export const supportsMediaPreview = (item, mode) => {
 // Tizen 3.0 and older, webOS 4 and older, and any set the viewer put in the low
 // performance mode. On webOS the version comes from the device profile, so until it's
 // known the answer is no rather than a guess.
-export const mediaPreviewAllowedOnDevice = ({platform, legacyTizen = false, webosVersion = null, performanceMode = 'auto'} = {}) => {
+export const mediaPreviewAllowedOnDevice = ({platform, webosVersion = null, performanceMode = 'auto'} = {}) => {
 	if (performanceMode === 'low') return false;
-	if (platform === 'tizen' && legacyTizen) return false;
 	if (platform === 'webos' && !(typeof webosVersion === 'number' && webosVersion >= 5)) return false;
 	return true;
 };
@@ -227,7 +226,6 @@ export const pickPreviewAudioIndex = (mediaSource, settings = {}, originalLangua
 // takes fMP4 outright.
 export const previewSegmentContainer = (platform, caps) => {
 	if (platform === 'webos') return caps?.nativeHlsFmp4 ? 'mp4' : 'ts';
-	if (platform === 'vega') return 'mp4';
 	return 'ts';
 };
 

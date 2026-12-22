@@ -17,7 +17,7 @@ export const MEDIA_BAR_KEYS = [
 const FOCUSED_CARD_KEYS = ratingRows('homeRows');
 
 const NAV_BUTTON_KEYS = [
-	'showShuffleButton', 'showGenresButton', 'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar',
+	'showGenresButton', 'showFavoritesButton', 'showLibrariesInToolbar',
 	'showLibrariesIndividually', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
 ];
 
@@ -64,11 +64,11 @@ const ROW_OPTION_KEYS = [
 // links stand in for the Rows, image type and Seasonal Row screens.
 const HOME_LOOK_KEYS = [
 	'homeRows', 'homeRowTypes', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
-	'displayRewatchRow', 'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
+	'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
 	'modernHomeRowsPadding', 'fullScreenRows', 'showPosterLabels', 'mediaTypeBadgeBehavior',
 	'hideHomeWatchProgress', 'hideHomeUnwatchedCount', 'nextUpMaxDays', 'recentlyReleasedSeriesType',
-	'rewatchSortBy', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections',
-	'sinceYouWatchedSource', 'sinceYouWatchedSourceType', 'sinceYouWatchedSourceItem', 'sinceYouWatchedIncludeWatched'
+
+
 ];
 
 // The screens and sections whose every tile keeps the stage on one look, with the scene it's

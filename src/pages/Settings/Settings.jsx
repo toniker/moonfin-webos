@@ -1194,7 +1194,6 @@ export default function Settings(props) {
             colH={COL_H}
             multiServer={ctx().hasMultipleServers}
             bg={theme().page}
-            hasLiveTv={ctx().hasLiveTv}
             onPickScene={setScene}
             onLeaveChips={onLeaveChips}
             onChipsUp={onChipsUp}

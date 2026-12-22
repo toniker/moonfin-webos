@@ -4,7 +4,6 @@
 
 import connectionPool from './connectionPool';
 import {COPIES_KEY, indexCopies, joinIndexedCopies, titleMatchKeys} from '../utils/mergedCopies';
-import {isLegacyTizen, isLegacyWebOS} from '../platform';
 
 const PAGE_SIZE = 1000;
 // A stop for a server that ignores StartIndex and sends the same page every time.
@@ -19,7 +18,7 @@ const sourceReads = new Map();
 
 // Whether this TV can read every title of every server to find a card's copies. webOS 4 and older and Tizen 3.0 and
 // older only do it for a change made to every copy.
-export const readsEveryTitle = () => !isLegacyWebOS() && !isLegacyTizen();
+export const readsEveryTitle = () => true;
 
 const fresh = (kept) => kept && Date.now() - kept.at < TITLE_READ_TTL_MS;
 

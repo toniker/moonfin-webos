@@ -1,5 +1,4 @@
 import { createSignal, onCleanup, onMount } from 'solid-js'
-import { isVega } from '../../platform.js'
 import { theme } from '../theme.js'
 
 // The sign-in spinner: a quarter ring turning once a second. `thick` picks the ring's thickness
@@ -7,7 +6,7 @@ import { theme } from '../theme.js'
 // while it can't be seen, so a hidden one never keeps the app drawing.
 // On Fire TV a smooth turn redraws the whole screen every frame, which slows focus moves on the stick, so the ring
 // steps an eighth of a turn at a time there.
-const STEPS = isVega() ? 8 : 1
+const STEPS = 1
 
 export default function Ring(props) {
   const [turns, setTurns] = createSignal(0)

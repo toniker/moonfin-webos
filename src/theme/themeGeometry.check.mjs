@@ -22,15 +22,18 @@ const settings = await import('../state/settings.js')
 const { theme, navSurfaceFill, navSurfacePanel } = await import('../ui/theme.js')
 const text = await import('../ui/text.js')
 const { FONTS, fontOnDemand, rendererFonts, themeFonts } = await import('../ui/fonts.js')
-const { builtInFocusColor, registerStoreTheme, resolveThemeById } = await import('./themeRegistry.js')
+const { builtInFocusColor, setPreviewTheme, resolveThemeById } = await import('./themeRegistry.js')
 const { parseThemeSpec } = await import('./themeSpec.js')
 const { homeLook } = await import('../ui/components/home/look.js')
 const { getAccentColorOptions } = await import('../pages/Settings/settingsOptions.js')
 const { alphaHex } = await import('../ui/themeColor.js')
 const { previewPalette } = await import('../ui/components/previews/palette.js')
 
+const fixtures = new Map()
+const registerFixture = (spec) => fixtures.set(spec.id, spec)
 const use = (id, extra) => {
-  settings.update({ visualTheme: 'moonfin', customThemeId: id, focusBorderColor: '', navbarColor: 'gray', navbarOpacity: 50, cardFocusZoom: true, ...extra })
+  setPreviewTheme(fixtures.get(id))
+  settings.update({ visualTheme: id, focusBorderColor: '', navbarColor: 'gray', navbarOpacity: 50, cardFocusZoom: true, ...extra })
   return theme()
 }
 const BUILT_INS = ['moonfin', 'neon_pulse', 'glass', '8bit_hero']
@@ -127,7 +130,7 @@ assert.equal(text.uiFont('regular'), 'eightbit')
 const MOONFIN = resolveThemeById('moonfin')
 const community = (id, extra, borders) => {
   const spec = parseThemeSpec(JSON.parse(JSON.stringify({ ...MOONFIN, id, displayName: id, ...extra, borders: { ...MOONFIN.borders, ...borders } })))
-  registerStoreTheme(spec)
+  registerFixture(spec)
   return spec
 }
 
@@ -250,7 +253,7 @@ assert.equal(text.uiFont('bold'), 'roboto-bold')
 
 // Neon Pulse but purple, with a glass nav and a glowing card focus.
 const NEON = resolveThemeById('neon_pulse')
-registerStoreTheme(
+registerFixture(
   parseThemeSpec(
     JSON.parse(
       JSON.stringify({

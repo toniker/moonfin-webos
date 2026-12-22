@@ -1,5 +1,4 @@
 import $L from '../services/i18n.js';
-import {isVega, isXbox} from '../platform';
 import {lower} from './mediaStreamFacts';
 import {transcodeTargetBitrate} from './playbackInfo';
 
@@ -275,7 +274,7 @@ const formatDirectPlayReason = (detail, settings = {}, transcodeTarget = 0) => {
 		return {
 			description: $L('Audio codec ({codec}) is not supported directly.').replace('{codec}', codec),
 			// Neither Fire TV nor Xbox has a passthrough setting that would let this codec play.
-			hint: !isVega() && !isXbox() && (passthrough === 'disabled' || passthrough === 'auto')
+			hint: (passthrough === 'disabled' || passthrough === 'auto')
 				? $L('Tip: If your audio receiver or soundbar supports {codec}, enable Audio Passthrough in Audio Preferences.').replace('{codec}', codec)
 				: null
 		};

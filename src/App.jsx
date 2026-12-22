@@ -32,9 +32,7 @@ import { releaseVideos, startLifecycle } from './state/shell/lifecycle.js'
 import { dismissUpdate, scheduleUpdateCheck } from './state/shell/update.js'
 import { requestExit } from './state/shell/exit.js'
 import { checkSeerr, seerrState } from './state/seerr.js'
-import { configureIncomplete } from './ui/components/livetv/incompleteSetup.js'
 import { theme } from './ui/theme.js'
-import { getPlatform, isVega } from './platform.js'
 import { activateApp, exitApp } from './utils/appLifecycle.js'
 import { setupPlatformLifecycle } from './services/video.js'
 import { recheckAccess } from './state/shell/access.js'
@@ -50,18 +48,17 @@ import { detailSettingsStyle } from './state/themeTrees.js'
 
 // Home's first frame needs none of these, and they were a quarter of the code a TV compiled before it.
 // Each loads when it's first opened, or in the background once Home has shown (preloadNext).
-const ShuffleOverlay = lazy(() => import('./ui/components/library/ShuffleOverlay.jsx'))
 const AccountMenu = lazy(() => import('./ui/components/shell/AccountMenu.jsx'))
 const AvatarPicker = lazy(() => import('./ui/components/shell/AvatarPicker.jsx'))
 const ServerMessages = lazy(() => import('./ui/components/shell/ServerMessages.jsx'))
 const UpdateNotification = lazy(() => import('./ui/components/shell/UpdateNotification.jsx'))
 const Screensaver = lazy(() => import('./ui/components/shell/Screensaver.jsx'))
-const PRELOADS = [Details, DetailModals, AccountMenu, ShuffleOverlay, ServerMessages, AvatarPicker, UpdateNotification, Screensaver]
+const PRELOADS = [Details, DetailModals, AccountMenu, ServerMessages, AvatarPicker, UpdateNotification, Screensaver]
 
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
 // The page behind the canvas is painted in the theme's background, which shows wherever the canvas
-// is clear. The Tizen player clears it, since AVPlay draws under the whole page.
+// is clear.
 const cssColor = (c) => {
   const ch = (i) => parseInt(c.slice(i, i + 2), 16)
   return `rgba(${ch(1)}, ${ch(3)}, ${ch(5)}, ${(c.length > 7 ? ch(7) : 255) / 255})`
@@ -74,7 +71,7 @@ const paintPage = (css) => {
 // The screens before Home, which draw no nav bar and never get the screensaver.
 const GATE_ROUTES = ['/', '/login', '/pin', '/setup']
 const NO_NAV =
-  /^\/(library|genre|genres|favorites|livetv|recordings|player|trailer|seerr\/browse)(\/|$)/
+  /^\/(library|genre|genres|favorites|player|trailer|seerr\/browse)(\/|$)/
 // While Time's up shows, Back and the arrows reach nothing behind it.
 const SWALLOW = { 8: 1, 27: 1, 461: 1, 10009: 1, 37: 1, 38: 1, 39: 1, 40: 1 }
 // The screensaver stays built through its 1s fade out.
@@ -107,11 +104,11 @@ const Shell = (props) => {
     const t = theme()
     const playing = routePath().indexOf('/player') === 0
     // The bars around the picture are black, whatever the theme.
-    if (playing) return getPlatform() === 'tizen' ? 'transparent' : '#000'
+    if (playing) return '#000'
     return cssColor(t.background)
   })
   createEffect(on(pageBackground, paintPage))
-  const seasonalOn = () => overlay() !== 'shuffle' && !shell.saver && routePath() === '/home'
+  const seasonalOn = () => !shell.saver && routePath() === '/home'
   let saverTimer = null
   createEffect(
     on(
@@ -179,9 +176,6 @@ const Shell = (props) => {
     },
     openMessages(nav = true) {
       openOverlay('messages', nav)
-    },
-    openShuffle() {
-      if (store.authenticated) openOverlay('shuffle', 'shuffle')
     },
     maybeUpdate() {
       if (!shell.update || overlay() || shell.timesUp || !store.authenticated || GATE_ROUTES.indexOf(routePath()) >= 0) return false
@@ -380,11 +374,9 @@ const Shell = (props) => {
     },
   })
 
-  // The incomplete recordings service keeps in step with the plugin's ping, the Moonfin plugin
-  // setting and the signed in user.
   createEffect(
     on([() => store.user, settings.all], () => {
-      checkSeerr().then(() => configureIncomplete(untrack(() => store.user)))
+      checkSeerr()
     }),
   )
   const updateGate = createMemo(() => store.authenticated && settings.get('updateNotificationsEnabled') !== false)
@@ -468,8 +460,6 @@ const Shell = (props) => {
     router.to('/')
   })
   onCleanup(() => window.removeEventListener('keydown', onKey, true))
-  // webOS holds an app relaunched with handlesRelaunch in the background until it activates, and the
-  // Xbox and Vega hosts send their remotes' keys and network changes through the same setup.
   // shortcut: a sign-in PIN isn't asked for again on relaunch. Add it with the PIN gate.
   onCleanup(
     setupPlatformLifecycle(() => {
@@ -553,30 +543,6 @@ const Shell = (props) => {
         </Show>
       </view>
       <view>
-        <Show when={overlay() === 'shuffle'}>
-          <ShuffleOverlay
-            ref={keep('shuffle')}
-            onClose={(opened) => {
-              // A card it opened took the viewer to a page that takes focus itself. The page under it
-              // gives focus back to Surprise me when the viewer comes back to it.
-              if (opened) {
-                toNav = false
-                if (navPage) navPage.navEntry = navEntry
-              }
-              closeOverlay()
-            }}
-          />
-        </Show>
-      </view>
-      {/* Amazon's review presses Back until the launcher shows, so on Fire TV Back in the exit dialog
-          exits. Everywhere else it cancels. */}
-      <view
-        onCaptureBack={() => {
-          if (!isVega()) return false
-          app.onDialog('exit')
-          return true
-        }}
-      >
         <Show when={overlay() === 'exit'}>
           <Dialog
             ref={(n) => (exitRef = refs.exit = n)}

@@ -93,17 +93,6 @@ const test = async (name, fn) => {
   }
 }
 
-await test('Startup hydrates the pinned server without switching accounts or contacting it', async () => {
-  const ids = await seed()
-  await msm.setActiveServer(ids.other, 'main')
-  const settings = { customThemeId: 'community', autoLoginBehavior: 'currentUser', autoLoginServerId: ids.jf, autoLoginUserId: 'jf' }
-  await auth.hydrateStartupThemes(settings)
-  assert.equal(globalThis.__hydrated, JELLYFIN)
-  assert.equal((await msm.getActiveServer()).userId, 'main')
-  globalThis.__hydrated = null
-  await auth.hydrateStartupThemes({ ...settings, alwaysAuthenticate: true })
-  assert.equal(globalThis.__hydrated, null)
-})
 
 await test('Giving up a sign-in on another server puts the api back on the signed-in one', async () => {
   const ids = await seed()

@@ -133,18 +133,6 @@ const fileSize = (bytes) => {
 
 const fileName = (source) => (source.Path ? source.Path.split(/[\\/]/).pop() : null) || source.Name || null;
 
-// PCM from the Xbox console player means it decoded the track into the channels it names, and a
-// bitstream format means the codec went on to the receiver as it is.
-const audioOutputName = (output, codecName, channels) => {
-	const format = output?.format || '';
-	const formatChannels = number((/(\d+) ch\b/i.exec(format) || [])[1]);
-	if (/^pcm\b/i.test(format)) {
-		const layout = channelLayout(formatChannels || channels);
-		return layout ? fill($L('Decoded ({channels})'), {channels: layout}) : null;
-	}
-	if (codecName && /^(truehd|dts|e-?ac-?3|ac-?3|dolby)/i.test(format)) return fill($L('Passthrough ({codec})'), {codec: codecName});
-	return null;
-};
 
 // The server's IsInterlaced flag, left out where it says nothing.
 const scanName = (stream) => {
@@ -273,12 +261,8 @@ export const buildPlaybackInfo = ({
 	selectedSubtitleIndex,
 	maxBitrate,
 	transcodeForced,
-	isLiveTV,
 	item,
 	liveProgram,
-	isTizen,
-	hostAudioOutput,
-	hostDisplay,
 	droppedFrames,
 	transcodingInfo
 }) => {
@@ -331,7 +315,6 @@ export const buildPlaybackInfo = ({
 	const bitrateOnly = !transcodeForced && reasons.length > 0 && reasons.every((reason) => BITRATE_REASONS.indexOf(lower(reason)) !== -1);
 	let note = null;
 	if (method === 'DirectPlay') note = $L('Playing the original file as is.');
-	else if (method === 'DirectStream' && isLiveTV) note = $L('The server is relaying the channel without converting it.');
 	else if (method === 'DirectStream') note = $L('The server is repackaging the file without converting it.');
 	else if (transcoding && videoConverted && audioConverted) {
 		note = bitrateOnly
@@ -375,8 +358,6 @@ export const buildPlaybackInfo = ({
 		: deliveredText || sourceText;
 
 	const playbackRows = [
-		isLiveTV && {label: $L('Channel'), value: [item?.ChannelNumber || item?.Number, item?.Name].filter(Boolean).join(' ')},
-		isLiveTV && {label: $L('Program'), value: liveProgram?.Name},
 		{label: $L('Play Method'), value: methodName, bold: true},
 		note && {note},
 		{label: $L('Why'), value: why.join('\n')},
@@ -388,11 +369,7 @@ export const buildPlaybackInfo = ({
 	if (videoStream) {
 		const {Width: width, Height: height} = videoStream;
 		const sourceHdr = hdrName(videoStream, true);
-		// The Xbox console player shows Dolby Vision only once the host has the display in that mode,
-		// and otherwise the base picture under it.
-		const showsDolbyVision = capabilities.nativePlayer
-			? hostDisplay?.ok === true && hostDisplay.hdr === 'dolbyvision'
-			: capabilities.dolbyVision !== false;
+			const showsDolbyVision = capabilities.dolbyVision !== false;
 		const shownHdr = hdrName(videoStream, videoConverted || showsDolbyVision);
 		const outWidth = info?.Width;
 		const outHeight = info?.Height;
@@ -435,14 +412,6 @@ export const buildPlaybackInfo = ({
 				label: $L('Channels'),
 				value: deliveredChannels ? convertedFrom(audioChannelsName(deliveredChannels), channelLayout(sourceChannels)) : audioChannelsName(sourceChannels)
 			},
-			{
-				label: $L('Output'),
-				value: audioOutputName(
-					hostAudioOutput,
-					audioCodecName(playedCodec, audioOut ? null : audioStream.Profile),
-					deliveredChannels || sourceChannels
-				)
-			}
 		];
 	}
 
@@ -460,17 +429,16 @@ export const buildPlaybackInfo = ({
 		];
 	}
 
-	const fileRows = isLiveTV ? [] : [
+	const fileRows = [
 		{label: $L('Name'), value: fileName(source)},
 		{label: $L('Container'), value: container},
 		{label: $L('Size'), value: fileSize(source.Size)}
 	];
 
 	const model = capabilities.modelName && capabilities.modelName !== 'Unknown' ? capabilities.modelName : null;
-	const os = capabilities.tizenVersionDisplay || capabilities.webosVersionDisplay ||
-		capabilities.vegaVersionDisplay || capabilities.xboxVersionDisplay || capabilities.rokuVersionDisplay;
+	const os = capabilities.webosVersionDisplay;
 	let player = null;
-	if (session) player = isTizen ? $L('AVPlay (Native)') : capabilities.nativePlayer ? $L('Console Video Player') : $L('HTML5 video');
+	if (session) player = $L('HTML5 video');
 	const technicalRows = [
 		{label: $L('Player'), value: player},
 		{label: $L('Device'), value: [model, os].filter(Boolean).join(', ')},

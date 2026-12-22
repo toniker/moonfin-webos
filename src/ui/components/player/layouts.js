@@ -3,7 +3,7 @@
 import $L from '../../../services/i18n.js'
 import { fontFor } from '../../text.js'
 import { watchedPercent } from '../../../utils/episodeBrowser.js'
-import { COMPACT_PILL_H, lineCount, textWidth } from './look.js'
+import { lineCount, textWidth } from './look.js'
 import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
@@ -96,22 +96,14 @@ export const episodeLine = (ep) => {
 }
 
 // One row per episode, at the height its title and description wrap to (a 14 gap between rows).
-// pillsFor(ep) gives an episode's compact anime pills ({ key, w, ... }), which sit 8 under the title, 8 apart.
-export const episodeRows = (episodes, playingId, { thumb, hideOverview, pillsFor }) => {
+export const episodeRows = (episodes, playingId, { thumb, hideOverview }) => {
   let y = 0
   return episodes.map((ep, idx) => {
     const title = ep.Name || ''
     const overview = hideOverview ? '' : ep.Overview || ''
     const titleLines = Math.max(1, lineCount(title, 30, 'bold', EB.BODY_W))
     const overviewLines = Math.min(3, lineCount(overview, 22, 'regular', EB.BODY_W))
-    let px = 0
-    const pills = (pillsFor ? pillsFor(ep) : []).map((pl) => {
-      const it = { ...pl, x: px }
-      px += pl.w + 8
-      return it
-    })
-    const pillsH = pills.length ? 8 + COMPACT_PILL_H : 0
-    const body = 4 + 22 * 1.17 + 6 + titleLines * 36 + pillsH + (overview ? 10 + overviewLines * 22 * 1.35 : 0)
+    const body = 4 + 22 * 1.17 + 6 + titleLines * 36 + (overview ? 10 + overviewLines * 22 * 1.35 : 0)
     const h = Math.max(EB.THUMB_H, body) + 34
     const row = {
       idx,
@@ -122,9 +114,7 @@ export const episodeRows = (episodes, playingId, { thumb, hideOverview, pillsFor
       line: episodeLine(ep),
       title,
       titleFont: fontFor(title, 'bold'),
-      titleH: titleLines * 36 + pillsH,
-      pillsY: 51.74 + titleLines * 36 + 8,
-      pills,
+      titleH: titleLines * 36,
       overview,
       overviewFont: fontFor(overview),
       thumb: thumb(ep),

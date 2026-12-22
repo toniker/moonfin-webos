@@ -6,8 +6,6 @@
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
-import { canKeepAsComplete } from '../../../services/incompleteRecordings.js'
-import { ownersSupported } from '../../../services/recordingOwners.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
 import { DEFAULT_HOME_ROWS } from '../../../utils/homeLayout.js'
 import { ratingKey } from '../../../utils/ratingSources.js'
@@ -222,15 +220,7 @@ const openHomeRows = (page, view) => {
   view.loading = true
   view.groups = {}
   view.limit = ROW_RENDER_STEP
-  view.liveTv = true
   view.sections = []
-  api
-    .getLiveTvChannels(0, 1)
-    .then((result) => {
-      view.liveTv = ((result && result.Items) || []).length > 0
-      page.refresh()
-    })
-    .catch(() => {})
   // A failed slider read leaves the slider rows alone, rather than reading as Seerr having none.
   // Silo's own sections, read once per open, name its rows in the app's language.
   Promise.all([
@@ -333,7 +323,7 @@ const allRowsEntries = (page) => {
   return out
 }
 
-const homeRowsVisible = (page, view, row, others) => isHomeRowVisibleByGates(row, settings.all(), view.liveTv, getServerUrl(), page.ctx.seerr.pluginInfo, others)
+const homeRowsVisible = (page, view, row, others) => isHomeRowVisibleByGates(row, settings.all(), getServerUrl(), page.ctx.seerr.pluginInfo, others)
 
 SCREENS.homeRows = {
   clean: true,
@@ -486,7 +476,6 @@ const LAYOUT_ICONS = {
     trailer: 'movie_outlined', watched: 'check_circle_outline', favorite: 'favorite_border',
     personalRating: 'star_outline', goToSeries: 'tv', playlist: 'playlist_add', collection: 'library_add', deleteFiles: 'delete_outline',
     artwork: 'image', seerrWatchlist: 'bookmark_border', seerrReportIssue: 'report_problem_outlined', seerrManage: 'rule',
-    keepAsComplete: 'task_alt', addToMyRecordings: 'bookmark_border', admin: 'settings',
   },
   osd: {
     favorite: 'favorite_border', chapters: 'bookmark_outline_rounded', episodes: 'video_library_outlined', subtitles: 'subtitles_outlined',
@@ -506,15 +495,11 @@ const LAYOUT_DESCRIPTIONS = {
 }
 
 // The details row, the player controls and the metadata row differ only in their keys and catalog.
-// Keep as Complete is only offered when the server has Live TV and its recordings can be managed,
-// Add to My Recordings when it has Live TV and the plugin keeps recording owners, and Server when
 // merged libraries put several servers' copies of a title on one card.
 const layoutKeys = (kind, ctx) => {
   if (kind === 'osd') return { catalog: OSD_BUTTONS, orderKey: OSD_ORDER_KEY, hiddenKey: OSD_HIDDEN_KEY }
   if (kind === 'metadata') return { catalog: DETAIL_METADATA, orderKey: DETAIL_METADATA_ORDER_KEY, hiddenKey: DETAIL_METADATA_HIDDEN_KEY }
   const offered = {
-    keepAsComplete: canKeepAsComplete() && ctx.hasLiveTv,
-    addToMyRecordings: ownersSupported() && ctx.hasLiveTv,
     server: mergesLibraries(settings.all(), ctx.hasMultipleServers),
   }
   const catalog = DETAIL_BUTTONS.filter((item) => offered[item.id] !== false)

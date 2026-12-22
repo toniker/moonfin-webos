@@ -53,7 +53,7 @@ export const homeRowSpacing = (settings) => {
 // A Carousel row is a Modern row with the focused title's panel under its cards. Music rows, My
 // Media and the Live TV tiles keep plain Modern cards, and Studios stays Classic in every style.
 export const isCarouselRow = (row, settings) => settings.homeRowsStyle === 'carousel' &&
-	row.id !== 'studios' && row.type !== 'square' && !row.isLibraryRow && !row.isLiveTvRow;
+	row.id !== 'studios' && row.type !== 'square' && !row.isLibraryRow;
 
 // The fade in the panel's own color, the same array per color since the baked image is cached by it.
 const panelScrims = new Map();

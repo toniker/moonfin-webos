@@ -24,8 +24,6 @@ const Player = lazy(() => import('./pages/Player/Player.jsx'))
 const SeerrDiscover = lazy(() => import('./pages/Seerr/Discover.jsx'))
 const SeerrRequests = lazy(() => import('./pages/Seerr/Requests.jsx'))
 const SeerrBrowse = lazy(() => import('./pages/Seerr/Browse.jsx'))
-const LiveTV = lazy(() => import('./pages/LiveTV/LiveTV.jsx'))
-const Recordings = lazy(() => import('./pages/LiveTV/Recordings.jsx'))
 const Calendar = lazy(() => import('./pages/Media/Calendar.jsx'))
 const CalendarMonth = lazy(() => import('./pages/Media/CalendarMonth.jsx'))
 const Settings = lazy(() => import('./pages/Settings/Settings.jsx'))
@@ -54,8 +52,6 @@ defineRoutes([
   { path: '/seerr/browse/:kind/:mediatype/:itemid', component: SeerrBrowse, keepAlive: true },
   { path: '/settings', component: Settings },
   { path: '/player/:id', component: Player },
-  { path: '/livetv', component: LiveTV, keepAlive: true },
-  { path: '/recordings', component: Recordings, keepAlive: true },
   { path: '/calendar/month', component: CalendarMonth, keepAlive: true },
   { path: '/calendar', component: Calendar, keepAlive: true },
 ])

@@ -3,9 +3,6 @@
 import $L from '../../../services/i18n.js'
 import { toCard } from '../../../ui/models.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { markerPills } from '../../../ui/components/player/animePills.js'
-import { markerForEpisode } from '../../../services/animeMarkersApi.js'
-import { incompleteRecordingFor } from '../../../services/incompleteRecordings.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
@@ -148,7 +145,7 @@ const reviewCells = (reviews) => reviews.map((r, i) => {
 
 // The episodes of the season, a row each: the still, its number and name, the runtime and two lines
 // of overview, the current episode ringed.
-const episodeCells = (episodes, current, s, width, animeSeries) => {
+const episodeCells = (episodes, current, s, width) => {
   const rowW = Math.min(1600, width)
   const bodyW = rowW - 24 - 260 - 24
   let y = 0
@@ -157,18 +154,8 @@ const episodeCells = (episodes, current, s, width, animeSeries) => {
     const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
     const overview = ep.Overview && !hidesMediaDescription(ep, s) ? ep.Overview : ''
     const ovLines = overview ? wrapLines(overview, 20, 'regular', bodyW, 2).length : 0
-    // The anime marker pills sit between the runtime and the overview and take their 8px gap even
-    // when there are none. They're the large size: 19px at 1.5 with 3px and a 1px border above and below.
-    const pills = markerPills(markerForEpisode(animeSeries, ep.Id), null, false, true)
-    let x = 0
-    pills.forEach((p) => {
-      p.x = x
-      x += p.w + 8
-    })
-    const pillsH = pills.length ? 36.5 : 0
     let bodyH = 6 + 33
     if (runtime) bodyH += 8 + 33
-    bodyH += 8 + pillsH
     if (ovLines) bodyH += 8 + ovLines * 28
     // The still's own shape sets the row's height when it's taller than the text beside it.
     const seriesArt = s.detailUseSeriesThumbnails ? seriesThumbUrl(srv(ep), ep, STILL) : null
@@ -179,8 +166,7 @@ const episodeCells = (episodes, current, s, width, animeSeries) => {
       k: `e${i}-${ep.Id}`, kind: 'episode', idx: i, x: 0, y, w: rowW, h, row: i, thumbH,
       thumb: seriesArt || own,
       name, nameFont: fontFor(name, 'bold'), runtime, overview, overviewFont: fontFor(overview), bodyW,
-      ovY: 12 + 6 + 33 + (runtime ? 8 + 33 : 0) + 8 + pillsH + 8, ovLines, pills, incomplete: Boolean(incompleteRecordingFor(ep.Id)),
-      incompleteX: 296 + (runtime ? textWidth(runtime, 20) + 10 : 0), incompleteY: runtime ? 12 + 6 + 33 + 8 + 5 : 12 + 6 + 5, pillsY: 12 + 6 + 33 + (runtime ? 8 + 33 : 0) + 8,
+      ovY: 12 + 6 + 33 + (runtime ? 8 + 33 : 0) + 8, ovLines, pills: [],
       played: !!(ep.UserData && ep.UserData.Played), progress: Math.min(100, (ep.UserData && ep.UserData.PlayedPercentage) || 0) / 100,
       current: !!(current && current.Id === ep.Id), item: ep,
     }
@@ -236,7 +222,7 @@ export const layoutTab = (id, d) => {
       break
     }
     case 'episodes': {
-      const cells = episodeCells(d.episodes, d.item.Type === 'Episode' ? d.item : null, d.settings, width, d.animeSeries)
+      const cells = episodeCells(d.episodes, d.item.Type === 'Episode' ? d.item : null, d.settings, width)
       out.kind = 'list'
       put(cells, cells.length ? cells[cells.length - 1].y + cells[cells.length - 1].h : 0)
       break
@@ -259,7 +245,7 @@ export const layoutTab = (id, d) => {
         })
         y += 49 + 6
         if (!shown) return
-        const rows = episodeCells(eps, d.nextUp, d.settings, width - 18, d.animeSeries)
+        const rows = episodeCells(eps, d.nextUp, d.settings, width - 18)
         rows.forEach((c) => {
           c.idx = c.row = cells.length
           c.x = 18

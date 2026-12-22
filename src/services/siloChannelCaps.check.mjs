@@ -65,11 +65,7 @@ assert.deepEqual(caps({ ...oldTizen, TranscodingProfiles: [{ ...ts, VideoCodec: 
 // Transcode audio set to AAC takes AAC out of direct play and HLS alike, and HLS doesn't get it back.
 const noAac = { ...profile, DirectPlayProfiles: [{ ...profile.DirectPlayProfiles[0], AudioCodec: 'ac3,eac3' }], TranscodingProfiles: [{ ...ts, AudioCodec: 'eac3,ac3' }] }
 assert.deepEqual(caps(noAac).hls.audio_decode_codecs, ['eac3', 'ac3'])
-// Tizen asks for HLS copies in MPEG-TS when Silo offers it, and so does webOS when its profile asks for TS HLS only
-// (webOS before 5); webOS with fMP4 HLS and a server without the feature don't.
 const hlsFeatures = (platform, features, p = profile) => siloCapabilitiesFromDeviceProfile(p, siloTraitsFor(platform), features).deliveries.hls.features
-assert.deepEqual(hlsFeatures('tizen', ['hls_copy_mpegts_v1']), ['hls_copy_mpegts_v1'])
-assert.deepEqual(hlsFeatures('tizen', []), [])
 assert.deepEqual(hlsFeatures('webos', ['hls_copy_mpegts_v1']), ['native_hls_playback_v1', 'hls_copy_mpegts_v1'])
 assert.deepEqual(hlsFeatures('webos', []), ['native_hls_playback_v1'])
 const webosFmp4 = { ...profile, TranscodingProfiles: [{ ...profile.TranscodingProfiles[0], Container: 'mp4' }] }

@@ -58,7 +58,7 @@ server = { notifyOnNewMedia: true, notifyOnRecordings: false, newMediaScope: 'wa
 await P.syncNotificationPrefs(S, 't', 'u4', true)
 const taken = await P.loadNotificationPrefs(S, 'u4')
 assert.equal(taken.notifyOnNewMedia, true)
-assert.equal(taken.notifyOnRecordings, false)
+assert.equal(taken.notifyOnRecordings, undefined)
 assert.deepEqual(taken.newMediaLibraryIds, ['abc'])
 assert.equal('quietHoursEnabled' in taken, false)
 

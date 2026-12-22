@@ -13,7 +13,7 @@ import { borrowedBackdropUrl } from '../detailsBackdropCycle.js'
 import { ratingsRow } from '../modern/hero.js'
 import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, layoutMetadata, list, metadataCells, overviewH, poster, rect, seasonMetaLine, text } from './layout.js'
 import { classicActions } from './actions.js'
-import { castRow, compactAnimePills, mediaRowFor, scrollRowFor, similarRow, thumbEntries } from './sections.js'
+import { castRow, mediaRowFor, scrollRowFor, similarRow, thumbEntries } from './sections.js'
 import { theme } from '../../../ui/theme.js'
 import { episodeNumberText } from '../../../utils/episodeLabel.js'
 import { ROW_GAP } from '../rowSpacing.js'
@@ -120,13 +120,10 @@ export const paintSeason = (comp, d) => {
     const overview = ep.Overview && !hidesMediaDescription(ep, d.settings) ? ep.Overview : ''
     const ud = ep.UserData || {}
     const runW = runtime ? textWidth(runtime, 16) : 0
-    // The runtime runs right-aligned at the card's edge, then the compact anime markers 10px on, so it
-    // lines up from one card to the next.
-    const anime = compactAnimePills(d.anime && d.anime.series, ep)
     const num = `${$L('Episode')} ${episodeNumberText(ep) || '?'}`.toUpperCase()
     const textW = d.contentW - 2 - 340 - 40
     const right = d.contentW - 20
-    const metaRight = right - (anime.w ? anime.w + 10 : 0)
+    const metaRight = right
     rows.push({
       k: `sep${i}-${ep.Id}`, kind: 'seasonEp', title: '', x: d.left, y, h, cardsY: 0, clipX: 0, clipW: d.contentW, mode: 'none', entry: 0, container: false,
       cells: [{
@@ -135,7 +132,6 @@ export const paintSeason = (comp, d) => {
         overview, overviewFont: fontFor(overview), textW,
         runtime, runX: metaRight - runW,
         progress: Math.min(100, ud.PlayedPercentage || 0) / 100, played: !!ud.Played, fav: !!ud.IsFavorite,
-        pills: anime.pills, pillsX: right - anime.w, pillsY: 19 - 23.5 / 2,
       }],
     })
     y += h + 12

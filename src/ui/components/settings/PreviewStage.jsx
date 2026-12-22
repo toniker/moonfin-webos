@@ -44,7 +44,7 @@ export default function PreviewStage(props) {
         <view>
           <Switch>
             <Match when={kind() === 'home' || kind() === 'navbar' || kind() === 'rows'}>
-              <HomePreview s={s()} items={items()} pick={p()} homeRows={rows()} hasLiveTv={props.hasLiveTv} />
+              <HomePreview s={s()} items={items()} pick={p()} homeRows={rows()} />
             </Match>
             <Match when={kind() === 'mediaBar'}>
               <MediaBarPreview s={s()} t={t()} items={items()} mode={p().mode} homeRows={rows()} focusKey={p().focusKey} />
@@ -59,7 +59,7 @@ export default function PreviewStage(props) {
               <KeyboardPreview s={s()} t={t()} items={items()} />
             </Match>
             <Match when={kind() === 'calendar' || kind() === 'library'}>
-              <ScreenPreview s={s()} t={t()} items={items()} pick={p()} library={props.library} hasLiveTv={props.hasLiveTv} />
+              <ScreenPreview s={s()} t={t()} items={items()} pick={p()} library={props.library} />
             </Match>
           </Switch>
         </view>

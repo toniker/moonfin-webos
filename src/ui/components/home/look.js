@@ -44,9 +44,9 @@ export const homeLook = (s) => {
     hideProgress: s.hideHomeWatchProgress === true,
     hideCount: s.hideHomeUnwatchedCount === true,
     hideOverview: s.hideHomeMediaDescription === true,
-    modernTitleSize: platform === 'webos' ? 29 : platform === 'tizen' ? 26 : 28,
-    modernItemsBottom: platform === 'tizen' ? 20 : 24,
-    modernCardTitle: platform === 'tizen' ? 22 : 24,
+    modernTitleSize: 29,
+    modernItemsBottom: 24,
+    modernCardTitle: 24,
     // On webOS a modern card's art rounds 2px more than the theme says.
     modernRadius: t.cardRadius + (platform === 'webos' ? 2 : 0),
     classicRadius: t.cardRadius,

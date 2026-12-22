@@ -3,7 +3,6 @@ import $L from '../services/i18n.js'
 import * as jellyfinApi from '../services/jellyfinApi.js'
 import * as multiServerManager from '../services/multiServerManager.js'
 import { initStorage, getFromStorage, saveToStorage, removeFromStorage } from '../services/storage.js'
-import { clearAnimeMarkerCache } from '../services/animeMarkersApi.js'
 import { clearPosterBadges } from '../services/posterBadgesApi.js'
 import { resetLibraryScope } from '../services/libraryScope.js'
 import { clearMergedTitleReads } from '../services/mergedTitleReads.js'
@@ -19,7 +18,6 @@ import { getStore } from './store.js'
 import { stopAccess } from './shell/access.js'
 import { router } from '../app/router.js'
 import { flushSettingsPush } from './settingsSync.js'
-import { hydrateServerThemes } from './serverThemes.js'
 
 let stopSession = null
 
@@ -74,7 +72,6 @@ const startSession = () => {
 // These hold one account's answers, and some are keyed by bare item id, so they'd follow the
 // user onto the next server or account.
 const clearSessionCaches = () => {
-  clearAnimeMarkerCache()
   clearPosterBadges()
   resetLibraryScope()
   clearMergedTitleReads()
@@ -118,11 +115,6 @@ const restoreTarget = (settings, { all, active }) => {
 }
 
 // Runs before the first frame, so it only reads local storage.
-export const hydrateStartupThemes = async (settings) => {
-  if (!settings.customThemeId) return
-  const target = restoreTarget(settings, await loadServers())
-  if (target) await hydrateServerThemes(target.url)
-}
 
 // Restores the saved session, the active account or a pinned one, unless auto login is off.
 // `readSignInAhead` sends what signing in will read along with the user's own read.

@@ -4,7 +4,7 @@ import { hex } from '../../color.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
 import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
 import { homeBackdropStyle } from '../../../utils/homeBackdropStyle.js'
-import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
+import { librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { seerrState } from '../../../state/seerr.js'
@@ -55,18 +55,15 @@ const PILL_BORDER = { width: 1, color: hex('#ffffff59') }
 
 // The buttons the real navbar or the rail draws for [s], as navEntries. Messages shows whenever its
 // switch is on, even on a server without any.
-const previewEntries = (s, store, rail, hasLiveTv) => {
+const previewEntries = (s, store, rail) => {
 
   const seerr = seerrState()
   const libraries = store.libraries || null
-  const showLiveTv = s.showLiveTvButton !== false && hasLiveTv
-  const navLibraries = libraries ? librariesForNav(libraries, showLiveTv) : []
+  const navLibraries = libraries ? librariesForNav(libraries) : []
   return navEntries(
     {
-      showShuffle: s.showShuffleButton !== false,
       showGenres: s.showGenresButton !== false,
       showFavorites: s.showFavoritesButton !== false,
-      showLiveTv,
       showSeerr: !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
       showCalendar: s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
       navLibraries,
@@ -119,7 +116,6 @@ export default function HomePreview(props) {
     if (kind() === 'rows') return !!p().focusFirst
     return false
   }
-  const liveTv = () => (kind() === 'navbar' ? false : (store.libraries || []).some(isLiveTvLibrary))
   // The bar or sidebar style when one is picked, or '' for the classic bar or rail.
   const styled = () => {
     if (!hasNav()) return ''
@@ -129,7 +125,7 @@ export default function HomePreview(props) {
   const entries = createMemo(() => {
     if (!hasNav() || styled()) return []
     const pal = t()
-    return previewEntries(props.s, store, left(), liveTv()).map((e, i) => ({ k: e.key, icon: e.icon, label: e.label, color: pal.navColorForSlot(i) || pal.onSurfaceA(0.6) }))
+    return previewEntries(props.s, store, left()).map((e, i) => ({ k: e.key, icon: e.icon, label: e.label, color: pal.navColorForSlot(i) || pal.onSurfaceA(0.6) }))
   })
   const clock = () => (props.s.showClock === false ? '' : formatClockTime(shiftedNow(props.s.timeOffsetHours), props.s.clockDisplay))
   const avatar = () => {

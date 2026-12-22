@@ -15,7 +15,6 @@ const getSearchGroups = () => [
 	{key: 'musicVideos', title: $L('Music Videos'), types: ['MusicVideo']},
 	{key: 'trailers', title: $L('Trailers'), types: ['Trailer']},
 	{key: 'programs', title: $L('Programs'), types: ['Program']},
-	{key: 'channels', title: $L('Channels'), types: ['TvChannel', 'LiveTvChannel']},
 	{key: 'playlists', title: $L('Playlists'), types: ['Playlist']},
 	{key: 'collections', title: $L('Collections'), types: ['BoxSet']},
 	{key: 'people', title: $L('People'), types: ['Person']},

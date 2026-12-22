@@ -379,7 +379,6 @@ export default function Nouveau(props) {
           hidden: s.hiddenDetailMetadataTv,
         }),
         tech: d.techChips.concat(d.techSize ? [d.techSize] : []),
-        incomplete: d.incomplete,
         ratings: isPerson ? [] : d.ratings,
         ratingStyle: ratingRowStyle(s),
         tagline: d.tagline,

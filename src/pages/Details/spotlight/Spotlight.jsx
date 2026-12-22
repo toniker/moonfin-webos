@@ -198,7 +198,7 @@ export default function Spotlight(props) {
       tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version, seasonName: it.Type === 'Season' ? it.Name || '' : '',
       meta, seerrPills: seerrPillsOf(bag.seerr), techSize: bag.techSize, techChips: bag.techChips, ratings: bag.ratings,
       ratingStyle: ratingRowStyle(s),
-      overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, incomplete: bag.incomplete, downloadsH: bars.h,
+      overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, downloadsH: bars.h,
     }, t)
     setHero({ rects: laid.rects, imgs: laid.imgs, texts: laid.texts })
     setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box, person: isPerson } : NO_OV)

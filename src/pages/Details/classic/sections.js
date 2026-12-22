@@ -16,8 +16,6 @@ import * as seerrApi from '../../../services/seerrApi.js'
 import { castPhotoUrl, hidesMediaDescription, seriesThumbUrl } from '../detailsMedia.js'
 import { clip } from './layout.js'
 import { splitAdditionalParts } from '../extraCategories.js'
-import { markerPills } from '../../../ui/components/player/animePills.js'
-import { markerForEpisode } from '../../../services/animeMarkersApi.js'
 import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
 import { seerrFactsAndStreaming } from '../../../utils/seerrMediaFacts.js'
 import { seerrFactsList } from '../stage/seerrBlock.js'
@@ -69,7 +67,7 @@ export const mediaRowFor = (k, title, items, s, contentW, type = 'portrait') => 
   }
 }
 
-const nextUpRow = (k, title, ep, server, s, contentW, animeSeries) => {
+const nextUpRow = (k, title, ep, server, s, contentW) => {
   const seriesThumb = s.detailUseSeriesThumbnails ? seriesThumbUrl(server, ep, EPISODE_THUMB) : null
   const thumb = seriesThumb || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(server, ep.Id, 'Primary', EPISODE_THUMB) : '')
   const label = seasonEpisodeCode(ep)
@@ -77,19 +75,11 @@ const nextUpRow = (k, title, ep, server, s, contentW, animeSeries) => {
   const overview = !hidesMediaDescription(ep, s) && ep.Overview ? ep.Overview : ''
   const textW = contentW - 2 - 300 - 40 - 80
   const ovLines = overview ? wrapLines(overview, 18, 'regular', textW, 3).length : 0
-  // The anime markers at their default size sit under the title, 6px apart like the rest of the column.
-  let px = 0
-  const pills = markerPills(markerForEpisode(animeSeries, ep.Id), null, false).map((p) => {
-    const out = { ...p, x: px }
-    px += p.w + 8
-    return out
-  })
-  const pillsH = pills.length ? 28.5 : 0
-  const blockH = 33 + (pillsH ? 6 + pillsH : 0) + (ovLines ? 6 + ovLines * 24.3 : 0)
+  const blockH = 33 + (ovLines ? 6 + ovLines * 24.3 : 0)
   const nameY = (171 - blockH) / 2
   const cell = {
     k: `${k}0`, kind: 'nextup', idx: 0, x: 0, w: contentW, h: 171, item: ep, thumb, name: clip(name, 18, 'bold', textW), nameFont: fontFor(name, 'bold'), textW,
-    overview, overviewFont: fontFor(overview), ovLines, nameY, ovY: nameY + 39 + (pillsH ? pillsH + 6 : 0), pills, pillsX: 321, pillsY: nameY + 39, pillSize: 'normal',
+    overview, overviewFont: fontFor(overview), ovLines, nameY, ovY: nameY + 39,
     progress: Math.min(100, (ep.UserData && ep.UserData.PlayedPercentage) || 0) / 100,
   }
   return { k, kind: 'nextup', title, titleSize: 32, titleX: 0, cardsY: HEADER, h: HEADER + 171, clipX: 0, cells: [cell], contentW, mode: 'none', entry: 0 }
@@ -114,42 +104,28 @@ const seasonCells = (seasons, server, s, seerr) => {
   })
 }
 
-// The anime markers at their compact size (13px, 1 by 9 padding, 8 apart), placed from 0, and how
-// wide they run together.
-export const compactAnimePills = (series, ep) => {
-  let x = 0
-  const pills = markerPills(markerForEpisode(series, ep.Id), null, true).map((p) => {
-    const out = { ...p, x }
-    x += p.w + 8
-    return out
-  })
-  return { pills, w: pills.length ? x - 8 : 0 }
-}
 
 // An episode card's overview, up to two 20px lines under its title. Every card in the row takes the
 // height of the one with the most lines.
 const EP_OV_W = 276
 const EP_OV_LH = 20
-const episodeCells = (episodes, item, server, s, animeSeries) => {
+const episodeCells = (episodes, item, server, s) => {
   const overviews = episodes.map((ep) => (ep.Overview && !hidesMediaDescription(ep, s) ? ep.Overview.replace(/\s+/g, ' ').trim() : ''))
   const ovLines = overviews.reduce((most, ov) => (most < 2 && ov ? Math.max(most, wrapLines(ov, 14, 'regular', EP_OV_W, 2).length) : most), 0)
   // The overview starts at 210 and keeps the title's 10px under it.
   const h = ovLines ? 210 + ovLines * EP_OV_LH + 10 : 224
-  return episodes.map((ep, i) => episodeCell(ep, i, item, server, s, animeSeries, overviews[i], h))
+  return episodes.map((ep, i) => episodeCell(ep, i, item, server, s, overviews[i], h))
 }
-const episodeCell = (ep, i, item, server, s, animeSeries, overview, h) => {
+const episodeCell = (ep, i, item, server, s, overview, h) => {
   const seriesThumb = s.detailUseSeriesThumbnails ? seriesThumbUrl(server, ep, EPISODE_THUMB) || seriesThumbUrl(server, item, EPISODE_THUMB) : null
   const thumb = seriesThumb || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(server, ep.Id, 'Primary', EPISODE_THUMB) : '')
   const num = $L('E{episode}').replace('{episode}', episodeNumberText(ep) || '?')
   const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
   const numW = textWidth(num, 15, 'bold')
   const runW = runtime ? textWidth(runtime, 14) : 0
-  // The markers hold their width beside the runtime, and the name gives way.
-  const anime = compactAnimePills(animeSeries, ep)
-  const nameW = 300 - 24 - numW - 8 - (runtime ? runW + 8 : 0) - (anime.w ? anime.w + 8 : 0)
+  const nameW = 300 - 24 - numW - 8 - (runtime ? runW + 8 : 0)
   const ud = ep.UserData || {}
   return {
-    pills: anime.pills, pillsX: 1 + 12 + numW + 8 + Math.max(0, nameW) + 8 + (runtime ? runW + 8 : 0), pillsY: 198 - 23.5 / 2,
     k: `ep${i}-${ep.Id}`, kind: 'episode', idx: i, w: 302, h, item: ep, thumb, num, numW, name: nameW > textWidth('…', 17) ? clip(ep.Name || '', 17, 'regular', nameW) : '', nameFont: fontFor(ep.Name || ''),
     overview, overviewFont: fontFor(overview), ovW: EP_OV_W, ovLh: EP_OV_LH,
     nameW: Math.max(0, nameW), runtime, runX: 12 + numW + 8 + Math.max(0, nameW) + 8,
@@ -241,14 +217,14 @@ export const layoutSections = (d, contentW, top) => {
   const L = d.lists
   const server = d.server
   const rows = []
-  if (d.nextUp.length) rows.push(nextUpRow('nextUp', $L('Next Up'), d.nextUp[0], server, s, contentW, d.anime && d.anime.series))
+  if (d.nextUp.length) rows.push(nextUpRow('nextUp', $L('Next Up'), d.nextUp[0], server, s, contentW))
   // A show only Seerr knows lists Seerr's seasons, each opening its request.
   const seasons = L.seasons.length ? L.seasons : d.seerrSeasons || []
   if (it.Type === 'Series' && seasons.length) rows.push(scrollRowFor('seasons', 'season', $L('Seasons'), seasonCells(seasons, server, s, d.seerr), 16))
-  if (it.Type === 'Episode' && L.nextEpisode) rows.push(nextUpRow('nextEp', $L('Next Episode'), L.nextEpisode, server, s, contentW, d.anime && d.anime.series))
+  if (it.Type === 'Episode' && L.nextEpisode) rows.push(nextUpRow('nextEp', $L('Next Episode'), L.nextEpisode, server, s, contentW))
   if (it.Type === 'Episode' && d.showsSection('moreEpisodes') && L.episodes.length) {
     const title = it.ParentIndexNumber !== undefined ? $L('Season {number} Episodes').replace('{number}', it.ParentIndexNumber) : $L('Episodes')
-    const row = scrollRowFor('episodes', 'episode', title, episodeCells(L.episodes, it, server, s, d.anime && d.anime.series), 16)
+    const row = scrollRowFor('episodes', 'episode', title, episodeCells(L.episodes, it, server, s), 16)
     // The row opens at the episode on screen, 50px in from the scroller's edge.
     const at = row.cells.findIndex((c) => c.current)
     if (at >= 0) {

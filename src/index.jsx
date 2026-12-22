@@ -6,8 +6,7 @@ import { installColorProps } from './ui/color.js'
 import { loadStrings } from './services/i18n.js'
 import { initStorage, getFromStorage } from './services/storage.js'
 import { loadSettings } from './state/settings.js'
-import { loadSavedThemes } from './ui/theme.js'
-import { paceArrowKeys, registerKeys } from './utils/keys.js'
+import { paceArrowKeys } from './utils/keys.js'
 import { measureFonts, onThemeFonts } from './ui/text.js'
 import { getActivePage } from './state/pages.js'
 import { getStore } from './state/store.js'
@@ -28,20 +27,17 @@ const boot = async () => {
   let stored
   try {
     await initStorage()
-    const [snapshot] = await Promise.all([getFromStorage('settings'), loadSavedThemes()])
-    stored = snapshot
+    stored = await getFromStorage('settings')
     // App builds with the stored settings, so a nav or theme that differs from the defaults isn't
     // built twice before the first frame.
     await Promise.all([
       loadSettings(stored),
       loadStrings(stored?.uiLanguage || navigator.language || 'en-US').catch((e) => console.warn('[boot] strings', e)),
-      auth.hydrateStartupThemes(stored || {}),
     ])
   } catch (e) {
     console.warn('[boot] settings', e)
   }
   auth.startRestore(readSignInAhead, stored)
-  registerKeys()
   // A reload keeps the hash (webOS restarts a page that ran out of memory), and a page opened
   // straight from it has no session yet, so the app always starts over.
   if (location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search)

@@ -1,0 +1,44 @@
+# Moonfin for the LG C5
+
+This fork targets the LG C5 running webOS 26 (Chromium 132) with Jellyfin.
+Read [HANDOVER.md](HANDOVER.md) for measured baselines and open work. Use
+the [fork README](README.md#build-and-validate) and `package.json` for build
+commands, not the upstream multi-platform instructions in `CONTRIBUTING.md`.
+Keep native calls in `src/platform/webos/` and use the platform abstraction
+from shared code.
+
+## Validate changes
+
+- Run `npm run check` after code changes and `npm run build:webos` for bundle
+  changes. Desktop results do not establish TV playback or performance.
+- Follow [TV validation](README.md#tv-validation) on the owner's available
+  TV. Use the local `TV_IP`. `npm run test:tv -- "$TV_IP" next` installs or
+  replaces Moonfin SolidTV (`org.moonfin.solidtv`) and brings it forward.
+  Leave production (`org.moonfin.webos`) and its storage untouched. Always
+  pass the test app ID to `tools/browser-probe.js`; it defaults to production.
+- The smoke test uses a silent H.264 clip. For authenticated profiling, confirm
+  the test app is signed in, foregrounded and idle. Playback can change watch
+  history. Coordinate audible tests with the owner to verify language, sync
+  and receiver output.
+
+## Measure optimizations
+
+Run `node tools/profile-tv.mjs "$TV_IP" MODE` with a [documented mode](README.md#profile-a-signed-in-c5).
+Archive `out/profile/MODE.json` before rerunning that mode; it is overwritten.
+Compare the same source, bitrate, tracks, seek distance and cache conditions.
+Record reproducible results and remaining uncertainties in `HANDOVER.md`.
+Keep TV addresses, URLs, tokens and media identifiers out of reports and commits.
+
+1. Prioritize HDR10 seek latency. In `hdr`, time playlist fetch, first segment
+   availability and player buffering separately for startup and the 45-second
+   forward seek. Preserve panel HDR10, `videoDirect=true` and `audioDirect=false`
+   on the DTS-only reference source. Jellyfin's session label alone is unreliable.
+2. Recheck `detail` and `dv` for Dolby Vision Direct Play. Respect manual bitrate
+   and track choices. Keep the automatic 120 Mbps ceiling and same-language
+   playable audio preference. Preserve HLS origin, resolution and bitrate checks
+   and fall back to the master playlist if no suitable variant is available.
+   Exercise track changes, subtitles and resume. The ceiling is not evidence
+   of sustained playback at that rate.
+3. For startup, measure when the authenticated home screen has focus, not just
+   when the page loads. For browsing, count actual focus moves, not key events
+   or draws. Reproduce texture eviction on a large grid before tuning cache limits.

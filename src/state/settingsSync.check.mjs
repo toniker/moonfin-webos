@@ -31,7 +31,6 @@ assert.equal(localToProfile({ minimalistEpisodeDetails: true }).minimalistEpisod
 
 // Choices the server names differently: this app's value, the server's key and the server's value.
 const named = {
-  shuffleContentType: ['tv', 'shuffleContentType', 'tvshows'],
   watchedIndicatorBehavior: ['hideCount', 'watchedIndicator', 'hideUnwatched'],
   genresRowItemFilter: ['Series', 'genresRowItemFilter', 'series'],
   videoStartDelay: [0.5, 'videoStartDelay', 500],
@@ -45,7 +44,6 @@ for (const [key, [local, serverKey, wire]] of Object.entries(named)) {
   assert.equal(localToProfile({ [key]: local }, [key])[serverKey], wire, `${key} goes out as ${wire}`)
   assert.equal(profileToLocal({ [serverKey]: wire })[key], local, `${key} comes back as ${local}`)
 }
-assert.equal(profileToLocal({ shuffleContentType: 'shows' }).shuffleContentType, 'tv', "the admin default's word for shows reads too")
 assert.equal(profileToLocal({ favoritesRowSortBy: 'DateCreated' }).favoritesRowSortBy, 'DateCreated', 'as does what this app used to send')
 assert.equal(profileToLocal({ favoritesRowSortBy: 'dateEpisodeAdded' }).favoritesRowSortBy, undefined, "a sort this app doesn't offer keeps the one picked")
 for (const [serverKey, key] of [['videoStartDelay', 'videoStartDelay'], ['unpauseRewindDuration', 'unpauseRewind']]) {

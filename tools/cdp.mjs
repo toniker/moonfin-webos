@@ -79,8 +79,6 @@ async function press(send, name) {
 // document.activeElement never moves.
 const SIG = process.env.BENCH_SIG ||
   "function(){var m=window.__moonfin,a=m&&m.activeElement();return a?(a.id||'')+'#'+(a.lng&&a.lng.id):'none';}"
-// Reads the TV's own volume where the page can: webOS through the audio service, Tizen through
-// tvaudiocontrol (needs the tv.audio privilege).
 const VOLUME_READ = `(function(){
   window.__vol = undefined;
   try {
@@ -88,8 +86,6 @@ const VOLUME_READ = `(function(){
       var b = new PalmServiceBridge(); window.__volBridge = b;
       b.onservicecallback = function(m){ try { window.__vol = JSON.parse(m).volume; } catch (e) { window.__vol = null; } };
       b.call('luna://com.webos.audio/getVolume', '{}');
-    } else if (window.tizen && tizen.tvaudiocontrol) {
-      window.__vol = tizen.tvaudiocontrol.getVolume();
     } else { window.__vol = null; }
   } catch (e) { window.__vol = null; }
   return true;

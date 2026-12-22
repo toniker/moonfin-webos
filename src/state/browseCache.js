@@ -60,17 +60,13 @@ export const rowConfigKey = (s) => {
 }
 
 // Rows that answer to a setting are rebuilt on every load rather than read back from either cache.
-const MEDIA_SECTION_ROWS = ['activerecordings', 'onnow']
 export const hasDynamicRowConfig = (s) => {
-  const enabled = (s.homeRows || []).filter((row) => row && row.enabled)
   return !!(
     s.displayFavoritesRows ||
     s.displayCollectionsRows ||
     s.displayGenresRows ||
     s.displayPlaylistsRows ||
-    s.displayStudiosRows ||
-    enabled.some((row) => row.id.indexOf('sinceyouwatched') === 0 || row.id === 'rewatch') ||
-    enabled.some((row) => MEDIA_SECTION_ROWS.indexOf(row.id) >= 0)
+    s.displayStudiosRows
   )
 }
 
@@ -150,7 +146,7 @@ export const seedEmptySections = (ids, stored) => {
   memoryCache.emptySectionsSeeded = true
   if (!stored || !stored.rowData || !stored.rowData.length || !isCacheValid(stored.timestamp, STORED_ROWS_MAX_AGE)) return
   ids.forEach((id) => {
-    if (id !== 'onnow' && !stored.rowData.some((row) => fillsSection(row, id))) memoryCache.emptySections[id] = true
+    if (!stored.rowData.some((row) => fillsSection(row, id))) memoryCache.emptySections[id] = true
   })
 }
 
@@ -218,7 +214,6 @@ const stripItemForCache = (item) => ({
   _serverUserId: item._serverUserId,
   _serverId: item._serverId,
   isLibraryTile: item.isLibraryTile,
-  isRecordingsShortcut: item.isRecordingsShortcut,
   // A merged library's tile and a card several servers hold, from merged libraries.
   _imageItemId: item._imageItemId,
   _mergedType: item._mergedType,

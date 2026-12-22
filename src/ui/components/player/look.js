@@ -7,8 +7,6 @@ import { textWidth } from '../../text.js'
 export { textWidth }
 
 export const ACCENT = '#00a4dc'
-// The anime pills' compact size: 13px with 1 by 9 padding, 23.5 tall.
-export const COMPACT_PILL_H = 23.5
 
 export const white = (a) => `#ffffff${alphaHex(a)}`
 

@@ -1,6 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import LoopMarquee from './LoopMarquee.jsx'
-import IncompleteBadge from './IncompleteBadge.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { labelSets, watchMarks } from './cardMarks.js'
@@ -32,9 +31,6 @@ const COVER = { resizeMode: { type: 'cover' } }
 const CONTAIN = { resizeMode: { type: 'contain' } }
 const countFont = uiFont('bold')
 
-// What cardMarks hears after a card is built: an incomplete recording, the poster labels and the
-// anime marker. A fresh copy of the same title, as a row reload hands over, keeps what it already
-// heard. Gives the marks and a bump for a label's flag that loads later.
 export const useMarks = (card) => {
   const [marks, setMarks] = createSignal(0)
   const bump = () => setMarks((n) => n + 1)
@@ -43,8 +39,7 @@ export const useMarks = (card) => {
     on(
       card,
       (now, was) => {
-        const sameAnime = (now.anime && now.anime.id) === (was && was.anime && was.anime.id)
-        if (was && sameAnime && now.labelsId === was.labelsId && (now.raw && now.raw.Id) === (was.raw && was.raw.Id)) return
+        if (was && now.labelsId === was.labelsId && (now.raw && now.raw.Id) === (was.raw && was.raw.Id)) return
         watcher.stop()
         watcher = watchMarks(now, bump)
         bump()
@@ -95,7 +90,7 @@ export default function ClassicCard(props) {
   const glows = createMemo(() => L().cardGlow.map(glowShadow))
   const labels = createMemo(() => {
     const s = seen()
-    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump, { anime: s.anime })
+    return labelSets(s.badges, c(), c().w, c().h, bump)
   })
   const countW = () => c().count.length * 12 + 22
   const serverW = () => serverBadgeW(c())
@@ -342,9 +337,6 @@ export default function ClassicCard(props) {
       <TypeBadge card={c()} ink={L().onBadge} />
       {/* Marks arrive after the card has drawn, so each keeps its place in a container of its own. */}
       <view>
-        <Show when={seen().incomplete}>
-          <IncompleteBadge x={8} y={(c().fav ? 32 : 0) + (c().banner ? 28 : 8)} />
-        </Show>
       </view>
       <view>
         <For each={labels()}>{(ls) => <LabelSet w={c().w} h={c().h} nodes={ls.nodes} />}</For>

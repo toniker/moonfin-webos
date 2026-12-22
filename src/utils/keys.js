@@ -1,5 +1,3 @@
-/* global tizen */
-import {getPlatform} from '../platform';
 
 const STANDARD_KEYS = {
 	UP: 38,
@@ -22,30 +20,6 @@ const STANDARD_KEYS = {
 	NUM_9: 57,
 };
 
-const TIZEN_KEYS = {
-	BACK: 10009,
-	EXIT: 10182,
-	PLAY: 415,
-	PAUSE: 19,
-	STOP: 413,
-	REWIND: 412,
-	FAST_FORWARD: 417,
-	PLAY_PAUSE: 10252,
-	RED: 403,
-	GREEN: 404,
-	YELLOW: 405,
-	BLUE: 406,
-	CHANNEL_UP: 427,
-	CHANNEL_DOWN: 428,
-	CAPTION: 10221,
-	MTS: 10195,
-	GUIDE: 458,
-	RECORD: 416,
-	CHANNEL_LIST: 10073,
-};
-
-// The channel buttons reach the page as Page Up and Page Down, and the Magic Remote's pointer
-// hiding comes in as a key of its own.
 const WEBOS_KEYS = {
 	BACK: 461,
 	PLAY: 415,
@@ -61,41 +35,15 @@ const WEBOS_KEYS = {
 	CAPTION: 460,
 };
 
-// The Vega WebView hands the page the back key as Escape and the transport keys by their media key
-// codes. The remote's menu key never reaches the page, so the shell reports it and the platform
-// raises it as the context menu key.
-const VEGA_KEYS = {
-	BACK: 27,
-	MENU: 93,
-	PLAY_PAUSE: 179,
-	REWIND: 227,
-	FAST_FORWARD: 228,
-};
-
-// platform/xbox/keys.js turns the controller's own key codes into arrows, Enter, Escape and the
-// context menu key before the app sees them. The transport keys are the ones the host raises for
-// the media remote, and the triggers come as its rewind and fast forward.
-const XBOX_KEYS = {
-	BACK: 27,
-	MENU: 93,
-	PLAY: 250,
-	PAUSE: 19,
-	STOP: 178,
-	REWIND: 227,
-	FAST_FORWARD: 228,
-};
-
-const PLATFORM_KEYS = {tizen: TIZEN_KEYS, webos: WEBOS_KEYS, vega: VEGA_KEYS, xbox: XBOX_KEYS};
-
 export const KEYS = {
 	...STANDARD_KEYS,
-	...(PLATFORM_KEYS[getPlatform()] || WEBOS_KEYS),
+	...WEBOS_KEYS,
 };
 
 // Fast forward and rewind, and the track and page keys a remote may carry, page a list. 1 is a
 // page forward, -1 a page back and 0 any other key.
-const PAGE_FORWARD_KEYS = [KEYS.FAST_FORWARD || 417, 425, 10233, 34];
-const PAGE_BACK_KEYS = [KEYS.REWIND || 412, 424, 10232, 33];
+const PAGE_FORWARD_KEYS = [KEYS.FAST_FORWARD || 417, 34];
+const PAGE_BACK_KEYS = [KEYS.REWIND || 412, 33];
 export const pageDirection = (keyCode) => {
 	if (PAGE_FORWARD_KEYS.indexOf(keyCode) >= 0) return 1;
 	if (PAGE_BACK_KEYS.indexOf(keyCode) >= 0) return -1;
@@ -107,19 +55,12 @@ export const isBackKey = (e) => {
 	return code === KEYS.BACK || code === 27 || code === 8;
 };
 
-// The remote's own Guide, Recordings, Subtitles, Audio and Record buttons. Only Tizen documents
-// codes for these. Samsung remotes have no Recordings button, so Channel List opens Recordings
-// there, and elsewhere it goes by the standard key names an engine may give a DVR or CC button.
 export const remoteShortcut = (e) => {
-	if (e.key === 'DVR' || e.key === 'TVContentsMenu') return 'recordings';
 	if (e.key === 'Subtitle' || e.key === 'ClosedCaptionToggle') return 'subtitle';
 	const code = e.keyCode || e.which;
 	if (!code) return null;
-	if (code === KEYS.CHANNEL_LIST) return 'recordings';
-	if (code === KEYS.GUIDE) return 'guide';
 	if (code === KEYS.CAPTION) return 'subtitle';
 	if (code === KEYS.MTS) return 'audio';
-	if (code === KEYS.RECORD) return 'record';
 	return null;
 };
 
@@ -155,47 +96,4 @@ export const paceArrowKeys = (target = window) => {
 	target.addEventListener('keyup', (e) => {
 		if (e.keyCode === held) held = null;
 	}, true);
-};
-
-const ESSENTIAL_KEY_NAMES = [
-	'MediaPlay',
-	'MediaPause',
-	'MediaStop',
-	'MediaRewind',
-	'MediaFastForward',
-	'MediaPlayPause',
-	// Red takes a track out of a playlist. The other color keys stay with the TV.
-	'ColorF0Red',
-	'Info',
-	'Search',
-	'ChannelUp',
-	'ChannelDown',
-	// The player and the guide answer these, and Home takes Guide to the guide and Channel List to Recordings.
-	'Caption',
-	'MTS',
-	'Guide',
-	'MediaRecord',
-	'ChannelList'
-];
-
-export const registerKeys = (keyNames = ESSENTIAL_KEY_NAMES) => {
-	if (getPlatform() !== 'tizen') return;
-	if (typeof tizen === 'undefined' || !tizen.tvinputdevice) return;
-
-	try {
-		const supportedKeys = tizen.tvinputdevice.getSupportedKeys();
-		const supportedKeyNames = supportedKeys.map(k => k.name);
-
-		keyNames.forEach(keyName => {
-			if (supportedKeyNames.includes(keyName)) {
-				try {
-					tizen.tvinputdevice.registerKey(keyName);
-				} catch (e) {
-					console.warn(`Failed to register key ${keyName}:`, e);
-				}
-			}
-		});
-	} catch (e) {
-		console.error('Error registering TV keys:', e);
-	}
 };

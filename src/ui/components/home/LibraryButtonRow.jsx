@@ -22,7 +22,6 @@ const ICON_BY_COLLECTION_TYPE = {
   homevideos: 'image',
   photos: 'image',
   boxsets: 'folder',
-  livetv: 'live_tv',
   playlists: 'list',
   folders: 'folder_open',
 }

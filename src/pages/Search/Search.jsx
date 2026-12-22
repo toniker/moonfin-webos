@@ -14,12 +14,11 @@ import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import {
-  groupSearchResults, aspectClassForType, isCircleType, filterByName, searchLibrary,
+  groupSearchResults, aspectClassForType, isCircleType, searchLibrary,
 } from '../../utils/searchGroups.js'
 import { focusScroll, searchArtworkOptions, searchArtworkSource } from './searchWindow.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { showsWatchedCheck } from '../../utils/playedState.js'
-import { episodeLine } from '../../utils/liveTvGuide.js'
 import { closeNativeInput, openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import * as settings from '../../state/settings.js'
 import { checkSeerr, seerrState } from '../../state/seerr.js'
@@ -72,8 +71,6 @@ const jellyfinSubtitle = (item) => {
   switch (item.Type) {
     case 'Episode':
       return [item.SeriesName, seasonEpisodeCode(item)].filter(Boolean).join(' ')
-    case 'Program':
-      return episodeLine(item) || item.ProductionYear || ''
     case 'Person':
       return $L('Person')
     case 'MusicArtist':
@@ -204,7 +201,7 @@ export default function Search(props) {
   const shift18 = cssShift(18)
   const shift24 = cssShift(24)
   const shift28 = cssShift(28)
-  const my = { req: 0, smartReq: 0, gameLibs: [], hasLiveTv: false, names: [], remote: null, onRequests: false }
+  const my = { req: 0, smartReq: 0, gameLibs: [], names: [], remote: null, onRequests: false }
   let self = null
   let kb = null
   let tabsRef = null
@@ -515,16 +512,11 @@ export default function Search(props) {
           ? connectionPool.searchPeopleAllServers(q, PEOPLE_FETCH_LIMIT)
           : api.searchPeople(q, PEOPLE_FETCH_LIMIT).then((r) => (r && r.Items) || [])))
         .catch(() => [])
-      const [library, channels] = await Promise.all([
-        uni
+      const library = await (uni
           ? connectionPool.searchAllServers(q, GLOBAL_FETCH_LIMIT, { foldCopies: foldsCopies }).then((found) => ({ Items: found }))
-          : searchLibrary(api, q, GLOBAL_FETCH_LIMIT, getServerType()),
-        my.hasLiveTv && !isStudioQuery
-          ? api.getLiveTvChannels(0, 500).then((r) => (r && r.Items) || []).catch(() => [])
-          : Promise.resolve([]),
-      ])
+          : searchLibrary(api, q, GLOBAL_FETCH_LIMIT, getServerType()))
       if (id !== my.req) return
-      const items = (library.Items || []).concat(filterByName(channels, q))
+      const items = (library.Items || [])
       // With nothing else to show, the results wait for people instead of coming up empty.
       const people = items.length ? await withinGrace(peoplePromise, PEOPLE_GRACE_MS) : await peoplePromise
       if (id !== my.req) return
@@ -752,11 +744,9 @@ export default function Search(props) {
     focusZone()
     const stored = await getFromStorage(RECENT_SEARCHES_KEY).catch(() => null)
     if (Array.isArray(stored)) setRecent(stored)
-    // Game and Live TV libraries widen what a search looks through.
     try {
       const views = await api.getLibraries()
       const libs = (views && views.Items) || []
-      my.hasLiveTv = libs.some((lib) => lib.CollectionType === 'livetv')
     } catch (e) {
       // A search still runs without them.
     }

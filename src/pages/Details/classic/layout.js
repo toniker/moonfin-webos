@@ -6,8 +6,6 @@ import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/com
 import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { ratingsRow } from '../modern/hero.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
-import { drawAnimePills } from '../detailMarks.js'
-import { PILL_H } from '../../../ui/components/player/animePills.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
 import { factsPanel, theme } from '../../../ui/theme.js'
@@ -232,15 +230,6 @@ const infoColumn = (out, d, x0, top, w, t) => {
     }
   }
 
-  // The incomplete line and the anime markers go under the facts.
-  if (d.incomplete) {
-    const at = place(8, 33, 0)
-    text(out, 'incomplete', x0, at, d.incomplete, 20, 'bold', '#e0a33cff')
-  }
-  if (d.anime && (d.anime.marker || d.anime.audio)) {
-    const at = place(9, PILL_H, 0)
-    drawAnimePills(out, 'anime', d.anime.marker, d.anime.audio, x0, at)
-  }
 
   // The ratings, with the -6px the wrapped row hangs below its last line.
   if (d.ratings.length) {

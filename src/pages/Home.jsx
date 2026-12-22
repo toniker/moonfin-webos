@@ -28,7 +28,6 @@ import { playThemeMusic, releaseThemeMusic } from '../state/themeMusic.js'
 import { shell, shellApp } from '../state/shell/shellState.js'
 import { getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
 import { openSeerrCard } from './Seerr/seerrModels.js'
-import { isLiveTvProgram } from '../utils/liveTvLibrary.js'
 import { isSiloServer } from '../utils/siloUrls.js'
 import { afterHomeReady, markHomeReady } from '../utils/homeReady.js'
 import { router } from '../app/router.js'
@@ -49,9 +48,9 @@ const EAGER_SECTIONS = 8
 const NEAR_ROWS_ABOVE = 2
 const NEAR_ROWS_BELOW = 5
 // The sections built before loading ends.
-const FIRST_PHASE = { resume: true, nextup: true, 'continue-nextup': true, 'library-tiles': true, librarybuttons: true, livetv: true }
+const FIRST_PHASE = { resume: true, nextup: true, 'continue-nextup': true, 'library-tiles': true, librarybuttons: true }
 // What refreshVolatileData and refreshRecentRows read again.
-const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true, onnow: true }
+const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true }
 const RECENT = { 'latest-media': true, 'recently-released': true }
 // The rows a reread may empty. Their failed reads come back as null, while the other loaders turn a
 // failure into an empty list, so those keep their cards when a reread comes back empty.
@@ -793,15 +792,13 @@ export default function Home(props) {
   const onRowSelect = (card, rowKey) => {
     rowPreview.stop('select')
     const it = card.raw || {}
-    if (it.isRecordingsShortcut) router.to('/recordings')
-    else if (it.isLibraryTile) {
+    if (it.isLibraryTile) {
       store.navSection = it.Id
       router.to(routeForLibrary(it), { library: it })
     } else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {
       if (it.Name) router.to('/library/all', { studioName: it.Name })
     } else if (it.Type === 'Genre') router.to(`/genrebrowse/${it.Id}`, { genreName: it.Name })
-    else if (isLiveTvProgram(it)) router.to(`/player/${it.ChannelId}`, { live: true })
     else {
       // Continue Watching and Next Up play straight from their cards when Default Action is Play.
       const [path, data] = menuOptions(rowKey).playImmediately ? playRoute(it) : routeForItem(it)

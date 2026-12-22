@@ -198,13 +198,6 @@ export const layoutSpotlightHero = (d, t) => {
     const top = at()
     y = top + metaRow(out, d.meta, d.seerrPills, x0, top, W, t)
   }
-  // The incomplete line takes an 8px gap in place of the column's 10px.
-  if (!d.person && d.incomplete) {
-    const top = first ? y : y + 8
-    first = false
-    text(out, 'incomplete', x0, top, d.incomplete, 20, 'bold', '#e0a33cff', { lh: 33, maxw: W, maxlines: 1 })
-    y = top + 33
-  }
   if (!d.person && (d.techSize || d.techChips.length)) {
     const top = at()
     y = top + techRow(out, d.techSize, d.techChips, x0, top, W, t)

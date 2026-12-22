@@ -1,4 +1,3 @@
-import {isLegacyWebOS, isLegacyTizen} from '../platform';
 import {fetchWithTimeout} from '../utils/fetchTimeout';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {normalizeWatchlistBody} from './seerrApi.watchlistShape';
@@ -14,7 +13,7 @@ let jellyfinAccessToken = null;
 
 // TVs before webOS 5, and Tizen 3 and older, may not trust the Let's Encrypt root behind some
 // image.tmdb.org servers, so they start on HTTP and switch once a picture loads over HTTPS.
-let tmdbProto = isLegacyWebOS() || isLegacyTizen() ? 'http' : 'https';
+let tmdbProto = 'https';
 let tmdbHttpsTried = false;
 
 const tmdbUrl = (url) => {
@@ -658,32 +657,6 @@ export const getMoonfinMediaBar = async (serverUrl, token, profile = 'tv') => {
 	if (!result.success || result.status >= 400) return null;
 	try {
 		return JSON.parse(result.body);
-	} catch {
-		return null;
-	}
-};
-
-// The server's custom themes as raw JSON objects, or null when it couldn't say. Version 2 asks for the
-// stored files, not the version 1 copies 3.1 apps get. The list comes bare or under themes or items.
-export const getMoonfinThemes = async (serverUrl, token) => {
-	const sUrl = serverUrl || jellyfinServerUrl;
-	const sToken = token || jellyfinAccessToken;
-	if (!sUrl || !sToken) return null;
-
-	const result = await moonbaseFetch(sUrl, sToken, '/Moonfin/Themes?schemaVersion=2', {
-		method: 'GET',
-		headers: {
-			'Accept': 'application/json',
-			'Authorization': `MediaBrowser Token="${sToken}"`
-		},
-		timeout: 15000
-	});
-
-	if (!result.success || result.status >= 400) return null;
-	try {
-		const data = JSON.parse(result.body);
-		const list = Array.isArray(data) ? data : Array.isArray(data?.themes) ? data.themes : Array.isArray(data?.items) ? data.items : data && typeof data === 'object' ? Object.values(data) : [];
-		return list.filter((entry) => entry && typeof entry === 'object');
 	} catch {
 		return null;
 	}

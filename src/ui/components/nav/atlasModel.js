@@ -5,12 +5,10 @@ import { fontFor } from '../../text.js'
 import { api } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { seerrState } from '../../../state/seerr.js'
-import { isLiveTvLibrary } from '../../../utils/liveTvLibrary.js'
 import { modernCardImageUrl } from '../home/cardArtwork.js'
 
 export const atlasPanelKind = (entry) => {
   if (!entry) return null
-  if (entry.key === 'livetv' || (entry.library && isLiveTvLibrary(entry.library))) return 'livetv'
   if (entry.key === 'discover') return 'discover'
   if (entry.key === 'libraries') return 'libraries'
   if (entry.library) return 'library'
@@ -25,7 +23,6 @@ const itemsOf = (r) => (Array.isArray(r) ? r : (r && r.Items) || [])
 export const atlasLinks = (kind, entry, allLibraries) => {
   const go = (label, target) => ({ label, target })
   if (kind === 'libraries') return entry.libraries.map((lib) => go(lib.label, lib))
-  if (kind === 'livetv') return [go($L('Guide'), { route: '/livetv', view: 'livetv' }), go($L('Recordings'), { route: '/recordings' })]
   if (kind === 'discover') {
     // Silo with requests off has no Discover or trending titles, only the Issues tab the entry opens.
     if (seerrState().issuesOnly) return [go($L('Issues'), { route: '/seerr/requests', view: 'seerr' })]
@@ -60,10 +57,7 @@ export const loadAtlasPanel = async (kind, entry, serverUrl) => {
       return null
     })
   let out = {}
-  if (kind === 'livetv') {
-    const recordings = await soft(api.getLiveTvRecordings({ limit: 2 }))
-    out = { cards: itemsOf(recordings).slice(0, 2), cardsTitle: $L('Recent Recordings') }
-  } else if (kind === 'discover') {
+  if (kind === 'discover') {
     const [trending, popular] = await Promise.all([soft(seerrApi.trending(1)), soft(seerrApi.trendingMovies(1))])
     out = {
       seerr: true,

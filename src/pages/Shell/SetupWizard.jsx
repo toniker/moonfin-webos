@@ -96,7 +96,7 @@ export default function SetupWizard() {
   })
   const activeThemeId = () => {
     const all = settings.all()
-    return all.customThemeId || (isBuiltInThemeId(all.visualTheme) ? all.visualTheme : 'moonfin')
+    return (isBuiltInThemeId(all.visualTheme) ? all.visualTheme : 'moonfin')
   }
   const selected = () => {
     const i = info()
@@ -342,7 +342,7 @@ export default function SetupWizard() {
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
     if (info().settingKey) pick(info().settingKey, value)
-    else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
+    else settings.update({ visualTheme: value, focusBorderColor: builtInFocusColor(value) })
   }
   const openPicker = (key) => {
     const lists = {

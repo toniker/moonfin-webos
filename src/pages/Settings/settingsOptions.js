@@ -1,5 +1,4 @@
 import $L from '../../services/i18n.js';
-import {isRoku} from '../../platform.js';
 import {SUBTITLE_FONTS} from '../../services/subtitleFonts';
 import {languageTag, normalizeLanguageCode} from '../../utils/audioLanguage';
 
@@ -427,25 +426,6 @@ export const getRecommendationSystemSourceOptions = () => [
 ];
 
 // The details row and the home rows offer the same three engines.
-export const getSinceYouWatchedSourceOptions = getRecommendationSystemSourceOptions;
-
-export const getSinceYouWatchedSourceItemOptions = () => [
-	{ value: 'recentlyWatched', label: $L('Recently Watched') },
-	{ value: 'favorites', label: $L('Favorites') },
-	{ value: 'random', label: $L('Random') }
-];
-
-export const getSinceYouWatchedSourceTypeOptions = () => [
-	{ value: 'movies', label: $L('Movies') },
-	{ value: 'shows', label: $L('TV Shows') },
-	{ value: 'both', label: $L('Movies & TV Shows') }
-];
-
-export const getRewatchSortOptions = () => [
-	{ value: 'recentlyWatched', label: $L('Recently Watched') },
-	{ value: 'random', label: $L('Random') }
-];
-
 export const getServerSortOptions = () => [
 	{ value: 'name', label: $L('Server name') },
 	{ value: 'recent', label: $L('Recently Used') },
@@ -638,7 +618,7 @@ export const getTrickplayModeOptions = () => [
 export const getZoomModeOptions = () => [
 	{ value: 'fit', label: $L('Fit') },
 	{ value: 'autoCrop', label: $L('Zoom to Fill') },
-	...(isRoku() ? [] : [{ value: 'stretch', label: $L('Stretch') }])
+	{ value: 'stretch', label: $L('Stretch') }
 ];
 
 export const getMediaSegmentAutoHideOptions = () => [
@@ -664,22 +644,6 @@ export const getMaxAudioChannelsOptions = () => [
 	{ value: 6, label: $L('5.1') },
 	{ value: 7, label: $L('6.1') },
 	{ value: 8, label: $L('7.1') }
-];
-
-// Codec names stay as they are in every language.
-export const getTranscodeAudioCodecOptions = () => [
-	{ value: 'aac', label: 'AAC' },
-	{ value: 'ac3', label: 'AC3' },
-	{ value: 'eac3', label: 'EAC3' },
-	{ value: 'dts', label: 'DTS' },
-	{ value: 'truehd', label: 'TrueHD' },
-	{ value: 'flac', label: 'FLAC' },
-	{ value: 'alac', label: 'ALAC' },
-	{ value: 'mp3', label: 'MP3' },
-	{ value: 'mp2', label: 'MP2' },
-	{ value: 'opus', label: 'Opus' },
-	{ value: 'vorbis', label: 'Vorbis' },
-	{ value: 'pcm', label: 'PCM' }
 ];
 
 export const getRatingSourceOptions = () => [

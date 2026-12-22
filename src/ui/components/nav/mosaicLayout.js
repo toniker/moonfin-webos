@@ -13,14 +13,12 @@ const SMALL_H = 90
 export const AVATAR_RECT = { key: 'avatar', x: 42, y: 34.5, w: 57, h: 57 }
 
 // Each entry's tile as { key, kind, x, y, w, h, e }: the wide Home tile, two columns of big tiles
-// for the libraries, Live TV and Seerr, then rows of six small tiles for the rest.
+// for the libraries and Seerr, then rows of six small tiles for the rest.
 export const mosaicPlaces = (entries) => {
   const home = entries[0]
-  const live = entries.find((e) => e.key === 'livetv')
   const discover = entries.find((e) => e.key === 'discover')
-  const small = entries.filter((e) => e !== home && e !== live && e !== discover && !e.library)
+  const small = entries.filter((e) => e !== home && e !== discover && !e.library)
   const big = entries.filter((e) => e.library).map((e) => ({ e, kind: 'big' }))
-  if (live) big.push({ e: live, kind: 'live' })
   if (discover) big.push({ e: discover, kind: 'discover' })
   const out = [{ key: home.key, kind: 'home', x: PAD_X, y: HOME_Y, w: 756, h: 144, e: home }]
   let y = HOME_Y + 144 + 18

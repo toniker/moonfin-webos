@@ -32,31 +32,16 @@ const TRAITS = {
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
 // TV takes the first fragment for the whole stream and stalls. HLS carries the duration in its playlist, and the TV's
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
-// Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
-// profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
-// webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
-// non-default track still direct plays. Without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
-// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
-// player, which its capabilities report.
-// Both TVs play a Dolby Vision profile 8 file without Dolby Vision as its HDR10 or HLG base layer, which their
-// profiles list as DOVIWithHDR10. Without the claim Silo removes the Dolby Vision in a remux, which also turns DTS-HD
-// audio into its DTS core. webOS before 25 plays no Dolby Vision file in MKV, base layer or not, and its profile lists
-// dvh1 for MKV only from 25 on, so there an MKV file keeps the remux.
 const PLATFORM_TRAITS = {
 	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true, needsDvh1ForMkvDolbyVision: true},
-	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true}
 };
 
-// Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
 export const siloTraitsFor = (platform, capabilities) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
-	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
 	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
 });
 
-// Only Tizen's and the Xbox's traits depend on the TV, and both keep their capabilities after the first read.
-const READS_CAPABILITIES = ['tizen', 'xbox'];
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -370,7 +355,7 @@ const NO_HDR = {hdr10: false, hdr10_plus: false, hlg: false, dolby_vision_profil
 
 // A TV app runs on the panel itself, so what the TV decodes is what it shows. A stick or a console drives a display it
 // can't see, so its HDR stays unknown and Silo maps HDR down for it.
-const SHOWS_ON_ITS_OWN_PANEL = ['webos', 'tizen'];
+const SHOWS_ON_ITS_OWN_PANEL = ['webos'];
 
 const outputOf = (platform, capabilities) => {
 	const hdr = capabilities.clientCapabilities?.hdr_details;
@@ -738,13 +723,12 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		if (!profileId) throw new Error('Silo playback needs the profile it plays as');
 		const file = await fileOf(itemId, body.MediaSourceId, item, body.PinVersion === true);
 		let server = await playable();
-		const device = READS_CAPABILITIES.includes(platform) ? await Promise.resolve().then(getCapabilities).catch(() => null) : null;
 		const audioTrack = file.source && body.AudioStreamIndex != null && body.AudioStreamIndex >= 0
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.

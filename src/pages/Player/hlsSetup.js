@@ -3,12 +3,12 @@
 
 // The Fire TV WebView keeps what it has played, so a high bitrate stream holds 10 s each way there
 // or the stick runs out of memory. A Silo copy holds what its byte budget allows (copyBuffer.js).
-export const hlsConfig = ({ vega, copyBuffer, startPosition }) => ({
+export const hlsConfig = ({ copyBuffer, startPosition }) => ({
   enableWorker: false,
   lowLatencyMode: false,
-  maxBufferLength: vega ? 10 : copyBuffer ? copyBuffer.ahead : 30,
+  maxBufferLength: copyBuffer ? copyBuffer.ahead : 30,
   maxMaxBufferLength: copyBuffer ? copyBuffer.ahead : 60,
-  backBufferLength: vega ? 10 : copyBuffer ? copyBuffer.behind : Infinity,
+  backBufferLength: copyBuffer ? copyBuffer.behind : Infinity,
   ...(startPosition > 0 ? { startPosition } : null),
   startFragPrefetch: true,
   maxBufferHole: 0.5,
@@ -19,11 +19,11 @@ export const hlsConfig = ({ vega, copyBuffer, startPosition }) => ({
 // whose fallbacks try another stream. Each buffered fragment starts the count over.
 const MAX_RECOVERIES = 3
 
-// Playback starts once two fragments are in (one for live TV), so the picture opens moving.
+// Playback starts once two fragments are in, so the picture opens moving.
 // fail(details) hears what hls.js can't fix. hold() says a group is holding the start, which play() lets go of.
-export const createHls = (Hls, video, { url, isLive, vega, copyBuffer, startPosition, hold }, fail) => {
-  const hls = new Hls(hlsConfig({ vega, copyBuffer, startPosition }))
-  const need = isLive ? 1 : 2
+export const createHls = (Hls, video, { url, copyBuffer, startPosition, hold }, fail) => {
+  const hls = new Hls(hlsConfig({ copyBuffer, startPosition }))
+  const need = 2
   let buffered = 0
   let started = false
   let stalls = 0
@@ -48,9 +48,7 @@ export const createHls = (Hls, video, { url, isLive, vega, copyBuffer, startPosi
       else if (stalls === 6 && video.currentTime < 2) hls.recoverMediaError()
     }
     if (!data.fatal) return
-    // Retrying a live channel forever would never give its tuner back, so it goes to the live
-    // recovery, which has a budget.
-    if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !isLive && recoveries < MAX_RECOVERIES) {
+    if (data.type === Hls.ErrorTypes.NETWORK_ERROR && recoveries < MAX_RECOVERIES) {
       recoveries++
       hls.startLoad()
     } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && recoveries < MAX_RECOVERIES) {

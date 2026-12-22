@@ -48,14 +48,20 @@ registerHooks({
 const settings = await import('./settings.js')
 const sync = await import('./settingsSync.js')
 const layout = await import('./themeLayout.js')
-const { refreshServerThemes } = await import('./serverThemes.js')
-const { activeThemeId, deleteStoreTheme, lc, previewTheme, saveStoreTheme, theme } = await import('../ui/theme.js')
+const { activeThemeId, lc, previewTheme, theme } = await import('../ui/theme.js')
 const { parseThemeSpec } = await import('../theme/themeSpec.js')
 const { getAvailableThemes } = await import('../theme/themeRegistry.js')
 const { defaultSettings } = await import('../context/defaultSettings.js')
 const { detailsTree, mediaBarTree, themeTreeChanges } = await import('./themeTrees.js')
 // Settings saved before the media bar had its own switch take it from the screens switch.
 globalThis.__storage.settings = JSON.stringify({ blurScale: 25, themeScreenLayouts: true })
+await settings.loadSettings({
+  blurScale: 25, visualTheme: 'glass', customThemeId: 'old', showLiveTvButton: true, showShuffleButton: true,
+  homeRows: ['livetv', 'onnow', 'activerecordings', 'rewatch', 'sinceyouwatched1', 'sinceyouwatched5', 'nextup'].map(id => ({ id, enabled: true })),
+})
+assert.equal(activeThemeId(settings.all()), 'glass')
+assert.deepEqual(settings.get('homeRows').map(row => row.id), ['nextup'])
+for (const key of ['customThemeId', 'showLiveTvButton', 'showShuffleButton']) assert.equal(settings.get(key), undefined)
 await settings.loadSettings()
 assert.equal(settings.get('themeMediaBarLayout'), true)
 
@@ -98,28 +104,21 @@ assert.equal(layout.themeLayoutChanges({ global: [], tv: 'left' }, defaultSettin
 assert.equal(layout.themeLayoutChanges(maximal.layout, { ...defaultSettings, ...expected }), null)
 assert.equal(layout.themeLayoutChanges({ tv: { homeBackdropStyle: 'off' } }, { ...defaultSettings, showHomeBackdrop: false }), null)
 
-// A sync that picks the theme draws it and leaves the layout and the snapshot alone.
-globalThis.__server.themes = [maximal]
+// A retired server theme leaves the built-in theme and layout intact.
 globalThis.__server.envelope = { global: { customThemeId: maximal.id }, tv: {} }
 const before = layoutOf(settings.all())
 await sync.syncOnLogin()
-assert.equal(settings.get('customThemeId'), maximal.id)
 assert.equal(settings.get('useMoonfinPlugin'), true)
-assert.equal(theme().id, maximal.id)
+assert.equal(theme().id, 'moonfin')
 assert.deepEqual(layoutOf(settings.all()), before)
 await layout.loadLayoutSnapshots()
 assert.equal(layout.hasLayoutSnapshot(), false)
 
-// A theme on the server that can't be read doesn't repaint the app on every refresh.
-globalThis.__server.themes = [maximal, { id: 'broken' }]
-const once = theme()
-await refreshServerThemes('http://tv.local', 'token')
-assert.equal(theme(), once)
 
 // Use its layout: the snapshot holds what it replaced, and the values go out in one push in wire form.
 const heard = []
 settings.onChange((keys) => heard.push(keys))
-const spec = getAvailableThemes()[maximal.id]
+const spec = parseThemeSpec(maximal)
 await layout.applyThemeLayout(layout.themeLayoutChanges(spec.layout, settings.all()))
 assert.deepEqual(heard.map((keys) => keys.slice().sort()), [Object.keys(expected).sort()])
 assert.equal(layout.hasLayoutSnapshot(), true)
@@ -214,20 +213,6 @@ const other = { screens: { details: { tv: reversed, global: null, mobile: {} } }
 assert.equal(themeTreeChanges(trees, other, 'details'), false, 'only effective TV layout changes prompt')
 assert.equal(themeTreeChanges(trees, { screens: { details: { global: trees.screens.details.tv } } }, 'details'), false)
 assert.equal(themeTreeChanges(other, { screens: { details: { global: trees.screens.details.global } } }, 'details'), true)
-
-await saveStoreTheme(fixture('purplemax'))
-settings.set('customThemeId', 'purplemax')
-const drawnWithout = settings.get('visualTheme')
-await deleteStoreTheme('purplemax')
-assert.deepEqual(heard.at(-1), ['customThemeId'])
-assert.equal(activeThemeId(settings.all()), drawnWithout)
-await sync.flushSettingsPush()
-const removal = globalThis.__server.pushes.at(-1).values
-assert.equal(removal.customThemeId, '', 'the cleared pick syncs')
-assert.equal('visualTheme' in removal, false, 'and no built-in goes out with it')
-globalThis.__server.envelope = { global: { customThemeId: 'purplemax' }, tv: { customThemeId: '' } }
-await sync.syncOnLogin()
-assert.equal(settings.get('customThemeId'), '', 'the next pull keeps it removed')
 
 console.log('themeLayout checks passed')
 process.exit(0)

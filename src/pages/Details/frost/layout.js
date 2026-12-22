@@ -129,9 +129,6 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   const probe = emptyList()
   const metaH = metaLine(probe, v, x0, 0, cw, c)
   parts.push({ gap: 18, h: metaH, draw: (y) => metaLine(out, v, x0, y, cw, c) })
-  if (v.incomplete) {
-    parts.push({ gap: 8, h: 33, draw: (y) => T(out, 'inc', x0, y, v.incomplete, 20, 'bold', '#e0a33cff', { lh: 33, maxw: cw, maxlines: 1 }) })
-  }
   // A title only in Seerr: where it stands, with a bar while it downloads and the arr's reason under it.
   if (status) {
     const reason = status.reason ? wrapLines(status.reason, 21, 'regular', cw, 3) : []

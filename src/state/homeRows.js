@@ -9,7 +9,7 @@ import { scopedGetItems } from '../services/libraryScope.js'
 import { fetchSeasonalRow } from '../services/externalRowsApi.js'
 import { mergeHomeRows } from '../utils/homeLayout.js'
 import { isExternalRowAvailable, isRowEnabledBySetting } from '../utils/homeRowGates.js'
-import { isLiveTvLibrary, librariesForNav } from '../utils/liveTvLibrary.js'
+import { librariesForNav } from '../utils/liveTvLibrary.js'
 import { findServerSection, isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys } from '../utils/pickedRows.js'
 import { apiSortBy, getGenresIncludeTypes, isPlaylistOrder, resolveSortOrder } from '../utils/homeRowSorting.js'
 import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems, withSeriesUserData } from '../utils/latestMediaRowNormalizer.js'
@@ -19,7 +19,6 @@ import {
   buildSeasonalRow, fetchCalendarRows, fetchCustomHomeRow, fetchExternalPresetRow, formatWatchingNowSubtitle, getExternalHomeRowConfigs,
   normalizeWatchingNowItem, sortExternalItems,
 } from '../utils/externalHomeRows.js'
-import { loadRewatchItems, loadSinceYouWatchedRows } from '../services/homeRecommendations.js'
 import { studioRowSortBy } from '../utils/studioRowSort.js'
 import { studioLogoIndex } from '../pages/Details/studioLogos.js'
 import { pickRepresentative } from './genreSamples.js'
@@ -47,7 +46,7 @@ const RESUME_LIMIT = 12
 const NEXT_UP_LIMIT = 24
 const LATEST_LIMIT = 16
 const PICKED_ROW_LIMIT = 40
-const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'books', 'musicvideos', 'homevideos', 'photos']
+const EXCLUDED_COLLECTION_TYPES = ['livetv', 'boxsets', 'books', 'musicvideos', 'homevideos', 'photos']
 
 const FAVORITES = {
   favoriteMovies: { title: () => $L('Favorite Movies'), types: 'Movie', type: 'poster' },
@@ -69,8 +68,7 @@ const ROW_SETTINGS = [
   'tmdbRowsSortBy', 'tmdbRowsSortOrder', 'seerrRowsSortBy', 'seerrRowsSortOrder',
   'seasonalRowCountry', 'seasonalRowHiddenHolidays', 'seasonalRowAllYear',
   'displayStudiosRows', 'studiosRowSortBy', 'studiosRowSortOrder',
-  'displayRewatchRow', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections', 'rewatchSortBy',
-  'sinceYouWatchedSource', 'sinceYouWatchedSourceItem', 'sinceYouWatchedSourceType', 'sinceYouWatchedIncludeWatched', 'tmdbApiKey',
+  'tmdbApiKey',
   'customHomeRows', 'calendarRowSeeAll', 'seasonalRowEnabled', 'mdblistWatchingNowEnabled', 'mergeRadarrSonarrCalendars', 'dateFormat',
   'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical', 'radarrCalendarShowDate',
   'radarrCalendarHideDownloaded', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo', 'sonarrCalendarHideDownloaded',
@@ -145,9 +143,8 @@ export const pageRow = async (r) => {
   return extendRow(r, ((result && result.Items) || []), moreAfter(result, limit))
 }
 
-// My Media's tiles: every library, the Live TV one too, except in Kids Mode.
 const libraryTiles = (ctx) =>
-  librariesForNav(ctx.allLibs, false, {}).map((lib) => ({ ...lib, Type: 'CollectionFolder', isLibraryTile: true }))
+  librariesForNav(ctx.allLibs).map((lib) => ({ ...lib, Type: 'CollectionFolder', isLibraryTile: true }))
 
 export const parseHiddenMap = (val) => {
   if (!val) return {}
@@ -354,15 +351,6 @@ const LOADERS = {
   'library-tiles': async (ctx) => [row('library-tiles', $L('My Media'), libraryTiles(ctx), 'landscape', { isLibraryRow: true })],
   // The same libraries drawn as icon buttons instead of artwork tiles.
   librarybuttons: async (ctx) => [row('librarybuttons', $L('Library Buttons'), libraryTiles(ctx), 'square', { isLibraryRow: true, isButtonRow: true })],
-  livetv: async (ctx) => {
-    const lib = ctx.allLibs.find((l) => String(l.CollectionType || '').toLowerCase() === 'livetv')
-    if (!lib) return []
-    const items = [
-      { ...lib, Name: $L('Guide'), Type: 'CollectionFolder', isLibraryTile: true },
-      { Id: 'livetv-recordings', Name: $L('Recordings'), Type: 'CollectionFolder', isRecordingsShortcut: true },
-    ]
-    return [row('livetv', $L('Live TV'), items, 'landscape', { isLiveTvRow: true })]
-  },
   'latest-media': async (ctx) => {
     const hideWatched = ctx.s.hideWatchedInRecentRows === true
     return recentRows(ctx, false, (lib) =>
@@ -413,8 +401,6 @@ const LOADERS = {
       : playlists
     return [row('playlists', $L('Playlists'), items, 'square')]
   },
-  activerecordings: async () => [row('activerecordings', $L('Recordings'), itemsOf(await api.getLiveTvRecordings()), 'landscape')],
-  onnow: async () => [row('onnow', $L('On Now'), itemsOf(await api.getLiveTvAiringPrograms(ROW_LIMIT)), 'landscape')],
   // Studio art is a wide logo that Modern's portrait cards would crop, so the row stays Classic in
   // either style. A studio borrows Moonbase's TMDB logo when its name matches exactly.
   studios: async (ctx) => {
@@ -424,15 +410,6 @@ const LOADERS = {
     const items = itemsOf(res)
     if (!items.length) return []
     return [row('studios', $L('Studios'), withStudioLogos(items, await logos, getServerUrl(), getApiKey()), 'landscape', { forceClassic: true })]
-  },
-  rewatch: async (ctx) => {
-    const items = await loadRewatchItems(api, {
-      rewatchIncludeMovies: ctx.s.rewatchIncludeMovies,
-      rewatchIncludeShows: ctx.s.rewatchIncludeShows,
-      rewatchIncludeCollections: ctx.s.rewatchIncludeCollections,
-      rewatchSortBy: ctx.s.rewatchSortBy,
-    }).catch(() => null)
-    return items && items.length ? [row('rewatch', $L('Rewatch'), items, 'poster')] : []
   },
   seasonal: async (ctx) => {
     if (!(await pluginReady(ctx, 'seasonal'))) return []
@@ -451,30 +428,6 @@ const withStudioLogos = (studios, logoList, serverUrl, token) => {
   })
 }
 
-// Every Since you watched row comes from one read. Seerr's suggestions only join while Seerr is on and signed in.
-const sinceYouWatched = (ctx) =>
-  ctx.syw ||
-  (ctx.syw = ctx.seerr.then((seerr) =>
-    loadSinceYouWatchedRows(
-      api,
-      {
-        sinceYouWatchedSource: ctx.s.sinceYouWatchedSource,
-        sinceYouWatchedSourceItem: ctx.s.sinceYouWatchedSourceItem,
-        sinceYouWatchedSourceType: ctx.s.sinceYouWatchedSourceType,
-        sinceYouWatchedIncludeWatched: ctx.s.sinceYouWatchedIncludeWatched,
-        tmdbApiKey: ctx.s.tmdbApiKey,
-        recommendationsSupported: !!(seerr && seerr.pluginInfo && seerr.pluginInfo.recommendationsSupported === true),
-      },
-      ctx.sywIndexes,
-      !!(seerr && seerr.enabled && seerr.authenticated)
-    ).catch(() => [])
-  ))
-
-const loadSinceYouWatchedSection = async (ctx, section) => {
-  const found = (await sinceYouWatched(ctx)).find((r) => r.id === section.id)
-  if (!found) return []
-  return [row(found.id, $L('Since you watched {name}').replace('{name}', found.seedName), found.items, 'poster', found.isSeerr === true ? { isOnlineRecoRow: true } : undefined)]
-}
 
 // A list the viewer pasted, resolved against the library like the charts.
 const loadCustom = async (ctx, section) => {
@@ -657,8 +610,6 @@ export const homeSections = (s) => {
     } else if (CALENDAR_IDS.indexOf(cfg.id) >= 0) {
       if (!(calendarsMerged && calendarPlanned)) sections.push(cfg)
       calendarPlanned = true
-    } else if (cfg.id.indexOf('sinceyouwatched') === 0) {
-      if (parseInt(cfg.id.replace('sinceyouwatched', ''), 10) >= 1) sections.push(cfg)
     } else if (isPickedRow(cfg)) {
       if (isPickedRowShown(cfg, s, serverUrl, getServerType(), others) && (!cfg.serverUrl || isActiveServerRow(cfg.serverUrl, serverUrl, others))) sections.push(cfg)
     } else if (isSeerrSliderRow(cfg)) {
@@ -698,10 +649,6 @@ export const planHomeRows = (libraries, tried = null) => {
     hiddenNU: parseHiddenMap(s.hiddenNextUpSeries),
     genresTypes: getGenresIncludeTypes(s.genresRowItemFilter),
     favoriteSort: apiSortBy(s.favoritesRowSortBy || 'SortName'),
-    sywIndexes: sections
-      .filter((x) => x.id.indexOf('sinceyouwatched') === 0)
-      .map((x) => parseInt(x.id.replace('sinceyouwatched', ''), 10))
-      .sort((a, b) => a - b),
     calendarIds,
     calendarsMerged,
   }
@@ -740,7 +687,6 @@ const loadSectionRows = async (section, ctx) => {
   if (chart) return loadChart(ctx, chart)
   if (section.custom) return loadCustom(ctx, section)
   if (CALENDAR_IDS.indexOf(section.id) >= 0) return loadCalendar(ctx, section)
-  if (section.id.indexOf('sinceyouwatched') === 0) return loadSinceYouWatchedSection(ctx, section)
   // Continue Watching and Next Up don't read the libraries, so they don't wait for them.
   if (['resume', 'nextup', 'continue-nextup'].indexOf(section.id) < 0) await ctx.libsReady
   return LOADERS[section.id](ctx)
@@ -756,9 +702,6 @@ const SECTION_TITLES = {
   collections: () => $L('Collections'),
   genres: () => $L('Genres'),
   playlists: () => $L('Playlists'),
-  activerecordings: () => $L('Recordings'),
-  livetv: () => $L('Live TV'),
-  onnow: () => $L('On Now'),
   mdblist_watching_now: () => $L('Watching on MDBList'),
   seasonal: () => $L('Seasonal Row'),
 }
@@ -768,7 +711,6 @@ const sectionTitle = (section, ctx) => {
   const id = section.id
   if (SECTION_TITLES[id]) return SECTION_TITLES[id]()
   if (section.custom) return section.custom.name || section.custom.title || $L('Custom')
-  if (id.indexOf('sinceyouwatched') === 0) return $L('Since you watched')
   if (id === 'radarr_calendar') return ctx.calendarsMerged ? $L('Upcoming Releases') : $L('Upcoming Movies')
   if (id === 'sonarr_calendar') return ctx.calendarsMerged ? $L('Upcoming Releases') : $L('Upcoming Episodes')
   if (FAVORITES[id]) return FAVORITES[id].title()

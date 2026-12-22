@@ -13,11 +13,7 @@ import {readStudioRow} from '../utils/studioRowSort';
 const APP_VERSION = packageJson.version;
 
 const PLATFORM_IDENTITY = {
-	tizen: {appName: 'Moonfin for Tizen', deviceName: 'Samsung Smart TV', tag: 'tizen'},
-	roku: {appName: 'Moonfin for Roku', deviceName: 'Roku', tag: 'roku'},
-	vega: {appName: 'Moonfin for Fire TV', deviceName: 'Fire TV', tag: 'vega'},
 	webos: {appName: 'Moonfin for webOS', deviceName: 'LG Smart TV', tag: 'webos'},
-	xbox: {appName: 'Moonfin for Xbox', deviceName: 'Xbox', tag: 'xbox'}
 };
 const {appName: APP_NAME, deviceName: DEVICE_NAME, tag: platformTag} = PLATFORM_IDENTITY[getPlatform()] || PLATFORM_IDENTITY.webos;
 
@@ -138,13 +134,9 @@ export const getApiKey = () => accessToken;
 export const getDeviceInfo = () => ({appName: APP_NAME, appVersion: APP_VERSION, deviceName: DEVICE_NAME, deviceId});
 export const buildEmbyAuthHeader = (token) => buildAuthHeader('emby', token);
 
-// Past roughly this much of a query string, servers and the proxies in front of them start
-// refusing the URL outright, so a long list of ids travels in a body instead.
-const CHANNEL_IDS_URL_LIMIT = 1800;
 const PLAYLIST_ITEM_FIELDS = 'Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,DateCreated,SortName';
 // Enough to find which playlists hold an item and remove it again.
 const ENTRY_ID_FIELDS = 'Fields=PlaylistItemId&EnableImages=false&EnableUserData=false';
-const LIVE_TV_CATEGORY_FLAGS = {movies: 'IsMovie', series: 'IsSeries', sports: 'IsSports', news: 'IsNews', kids: 'IsKids'};
 
 const DEFAULT_TIMEOUT_MS = 15000;
 const PLAYBACK_TIMEOUT_MS = 120000;
@@ -855,111 +847,6 @@ export const api = {
 
 	getThemeSongs: (itemId, inheritFromParent = true) =>
 		request(`/Items/${itemId}/ThemeSongs?UserId=${currentUser}&InheritFromParent=${inheritFromParent}`),
-
-	// Without a limit this returns the full lineup, which the guide sorts and filters itself.
-	getLiveTvChannels: (startIndex = 0, limit) =>
-		request(`/LiveTv/Channels?UserId=${currentUser}&EnableFavoriteSorting=true&Fields=ImageTags,UserData&EnableTotalRecordCount=false&StartIndex=${startIndex}${limit ? `&Limit=${limit}` : ''}`),
-
-	getLiveTvPrograms: (channelIds, startDate, endDate, {category} = {}) => {
-		const ids = Array.isArray(channelIds) ? channelIds : [channelIds];
-		const joined = ids.join(',');
-		// A program already under way when the guide opens starts before the window, so ask
-		// for everything overlapping it rather than only what fits inside it. User data
-		// stays out of the response because nothing in the guide reads it per program.
-		const params = {
-			UserId: currentUser,
-			MinEndDate: startDate instanceof Date ? startDate.toISOString() : startDate,
-			MaxStartDate: endDate instanceof Date ? endDate.toISOString() : endDate,
-			Fields: 'Overview',
-			EnableImages: false,
-			EnableUserData: false,
-			EnableTotalRecordCount: false
-		};
-		// A category the server can match itself, so the guide can walk a sparse genre across the
-		// whole lineup without pulling every channel's schedule.
-		const categoryFlag = LIVE_TV_CATEGORY_FLAGS[category];
-		if (categoryFlag) params[categoryFlag] = true;
-
-		// A batch of channel ids runs past what some servers accept in a URL, and they
-		// answer with an error rather than a shorter guide, so those travel in a body.
-		if (joined.length > CHANNEL_IDS_URL_LIMIT) {
-			return request('/LiveTv/Programs', {
-				method: 'POST',
-				body: {...params, ChannelIds: ids}
-			});
-		}
-		return request(`/LiveTv/Programs?${buildQueryString(params)}&ChannelIds=${joined}`);
-	},
-
-	getLiveTvProgram: (programId) =>
-		request(`/LiveTv/Programs/${programId}?UserId=${currentUser}`),
-
-	getLiveTvAiringPrograms: (limit) =>
-		request(`/LiveTv/Programs/Recommended?UserId=${currentUser}&IsAiring=true&Limit=${limit}&Fields=PrimaryImageAspectRatio`),
-
-	// The recordings screen asks for one category per call. Without options this is the plain
-	// full listing.
-	getLiveTvRecordings: (options = {}) => {
-		const params = [`UserId=${currentUser}`];
-		if (options.limit) params.push(`Limit=${options.limit}`);
-		if (options.isSeries) params.push('IsSeries=true');
-		if (options.isMovie) params.push('IsMovie=true');
-		if (options.isSports) params.push('IsSports=true');
-		if (options.isKids) params.push('IsKids=true');
-		if (options.isInProgress) params.push('IsInProgress=true');
-		params.push(options.isInProgress ? 'Fields=ImageTags,Overview,DateCreated' : 'Fields=ImageTags,Overview', 'EnableImages=true');
-		return request(`/LiveTv/Recordings?${params.join('&')}`);
-	},
-
-	getLiveTvTimers: () =>
-		request(`/LiveTv/Timers`),
-
-	// Both timer kinds are created from the server's own defaults for a program
-	// rather than a hand built body. The series endpoint needs a fully populated
-	// SeriesTimerInfoDto, and a single timer inherits whatever recording padding
-	// the user set server side.
-	getLiveTvTimerDefaults: (programId) =>
-		request(`/LiveTv/Timers/Defaults?ProgramId=${programId}`),
-
-	createLiveTvTimer: async (programId) => {
-		let payload;
-		try {
-			payload = {...(await api.getLiveTvTimerDefaults(programId))};
-			if (payload.ProgramId == null) payload.ProgramId = programId;
-		} catch {
-			// Older servers have no defaults endpoint but still accept a bare id.
-			payload = {ProgramId: programId};
-		}
-		return request(`/LiveTv/Timers`, {method: 'POST', body: payload});
-	},
-
-	cancelLiveTvTimer: (timerId) =>
-		request(`/LiveTv/Timers/${timerId}`, {
-			method: 'DELETE'
-		}),
-
-	getLiveTvSeriesTimers: () =>
-		request(`/LiveTv/SeriesTimers`),
-
-	// No bare id fallback here, a series timer is only valid as a fully
-	// populated dto and the defaults call is the only thing that produces one.
-	// The flags pick which episodes it records on top of those defaults.
-	createLiveTvSeriesTimer: async (programId, flags) => {
-		const payload = {...(await api.getLiveTvTimerDefaults(programId)), ...flags};
-		if (payload.ProgramId == null) payload.ProgramId = programId;
-		return request(`/LiveTv/SeriesTimers`, {method: 'POST', body: payload});
-	},
-
-	getLiveTvSeriesTimer: (seriesTimerId) =>
-		request(`/LiveTv/SeriesTimers/${seriesTimerId}`),
-
-	updateLiveTvSeriesTimer: (seriesTimerId, rule) =>
-		request(`/LiveTv/SeriesTimers/${seriesTimerId}`, {method: 'POST', body: rule}),
-
-	cancelLiveTvSeriesTimer: (seriesTimerId) =>
-		request(`/LiveTv/SeriesTimers/${seriesTimerId}`, {
-			method: 'DELETE'
-		}),
 
 	searchRemote: searchRemoteVia(request),
 

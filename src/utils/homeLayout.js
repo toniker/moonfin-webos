@@ -55,15 +55,7 @@ export const DEFAULT_HOME_ROWS = [
 	{id: 'imdb-popular-movies', name: 'IMDb Most Popular Movies', enabled: false, order: 17},
 	{id: 'imdb-popular-tv', name: 'IMDb Most Popular TV Shows', enabled: false, order: 18},
 	{id: 'imdb-lowest-rated', name: 'IMDb Lowest Rated Movies', enabled: false, order: 19},
-	{id: 'sinceyouwatched1', name: 'Since You Watched Row 1', enabled: false, order: 21},
-	{id: 'sinceyouwatched2', name: 'Since You Watched Row 2', enabled: false, order: 22},
-	{id: 'sinceyouwatched3', name: 'Since You Watched Row 3', enabled: false, order: 23},
-	{id: 'sinceyouwatched4', name: 'Since You Watched Row 4', enabled: false, order: 24},
-	{id: 'sinceyouwatched5', name: 'Since You Watched Row 5', enabled: false, order: 25},
-	{id: 'rewatch', name: 'Rewatch', enabled: false, order: 26},
 	{id: 'playlists', name: 'Playlists', enabled: false, order: 27},
-	{id: 'activerecordings', name: 'Recordings', enabled: false, order: 32},
-	{id: 'livetv', name: 'Live TV', enabled: false, order: 33},
 	{id: 'seerr_shortcuts', name: 'Seerr Browse', enabled: false, order: 34},
 	{id: 'seerr_recent_requests', name: 'Recent Requests', enabled: false, order: 35},
 	{id: 'seerr_recently_added', name: 'Recently Added', enabled: false, order: 36},
@@ -97,7 +89,6 @@ export const DEFAULT_HOME_ROWS = [
 	{id: 'librarybuttons', name: 'Library Buttons', enabled: false, order: 62},
 	{id: 'studios', name: 'Studios', enabled: false, order: 63},
 	{id: 'seasonal', name: 'Seasonal Row', enabled: false, order: 64},
-	{id: 'onnow', name: 'On Now', enabled: false, order: 65},
 	{id: 'mdblist_watching_now', name: 'Watching on MDBList', enabled: false, order: 66},
 	...CHART_ROWS.map((row, index) => ({id: row.id, name: row.title, enabled: false, order: 67 + index}))
 ];
@@ -171,8 +162,8 @@ export const homeRowImageTypesFromServer = (value) => {
 };
 
 // A layout saved before the IMDb Top Rated English Movies row was removed still lists it.
-const RETIRED_ROWS = new Set(['imdb-top-english', 'favoriteArtists', 'favoriteAlbums', 'favoriteSongs', 'audioartists', 'audioalbums', 'audioplaylists', 'resumeaudio']);
-export const withoutRetiredRows = (rows) => (Array.isArray(rows) ? rows.filter((row) => !RETIRED_ROWS.has(row?.id)) : rows);
+const RETIRED_ROWS = new Set(['imdb-top-english', 'favoriteArtists', 'favoriteAlbums', 'favoriteSongs', 'audioartists', 'audioalbums', 'audioplaylists', 'resumeaudio', 'livetv', 'activerecordings', 'onnow', 'rewatch']);
+export const withoutRetiredRows = (rows) => (Array.isArray(rows) ? rows.filter((row) => !RETIRED_ROWS.has(row?.id) && !/^sinceyouwatched\d+$/.test(row?.id)) : rows);
 
 // A row the saved layout lacks is appended switched off, except where `enabledById` says
 // otherwise. The seasonal row uses that: a client that predates it drops it from the layout it

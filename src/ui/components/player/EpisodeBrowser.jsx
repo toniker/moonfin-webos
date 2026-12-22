@@ -11,8 +11,6 @@ import { theme, shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { keyed } from '../library/pageKit.js'
 import { EB, episodeRows, keepInView, revealTab, seasonTabs } from './layouts.js'
-import { markerPills } from './animePills.js'
-import { areAnimeMarkersEnabled, fetchSeriesMarkers, markerForEpisode } from '../../../services/animeMarkersApi.js'
 
 // What the browser last showed for each series, so opening it again draws at once while it asks
 // the server again. The key keeps one viewer's watched marks away from another account.
@@ -34,7 +32,6 @@ const TAB_FILL = { duration: 200 }
 // The in-player episode browser: a dialog with the series logo, the seasons as tabs and the
 // season's episodes underneath. The holder mounts it, calls open(item) with the playing episode,
 // focuses it, and hears onEpisode(episode). Back is the holder's. Each row carries the series'
-// filler, canon and dub pills when the Moonfin plugin has anime markers for it.
 // shortcut: only the signed-in server's episodes are listed. Add the other servers if merged
 // libraries reach the player.
 export default function EpisodeBrowser(props) {
@@ -65,7 +62,6 @@ export default function EpisodeBrowser(props) {
   let placed = false
   let episodes = []
   let seasonId = null
-  let markers = null
   let seasons = []
 
   // The theme colors the panel, its title and rule, the season tabs and the focus ring. The row
@@ -111,19 +107,6 @@ export default function EpisodeBrowser(props) {
   const rowLit = createSelector(() => (active() && zone() === 'list' ? cur() : -1))
   const tabLit = createSelector(() => (active() && zone() === 'tabs' ? tabAt() : -1))
   const isSeason = createSelector(seasonAt)
-  // The shown rows' anime pills, in one list of their own.
-  const pills = keyed(
-    createMemo(() => {
-      const out = []
-      shown().forEach((r) => {
-        ;(r.pills || []).forEach((pl) =>
-          out.push({ ...pl, key: `${r.key}:${pl.key}`, x: 363 + pl.x, y: r.y + r.pillsY, edge: { width: 1, color: hex(pl.border) } }),
-        )
-      })
-      return out
-    }),
-    (pl) => pl.key,
-  )
 
   const placePlaying = () => {
     const r = rows()[cur()]
@@ -147,11 +130,9 @@ export default function EpisodeBrowser(props) {
     const was = episodes[cur()]
     episodes = list || []
     const at = (id) => episodes.findIndex((e) => String(e.Id) === String(id))
-    const marks = markers
     const laid = episodeRows(episodes, item.Id, {
       thumb,
       hideOverview: hidesMediaDescription({ Type: 'Episode' }, settings.all()),
-      pillsFor: (ep) => (marks ? markerPills(markerForEpisode(marks, ep.Id), null, true) : []),
     })
     setRows(laid)
     // The first time episodes show, the list scrolls to the playing one and focus moves to it. That
@@ -209,16 +190,6 @@ export default function EpisodeBrowser(props) {
     setNameFont(fontFor(heading, 'bold'))
     const known = heldEntry.seasons
     seasonId = known ? initialSeasonId(known, it) : seasonIdOf(it)
-    markers = null
-    if (areAnimeMarkersEnabled(settings.all()) && it.SeriesId) {
-      fetchSeriesMarkers(it.SeriesId, { serverUrl: it._serverUrl })
-        .then((m) => {
-          if (!alive || mine !== gen || !m) return
-          markers = m
-          show()
-        })
-        .catch(() => {})
-    }
     updateSeasons(known)
     show()
     loadSeason(seasonIdOf(it))
@@ -464,20 +435,6 @@ export default function EpisodeBrowser(props) {
                         color={t().os(0.72)}
                       >
                         {r.overview || ' '}
-                      </text>
-                    </view>
-                  )
-                }}
-              </For>
-            </view>
-            <view>
-              <For each={pills.keys()}>
-                {(k) => {
-                  const pl = pills.item(k)
-                  return (
-                    <view x={pl().x} y={pl().y} width={pl().w} height={23.5} borderRadius={8} color={pl().fill} border={pl().edge}>
-                      <text fontFamily={lineFont} fontSize={13} x={10} y={3} lineHeight={19.5} letterSpacing={0.2} color={pl().text}>
-                        {pl().label}
                       </text>
                     </view>
                   )

@@ -69,16 +69,13 @@ const READ_WITH = {
   'continue-nextup': ['nextUpMaxDays'],
   'latest-media': RECENT_KEYS,
   'recently-released': [...RECENT_KEYS, 'recentlyReleasedSeriesType'],
-  rewatch: ['rewatchSortBy', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections'],
-  sinceyouwatched: ['sinceYouWatchedSource', 'sinceYouWatchedSourceType', 'sinceYouWatchedSourceItem', 'sinceYouWatchedIncludeWatched'],
   seasonal: ['seasonalRowAllYear', 'seasonalRowCountry', 'seasonalRowHiddenHolidays'],
 }
-const readWith = (id) => READ_WITH[id.replace(/^sinceyouwatched\d+$/, 'sinceyouwatched')] || []
+const readWith = (id) => READ_WITH[id] || []
 const WATCHING_ROWS = ['continue-nextup', 'resume', 'nextup']
 // The sections a setting puts on Home or takes off it.
 const CHANGED_ROWS = {
   mergeContinueWatchingNextUp: WATCHING_ROWS,
-  displayRewatchRow: ['rewatch'],
   seasonalRow: ['seasonal'],
 }
 // Continue Watching stands in for the merged row, and the other way round, until the new one loads.

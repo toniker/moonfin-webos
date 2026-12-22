@@ -16,7 +16,6 @@ const STUBS = {
     export const cleanupVideoElement = async (v) => { log.push(['cleanup']) }
     export const keepScreenOn = (on) => log.push(['screen', on])
     export const waitForDecoderRelease = async () => log.push(['decoder'])
-    export const resumesAfterFirstFrame = () => !!globalThis.__afterFrame
     export const isAudioStreamPlayable = (stream) => stream.Codec !== 'truehd'`,
   'services/playback.js': `export const getCurrentSession = () => ({ capabilities: { screenWidth: 3840, screenHeight: 2160 } })`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
@@ -213,15 +212,10 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   await engine.stop()
 }
 {
-  // Where a seek before the first frame never lands, the file opens at its start and the resume waits for the frame.
-  globalThis.__afterFrame = true
   const v = makeVideo()
   globalThis.__video = v
   await engine.open({ url: 'http://s/hevc.mp4', playMethod: 'DirectPlay', startSeconds: 50 })
-  assert.equal(v.src, 'http://s/hevc.mp4')
-  v.fire('loadeddata')
-  assert.equal(v.currentTime, 50)
-  globalThis.__afterFrame = false
+  assert.equal(v.src, 'http://s/hevc.mp4#t=50')
   await engine.stop()
 }
 {
@@ -278,9 +272,6 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('seeked')
   await seeking
   assert.equal(landed, true)
-  // The seekable range, and the dropped frame count.
-  v.seekable = { length: 1, start: () => 5, end: () => 905 }
-  assert.deepEqual(engine.liveRange(), { start: 5, end: 905 })
   v.getVideoPlaybackQuality = () => ({ droppedVideoFrames: 7 })
   assert.equal(engine.droppedFrames(), 7)
   await engine.stop()

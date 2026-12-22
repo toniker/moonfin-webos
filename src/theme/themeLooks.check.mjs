@@ -22,7 +22,7 @@ const settings = await import('../state/settings.js')
 const { theme } = await import('../ui/theme.js')
 const text = await import('../ui/text.js')
 const { themeFonts } = await import('../ui/fonts.js')
-const { registerStoreTheme, resolveThemeById } = await import('./themeRegistry.js')
+const { setPreviewTheme, resolveThemeById } = await import('./themeRegistry.js')
 const { parseThemeSpec } = await import('./themeSpec.js')
 const { homeLook } = await import('../ui/components/home/look.js')
 const { dialogTitleLook, settingsFaces } = await import('../ui/components/settings/faces.js')
@@ -30,8 +30,11 @@ const { libraryChrome } = await import('../ui/components/library/libraryChrome.j
 
 const asked = []
 text.onThemeFonts((name) => asked.push(name))
+const fixtures = new Map()
+const registerFixture = (spec) => fixtures.set(spec.id, spec)
 const use = (id) => {
-  settings.update({ visualTheme: id, customThemeId: id, focusBorderColor: '' })
+  setPreviewTheme(fixtures.get(id))
+  settings.update({ visualTheme: id, focusBorderColor: '' })
   return theme()
 }
 
@@ -99,7 +102,7 @@ const neon = use('neon_pulse')
 const neonLook = { home: homeLook(settings.all()), dialog: dialogTitleLook('Sort'), chrome: libraryChrome({ style: 'classic', title: 'Films', titleFont: 'x', count: 3, show: true, ms: 0 }) }
 const NEON_SPEC = resolveThemeById('neon_pulse')
 const purpleSpec = parseThemeSpec(JSON.parse(JSON.stringify({ ...NEON_SPEC, id: 'neon_purple', displayName: 'Neon Purple', colors: { ...NEON_SPEC.colors, accent: '#FF9B30FF' } })))
-registerStoreTheme(purpleSpec)
+registerFixture(purpleSpec)
 const purple = use('neon_purple')
 assert.equal(purple.id, 'neon_purple')
 const chrome = libraryChrome({ style: 'classic', title: 'Films', titleFont: 'x', count: 3, show: true, ms: 0 })
@@ -135,7 +138,7 @@ for (const id of ['moonfin', 'neon_pulse', 'glass', '8bit_hero']) assert.equal(u
 const fixture = (name) => parseThemeSpec(JSON.parse(readFileSync(new URL(`./fixtures/good/${name}.theme.json`, import.meta.url), 'utf8')))
 const INKS = { bluesneyplus: '#ffffffff', midnight: '#ffffffff', purplier: '#ffffffff', fixture_moonfin: '#000000ff', dracula: '#282a36ff' }
 for (const [id, ink] of Object.entries(INKS)) {
-  registerStoreTheme(fixture(id))
+  registerFixture(fixture(id))
   assert.equal(use(id).onButtonActive, ink, id)
 }
 

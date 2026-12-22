@@ -16,7 +16,7 @@ import * as cache from '../../../state/browseCache.js'
 import * as settings from '../../../state/settings.js'
 import { holdScreensaver } from '../../../state/shell/idle.js'
 import { shell } from '../../../state/shell/shellState.js'
-import { getPlatform, isLegacyTizen } from '../../../platform.js'
+import { getPlatform } from '../../../platform.js'
 
 // The backdrop a focused title shows behind the rows, none with Home's backdrop turned off.
 export const backdropFor = (it) => {
@@ -106,7 +106,7 @@ export const createRowPreview = (shown) => {
   })
   const sync = () => {
     const st = settings.all()
-    const allowed = mediaPreviewAllowedOnDevice({ platform, legacyTizen: isLegacyTizen(), webosVersion, performanceMode: st.performanceMode })
+    const allowed = mediaPreviewAllowedOnDevice({ platform, webosVersion, performanceMode: st.performanceMode })
     preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && untrack(shown) && !cache.appHidden() && !shell.saver && !shell.timesUp)
     preview.setAudioEnabled(st.previewAudioEnabled !== false)
   }

@@ -146,7 +146,7 @@ const remux = await replanFor({ AudioStreamIndex: spanish }, { delivery: 'server
 assert.equal(remux.operation, 'track_change')
 assert.deepEqual(remux.selected_tracks.audio, SPANISH)
 
-// webOS and Tizen put any track of the original file on themselves, so Silo is told so and can direct play a
+// webOS put any track of the original file on themselves, so Silo is told so and can direct play a
 // non-default track picked before playback. A platform that can't still gets the file only on its default track.
 const startDelivery = async (platform, extra = {}, device) => {
   let start
@@ -168,19 +168,11 @@ const startDelivery = async (platform, extra = {}, device) => {
 }
 const startClaims = async (platform, device) => (await startDelivery(platform, {}, device)).validated_claims
 assert.ok((await startClaims('webos')).includes('client_selected_audio_track_v1'))
-assert.ok((await startClaims('tizen')).includes('client_selected_audio_track_v1'))
-assert.ok((await startClaims('tizen', { tizenVersion: 5 })).includes('client_selected_audio_track_v1'))
-assert.ok(!(await startClaims('vega')).includes('client_selected_audio_track_v1'))
-// The Xbox switches tracks only through the console player, which its capabilities report.
-assert.ok((await startClaims('xbox', { selectsAnyAudioTrack: true })).includes('client_selected_audio_track_v1'))
-assert.ok(!(await startClaims('xbox', { selectsAnyAudioTrack: false })).includes('client_selected_audio_track_v1'))
-assert.ok(!(await startClaims('xbox')).includes('client_selected_audio_track_v1'))
 
 // A new session starts without the original file where direct play is off for the title, or it failed here.
 assert.equal((await startDelivery('webos', { DirectPlayFailed: true })).enabled, false)
 assert.equal((await startDelivery('webos', { DirectPlayFailed: false })).enabled, true)
 // Or the TV can't play the asked track from the file.
-assert.equal((await startDelivery('tizen', { AudioNotNative: true })).enabled, false)
 
 const original = (body) => body.client_playback_context.deliveries.original_http
 

@@ -204,8 +204,6 @@ export default function Atlas(props) {
       if (tile.seerr) {
         const libraryId = item.mediaInfo && (item.mediaInfo.jellyfinMediaId || item.mediaInfo.mediaId)
         router.to(libraryId ? `/details/${libraryId}` : `/seerr/item/${item.mediaType || item.media_type || 'movie'}/${item.id}`)
-      } else if (kind === 'livetv' || item.Type === 'Recording') {
-        router.to(`/player/${item.Id}`)
       } else {
         router.to(`/details/${item.Id}`)
       }

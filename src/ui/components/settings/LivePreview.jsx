@@ -306,7 +306,6 @@ export default function LivePreview(props) {
           settings={withTried()}
           library={library()}
           homeRows={stageRows()}
-          hasLiveTv={props.hasLiveTv}
           radius={RADIUS}
           behind={props.bg || theme().page}
         />

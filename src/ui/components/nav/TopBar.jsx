@@ -192,7 +192,7 @@ export default function TopBar(props) {
   }
   const onFocusChanged = (has) => {
     if (has) {
-      // The bar enters on Home, on the entry App asked for (Surprise me, after its dialog closes), or on the
+      // The bar enters on Home, on the entry App asked for, or on the
       // entry under the Magic Remote's cursor.
       const want = takeNavEntry()
       const i = want ? items().findIndex((x) => x.key === want) : -1

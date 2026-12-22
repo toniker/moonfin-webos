@@ -13,7 +13,6 @@ export const NOTIFICATION_PREF_DEFAULTS = {
 	notifyOnLibraryAdded: true,
 	notifyOnIssues: true,
 	notifyOnNewMedia: false,
-	notifyOnRecordings: true,
 	newMediaScope: 'all',
 	newMediaLibraryIds: []
 };

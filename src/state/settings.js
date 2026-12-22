@@ -40,8 +40,14 @@ const bump = () => {
 export const loadSettings = async (stored) => {
   if (stored === undefined) stored = await getFromStorage('settings')
   settings = { ...defaultSettings, ...(stored || {}) }
-  // Discard loader preferences left by older builds.
-  for (const key of ['loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed', 'showLoadingAnimationText']) {
+  // Discard preferences for features removed from this fork.
+  for (const key of [
+    'customThemeId', 'showShuffleButton', 'shuffleContentType', 'showLiveTvButton', 'liveTvSkipGuide', 'liveTvChannelSortBy',
+    'displayRewatchRow', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections', 'rewatchSortBy',
+    'sinceYouWatchedSource', 'sinceYouWatchedSourceItem', 'sinceYouWatchedSourceType', 'sinceYouWatchedIncludeWatched',
+    'xboxNativePlayer', 'xboxDolbyVision', 'xboxPassthrough',
+    'loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed', 'showLoadingAnimationText',
+  ]) {
     delete settings[key]
   }
   settings.homeRows = withoutRetiredRows(settings.homeRows)

@@ -4,7 +4,6 @@
 const PAD_X = 24
 export const BAR = { X: 24, W: 1872, H: 6 }
 export const BTN = 84
-export const LIVE_BTN = 78
 const LINE = 33
 const H1_LINE = 32.4
 const H1_MARGIN = 27 * 0.67
@@ -18,14 +17,8 @@ export const logoHeight = (aspect) => {
 }
 
 // The top bar: { titleY, secondaryY, height } for a logo with or without a title line, a secondary line over
-// the title, or a title alone. Live TV's row is { badge, nameY, programY, height }.
-export const topLayout = ({ logo, logoH, secondary, title, live, program }) => {
-  if (live) {
-    const infoH = program ? LINE + 3 + LINE : LINE
-    const rowH = Math.max(LINE + 12, infoH)
-    const top = 12
-    return { badgeY: top + (rowH - (LINE + 12)) / 2, nameY: top + (rowH - infoH) / 2, programY: top + (rowH - infoH) / 2 + LINE + 3, height: top + rowH + 18 }
-  }
+// the title, or a title alone.
+export const topLayout = ({ logo, logoH, secondary, title }) => {
   if (logo) {
     if (!title) return { height: 12 + logoH + 8 + 18 }
     const titleY = 12 + logoH + Math.max(8, H1_MARGIN)
@@ -44,34 +37,23 @@ export const topLayout = ({ logo, logoH, secondary, title, live, program }) => {
 const FETCH_H = 27
 
 // The bottom bar laid out from the screen's bottom edge up: the button row, then the bar with its time rows
-// (or Live TV's timeline), then the 24 of padding where the gradient starts. fetching adds the subtitle fetch
+// then the 24 of padding where the gradient starts. fetching adds the subtitle fetch
 // indicator's line on top, 12 above what it sits on.
-export const bottomLayout = ({ live, above, below, buttons, liveEpisode, liveWindow, fetching }) => {
-  const rowH = buttons ? (live ? LIVE_BTN : BTN) : 0
+export const bottomLayout = ({ above, below, buttons, fetching }) => {
+  const rowH = buttons ? BTN : 0
   const btnY = 1080 - 12 - rowH
   const out = { btnY }
   let top
-  if (!live) {
-    let barBottom
-    if (below) {
-      out.belowY = btnY - 6 - LINE
-      barBottom = out.belowY - 8
-    } else barBottom = btnY - Math.max(8, 6)
-    out.barY = barBottom - BAR.H
-    top = out.barY
-    if (above) {
-      out.aboveY = out.barY - 6 - LINE
-      top = out.aboveY
-    }
-  } else {
-    out.labelsY = btnY - 6 - LINE
-    const trackH = liveWindow ? BAR.H : 4
-    out.barY = out.labelsY - (liveWindow ? 8 : 6) - trackH
-    top = out.barY
-    if (liveEpisode) {
-      out.episodeY = out.barY - 6 - LINE
-      top = out.episodeY
-    }
+  let barBottom
+  if (below) {
+    out.belowY = btnY - 6 - LINE
+    barBottom = out.belowY - 8
+  } else barBottom = btnY - Math.max(8, 6)
+  out.barY = barBottom - BAR.H
+  top = out.barY
+  if (above) {
+    out.aboveY = out.barY - 6 - LINE
+    top = out.aboveY
   }
   if (fetching) {
     out.fetchY = top - 12 - FETCH_H

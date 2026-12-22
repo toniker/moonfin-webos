@@ -15,14 +15,11 @@ Open [the feature dashboard](features.html) locally to review the remaining feat
 - **A proper on-screen keyboard** in four styles with layouts that follow your language, plus sign-in that finds servers on your network by itself.
 - **Native Seerr integration** for browsing, discovering, and requesting content in HD or 4K from your TV, with requests, issue reporting, and a watchlist button built into the detail screen. Season and collection requests start in HD. If only 4K is available, turn on 4K before submitting.
 - **A Calendar** of upcoming episodes and movies from Sonarr and Radarr, and **smart search** that finds titles from a few words describing them, through the Moonbase plugin.
-- **Live TV and DVR** with a program guide that opens on your last channel, a quick channel changer, rewind and Jump to Live during live playback, and recording right from the player.
 - **Advanced subtitles**, including PGS image subtitles, styled ASS/SSA through libass, dual subtitles, and in-app subtitle downloads in up to five languages at once.
-- **Themes** with four built-in looks including Glass and 8-bit Hero, a Theme Store for community themes, and accent color customization. A theme can change the fonts, the cards, the media bar and how the details pages are laid out, and you can preview one before you pick it. Build your own in the [theme editor](https://moonfin.io/theme-editor). Loading animations and the screensaver's backdrop, clock or logo are yours to customize with a live preview, and screens show skeleton placeholders while they load.
+- **Four built-in themes** with accent colors and live previews. Choose Moonfin, Neon Pulse, Glass or 8-bit Hero.
 - **A featured media bar** with six layouts, including the rounded Aya hero, over **Carousel home rows** that show the focused title's details in a panel under each row. Each row can also have its own look, Carousel, Modern or Classic. Rows can also come from IMDb, TMDB, MDBList and JustWatch charts, Seerr, Sonarr and Radarr, and your own lists, see [Home Rows](https://github.com/Moonfin-Client/Plugin/wiki/Home-Rows).
 - **Personal ratings** as a like, stars, or a score out of ten, with half and quarter steps on Jellyfin, usable as a library filter.
-- **Surprise Me** for when you can't decide. Answer a few quick questions and Moonfin picks something from your library.
 - **Notifications and avatars** through Moonbase: choose your alerts and look back at old ones, and pick a profile picture from a big set of people and animals.
-- **Anime markers** like Filler, Manga Canon, and Subbed/Dubbed on cards and detail screens from the Moonbase plugin.
 - **Live playback statistics** show buffer and bitrate information.
 - **Performance Mode** defaults to High and supports manual overrides.
 
@@ -33,7 +30,6 @@ Open [the feature dashboard](features.html) locally to review the remaining feat
 </p>
 <p align="center">
   <img src="images/2-playback.webp" width="49%" alt="Player with trickplay thumbnails and the subtitle menu" />
-  <img src="images/5-livetv.webp" width="49%" alt="Live TV guide, channel changer and player" />
 </p>
 <p align="center">
   <img src="images/3-details.webp" width="49%" alt="The five detail screen styles" />

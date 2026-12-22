@@ -5,7 +5,6 @@ import { moonbaseAssetUrl, moonbaseEndpoint } from '../services/moonbaseEndpoint
 import { platformFetch } from '../services/secureFetch.js'
 import * as multiServerManager from '../services/multiServerManager.js'
 import { avatarGroups, canChooseAvatar, isUsableWebpBase64 } from '../utils/avatarPack.js'
-import { isVega, isXbox } from '../platform.js'
 import { checkSeerr } from './seerr.js'
 import { readUser } from './auth.js'
 import { getStore } from './store.js'
@@ -14,7 +13,7 @@ const TIMEOUT_MS = 15000
 
 export const avatarsAvailable = async () => {
   const { pluginInfo } = await checkSeerr()
-  return canChooseAvatar({ ping: pluginInfo, serverType: getServerType(), user: getStore().user, shellRelay: isVega() || isXbox() })
+  return canChooseAvatar({ ping: pluginInfo, serverType: getServerType(), user: getStore().user })
 }
 
 // Through the platform's fetch, so a Let's Encrypt server on an old webOS TV still answers through its text-only proxy.

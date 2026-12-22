@@ -2,13 +2,13 @@ import {hdrPlaylist} from '../utils/hdrPlaylist.js';
 import {AUTO_MAX_BITRATE} from '../utils/bitrateLimit.js';
 import * as jellyfinApi from './jellyfinApi';
 import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
-import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
+import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand} from './video';
 import {getFromStorage} from './storage';
 import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
 import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
-import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '../utils/deviceProfileTuning';
+import {applyProfileTuning, transcodesAudioCodec} from '../utils/deviceProfileTuning';
 import {findNextInSeason, findNextSeason, firstPlayableEpisode} from '../utils/nextEpisode';
 import {isVideoCopiedTranscode, videoRangeTypeOf} from '../utils/videoRange';
 import {getVolumeState, lastVolumeState} from './systemVolume';
@@ -18,7 +18,6 @@ import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
 import {siloEndedOnServer} from './siloPlayback';
-import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
 export const PlayMethod = {
 	DirectPlay: 'DirectPlay',
@@ -343,10 +342,6 @@ const buildPlaybackUrl = (itemId, mediaSource, playSessionId, playMethod, creden
 	const streamType = isAudio ? 'Audio' : 'Videos';
 	const serverType = options.serverType || credentials?.serverType || jellyfinApi.getServerType();
 
-	if (playMethod !== PlayMethod.Transcode && growingEmbyRecordingHls(options.item, mediaSource, serverType)) {
-		return `${serverUrl}/LiveTv/LiveRecordings/${encodeURIComponent(mediaSource.Id)}/hls/master.m3u8?${jellyfinApi.getTokenParam(serverType)}=${encodeURIComponent(apiKey)}`;
-	}
-
 	// A Plex file plays from its own part address.
 	if (playMethod === PlayMethod.DirectPlay && serverType === 'plex') {
 		return withPlexToken(`${serverUrl}${mediaSource.Path}`, apiKey);
@@ -464,14 +459,11 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			}
 			// Encode is the server saying the only way it can deliver this track is
 			// baked into the video, which is what a format left off the profile gets.
-			// A platform player that draws these bitmaps itself needs the file as it is,
-			// since a transcode carries no subtitle tracks.
 			const bitmapOnly = isBurnInSubtitleCodec(codec);
-			const hostRendered = bitmapOnly && !s.IsExternal && playMethod === PlayMethod.DirectPlay && rendersSubtitleInHost(codec);
 			// Plex can't decode a track it lists as codec none, so it never burns one in.
 			const plexBurns = isPlex && !s.IsExternal && codec !== 'none' &&
 				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource.Container, pgsOff));
-			const isBurnIn = (bitmapOnly && !hostRendered) || s.DeliveryMethod === 'Encode' ||
+			const isBurnIn = bitmapOnly || s.DeliveryMethod === 'Encode' ||
 				(assBurnsIn && isAssSubtitleCodec(codec)) || plexBurns;
 			return {
 				index: s.Index,
@@ -488,7 +480,6 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				isAss: !assBurnsIn && isAssSubtitleCodec(codec),
 				isImageBased,
 				isBurnIn,
-				hostRendered,
 				// Bitmap tracks left in the container are AVPlay's to select. Text normally
 				// comes over the API because the profile asks the server to extract it, but a
 				// server that can't transcode can't extract either, and then the copy in the
@@ -543,15 +534,12 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const api = options.item ? getApiForItem(options.item) : jellyfinApi.api;
 	const creds = options.item ? getServerCredentials(options.item) : null;
 
-	const isLiveTV = options.isLiveTV || options.item?.Type === 'TvChannel';
 
 	let deviceProfile = applyProfileTuning(
 		options.deviceProfile || await getDeviceProfile(serverType, profileOptions, api),
 		storedSettings,
 		capabilities,
-		{isLiveTV}
 	);
-	if (isLiveTV && serverType === 'emby') deviceProfile = preferMpegTsHlsForLive(deviceProfile);
 
 	// What the first request for an item allowed holds for every later one while
 	// it plays, so a track switch, a reopen or a fallback never brings back what
@@ -570,7 +558,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const userMaxBitrate = options.maxBitrate > 0 ? options.maxBitrate : null;
 	const autoBitrate = !userMaxBitrate && serverType !== 'silo';
 
-	const requestedStartTime = isLiveTV ? 0 : (options.startPositionTicks || 0);
+	const requestedStartTime = (options.startPositionTicks || 0);
 	const hasExplicitSubtitle = options.subtitleStreamIndex != null;
 	const requestedSubtitleStreamIndex = hasExplicitSubtitle ? options.subtitleStreamIndex : -1;
 	// PGS is drawn here with libpgs, so its index never goes to the server. A transcode would burn it in, which is
@@ -598,7 +586,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// transcode, or a live one that can't be asked for again, measures first. The rest measure once the server
 	// answers with a transcode, further down.
 	const maxBitrate = userMaxBitrate || (autoBitrate
-		? options.linkCappedBitrate || await autoMaxBitrate(capabilities, creds, !currentSession && (isLiveTV || !enableDirectPlay), api)
+		? options.linkCappedBitrate || await autoMaxBitrate(capabilities, creds, !currentSession && !enableDirectPlay, api)
 		: null);
 	// When the user hasn't picked a subtitle, the index is left out so the server applies
 	// their preferred subtitle language and SubtitleMode.
@@ -666,68 +654,6 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 
 	const firstSource = playbackInfo.MediaSources[0];
 
-	// Live TV skips media source selection and codec negotiation.
-	/* eslint-disable no-shadow */
-	if (isLiveTV) {
-		const mediaSource = firstSource;
-		const playMethod = mediaSource.TranscodingUrl
-			? PlayMethod.Transcode
-			: (mediaSource.SupportsDirectPlay ? PlayMethod.DirectPlay : PlayMethod.DirectStream);
-		const url = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, false, options);
-		const audioStreams = extractAudioStreams(mediaSource);
-		const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, null, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
-
-		replaceSession({
-			itemId,
-			playSessionId: playbackInfo.PlaySessionId,
-			mediaSourceId: mediaSource.Id,
-			liveStreamId: mediaSource.LiveStreamId || null,
-			mediaSource,
-			playMethod,
-			startPositionTicks: 0,
-			capabilities,
-			audioStreamIndex: mediaSource.DefaultAudioStreamIndex,
-			subtitleStreamIndex: requestedSubtitleStreamIndex,
-			maxBitrate: options.maxBitrate,
-			allowDirectPlay,
-			allowDirectStream,
-			serverCredentials: creds
-		});
-
-		let mimeType;
-		if (playMethod === PlayMethod.Transcode) {
-			if (isHlsTranscode(url, mediaSource, serverType)) {
-				mimeType = 'application/x-mpegURL';
-			} else if (url.includes('.ts') || mediaSource.TranscodingContainer === 'ts') {
-				mimeType = 'video/mp2t';
-			} else {
-				mimeType = 'video/mp4';
-			}
-		} else {
-			mimeType = getMimeType(mediaSource.Container);
-		}
-
-		return {
-			url,
-			playSessionId: playbackInfo.PlaySessionId,
-			mediaSourceId: mediaSource.Id,
-			mediaSource,
-			playMethod,
-			mimeType,
-			isAudio: false,
-			isLiveTV: true,
-			runTimeTicks: 0,
-			audioStreams,
-			subtitleStreams,
-			chapters: [],
-			defaultAudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
-			selectedAudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
-			defaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex,
-			startPositionTicks: 0
-		};
-	}
-	/* eslint-enable no-shadow */
-
 	let mediaSource = selectMediaSource(playbackInfo.MediaSources, capabilities, options, passthroughSettings);
 
 	// Auto-select a compatible audio stream to avoid unnecessary transcoding. A codec the user
@@ -736,7 +662,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	let audioStreamIndex = options.audioStreamIndex;
 	const inVideo = mediaSource.MediaStreams?.some((s) => s.Type === 'Video');
 	const playableAudio = (s) => (inVideo ? isVideoAudioPlayable : isAudioStreamPlayable)(s, capabilities, passthroughSettings, mediaSource.Container || '')
-		&& !transcodesAudioCodec(storedSettings, s?.Codec);
+		&& !transcodesAudioCodec(s?.Codec);
 	if (audioStreamIndex == null && mediaSource.DefaultAudioStreamIndex != null) {
 		const defaultAudioStream = mediaSource.MediaStreams?.find(
 			s => s.Type === 'Audio' && s.Index === mediaSource.DefaultAudioStreamIndex
@@ -891,7 +817,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const isAudio = itemAudio || streamInferredAudio;
 	const master = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, isAudio, options);
 	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
-	const url = audioOnlyRemux && serverType === 'jellyfin' && enableDirectStream && !isLiveTV && capabilities.hdr10 && capabilities.hevc
+	const url = audioOnlyRemux && serverType === 'jellyfin' && enableDirectStream && capabilities.hdr10 && capabilities.hevc
 		? await hdrPlaylist(master, videoStream, maxBitrate)
 		: master;
 
@@ -933,7 +859,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			mimeType = 'video/mp4';
 		}
 	} else {
-		mimeType = url.includes('/LiveRecordings/') ? 'application/x-mpegURL' : getMimeType(mediaSource.Container);
+		mimeType = getMimeType(mediaSource.Container);
 	}
 
 	// webOS's Starfish player needs a Dolby Vision codec hint in the MIME type to turn on its DV decoder.

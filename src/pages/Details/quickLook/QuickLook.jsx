@@ -208,11 +208,6 @@ export default function QuickLook(props) {
       y += 10
       y += stageTechLine(out, v.techChips, PAD, y, w, t)
     }
-    if (v.incomplete) {
-      y += 8
-      out.texts.push({ k: 'incomplete', x: PAD, y: y + cssShift(20), text: v.incomplete, size: 20, font: fontFor(v.incomplete, 'bold'), color: '#e0a33cff', lh: 33, maxw: w, maxlines: 1 })
-      y += 33
-    }
     const hint = $L('Back to close')
     const hw = 20 + textWidth(hint, 20) + 20
     out.rects.push({ k: 'hintBg', x: INNER_W - 23.4 - hw, y: 23.4, w: hw, h: 53, r: 26.5, color: '#00000080' })

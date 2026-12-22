@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { Index, createEffect, createMemo, createSignal, on } from 'solid-js'
+import { createEffect, createMemo, createSignal, on } from 'solid-js'
 import CountdownRing from './CountdownRing.jsx'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
@@ -7,12 +7,10 @@ import { rgba, theme } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
 import { lineCount, textWidth } from './look.js'
 import { accentButtonFocus, formatRemaining, panelFill, panelShadow } from './overlayLook.js'
-import { PILL_H } from './animePills.js'
 
 const COVER = { resizeMode: { type: 'cover' } }
-const EMPTY_MARK = { a: 0, x: 0, y: 0, w: 1, label: ' ', text: '#ffffff', fill: '#00000000', border: '#00000000' }
 
-// The Next Up card. `card` is { title, pill ('S1:E18'), image, minimal, airs, markers, timeout }
+// The Next Up card. `card` is { title, pill ('S1:E18'), image, minimal, airs, timeout }
 // and `countdown` the seconds left, or null. The ring sits in the Play Next button and the timer
 // under the title, as the Media Segment Countdown setting picks. With airs (the air date card) it
 // says when the next episode airs and has only its close button. It sits right 35, bottom 174,
@@ -44,22 +42,9 @@ export default function NextUpCard(props) {
     let y = thumbH + 23
     const eyebrowY = y
     y += 33
-    // The episode's pill is 41 tall (its 33 line box, 3 padding and a border), and the marker pills
-    // are centered on it, 8 apart.
-    const markers = c.markers || []
-    const rowH = c.pill ? 41 : markers.length ? PILL_H : 0
+    const rowH = c.pill ? 41 : 0
     const pillW = c.pill ? textWidth(c.pill, 16, 'bold') + 26 : 0
-    let px = 26 + (pillW ? pillW + 8 : 0)
     const pillsY = y + 10
-    // A marker gives at most three pills (its kind, Recap and the audio), drawn in three fixed slots.
-    // shortcut: the pills stay on one row and don't wrap. Wrap them if a long translation overflows the card.
-    const marks = [0, 1, 2].map((i) => {
-      const m = markers[i]
-      if (!m) return EMPTY_MARK
-      const it = { ...m, a: 1, x: px, y: pillsY + (rowH - PILL_H) / 2 }
-      px += m.w + 8
-      return it
-    })
     if (rowH) y = pillsY + rowH
     const titleSize = minimal ? 20 : 23
     const titleLh = minimal ? 26 : 29.9
@@ -88,7 +73,6 @@ export default function NextUpCard(props) {
       pillLabel: c.pill || ' ',
       pillW: pillW || 1,
       pillsY,
-      marks,
       title: c.title || ' ',
       titleFont: fontFor(c.title || '', 'bold'),
       titleSize,
@@ -171,18 +155,6 @@ export default function NextUpCard(props) {
         <text fontFamily={bold} fontSize={16} x={13} y={5} lineHeight={33} color={t.onSurface}>
           {look().pillLabel}
         </text>
-      </view>
-      <view>
-        <Index each={look().marks}>
-          {(m) => (
-            <view x={m().x} y={m().y} alpha={m().a}>
-              <view width={m().w} height={28.5} borderRadius={9} color={m().fill} border={{ width: 1, color: hex(m().border) }} />
-              <text fontFamily={bold} fontSize={15} letterSpacing={0.2} x={12} y={4} lineHeight={22.5} color={m().text}>
-                {m().label}
-              </text>
-            </view>
-          )}
-        </Index>
       </view>
       <text
         fontFamily={look().titleFont}

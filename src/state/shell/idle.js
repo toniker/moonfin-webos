@@ -5,7 +5,6 @@ import * as settings from '../settings.js'
 import { getStore } from '../store.js'
 import { releasePlayer } from '../../services/remoteControl.js'
 import { exitApp } from '../../utils/appLifecycle.js'
-import { isRoku, isVega, isXbox } from '../../platform.js'
 import { shell, shellApp } from './shellState.js'
 
 // The longest the app waits on the player's stop report before it closes anyway.
@@ -46,7 +45,7 @@ const videoPlaying = async () => {
 
 const saverMs = () => (Number(settings.get('screensaverTimeout')) || 90) * 1000
 // Xbox and Vega have no TV sleep timer to hand the screen to.
-const sleepMs = () => (isXbox() || isVega() ? 0 : Number(settings.get('sleepAfterIdle')) || 0) * 60000
+const sleepMs = () => (Number(settings.get('sleepAfterIdle')) || 0) * 60000
 
 // The screensaver is off before Home (sign in, PIN, setup), in Settings, in a game (its input never
 // reaches the timer) and in a book, and under these App overlays only. It does start over the
@@ -121,8 +120,6 @@ export const wake = () => {
 
 export const startIdle = () => {
   noteActivity()
-  // Roku's own screensaver comes on over the app, and Roku doesn't let apps replace it.
-  if (isRoku()) return
   armSaver(saverMs())
   armSleep(sleepMs() || SLEEP_RECHECK)
 }

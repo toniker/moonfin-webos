@@ -12,9 +12,7 @@ import { acceptsReports } from '../../../services/clientLogUpload.js'
 import { checkForUpdatesDetailed } from '../../../services/versionChecker.js'
 import { api, getApiKey, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
-import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, isStoreThemeId, resolveThemeById } from '../../../theme/themeRegistry.js'
-import { parseExternalTheme } from '../../../theme/externalTheme.js'
-import { fetchThemeStoreCatalog, fetchThemeJson } from '../../../services/themeStoreApi.js'
+import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, resolveThemeById } from '../../../theme/themeRegistry.js'
 import { clearAllStorage } from '../../../services/storage.js'
 import { formatPlaybackTimeSlot } from '../../../utils/playbackTimeLabels.js'
 import { drawQrCode } from '../../../utils/qrCanvas.js'
@@ -24,7 +22,7 @@ import { clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, reg
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
 import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui/components/settings/look.js'
-import { activeThemeId, deleteStoreTheme, lc, previewTheme, saveStoreTheme } from '../../../ui/theme.js'
+import { activeThemeId, lc, previewTheme } from '../../../ui/theme.js'
 import { applyThemeLayout, declineThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
 import { MEDIA_BAR_SWITCH, SWITCH, themeHasTree, themeTreeChanges } from '../../../state/themeTrees.js'
 import { SETTINGS_SCHEMA, resolve } from '../settingsSchema.js'
@@ -843,8 +841,7 @@ SCREENS.diagnostics = {
 // the theme.
 const selectThemeById = (id) => {
   if (!getAvailableThemes()[id]) return
-  if (isBuiltInThemeId(id)) settings.update({ visualTheme: id, customThemeId: id, focusBorderColor: builtInFocusColor(id) })
-  else settings.update({ ...(settings.get('visualTheme') ? null : { visualTheme: 'moonfin' }), customThemeId: id, focusBorderColor: '' })
+  if (isBuiltInThemeId(id)) settings.update({ visualTheme: id, focusBorderColor: builtInFocusColor(id) })
 }
 
 // The label a setting has on its own settings screen.
@@ -915,8 +912,6 @@ const previewThenAsk = (page, spec, sid, keep) => {
   })
 }
 
-// The theme cards, 4px apart: a name with a tick when it's picked or saved, a line under it, then
-// the color stripe, and under it the action for a Theme Store entry. Every line takes the app's 33px.
 // A card with a preview has a Preview button at the end of its name line, which Right reaches.
 const themeCards = (list) => {
   let y = 0
@@ -948,13 +943,7 @@ const stripeShader = (four, under) => {
   const solid = (argb) => parseInt(over(lc(argb || '#FF000000'), under).slice(1, 7) + 'ff', 16) >>> 0
   return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, colors: four.map(solid), stops: [0, 1 / 3, 2 / 3, 1] }
 }
-// Matches the Store swatch, so a theme looks the same before and after saving.
 const themeStops = (theme) => [theme.colors.background, theme.colors.surface, theme.colors.accent, theme.borders.focusBorder.color]
-// A Theme Store entry's swatch from index-v2.json, which a valid color in each slot needs.
-const swatchStops = (swatch) => {
-  const four = swatch ? [swatch.background, swatch.surface, swatch.accent, swatch.focus] : []
-  return four.length && four.every((c) => /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(c)) ? four : null
-}
 
 SCREENS.themes = {
   clean: true,
@@ -981,133 +970,6 @@ SCREENS.themes = {
         }))
       )
     )
-  },
-}
-
-// The catalog is read the first time the store opens, since most viewers never look. Store
-// cards act like install and uninstall: saving applies the theme, and a saved one is removed.
-// Saved state goes by the theme file's own id, which `ownIds` maps a catalog entry to once saved.
-const themeStore = (page) => page._themeStore || (page._themeStore = { catalog: [], loading: false, error: false, busyId: null, ownIds: {}, failed: {} })
-const ownId = (st, entry) => st.ownIds[entry.id] || entry.id
-
-const fetchStoreTheme = async (st, entry) => {
-  try {
-    return await fetchThemeJson(entry.file)
-  } catch (e) {
-    st.failed[entry.id] = 'network'
-    throw e
-  }
-}
-
-// [raw] is the theme file when a preview already fetched it.
-const pressStoreTheme = async (page, entry, raw) => {
-  const st = themeStore(page)
-  if (st.busyId) return
-  st.busyId = entry.id
-  st.failed = {}
-  page.refresh()
-  try {
-    if (isStoreThemeId(ownId(st, entry))) await deleteStoreTheme(ownId(st, entry))
-    else {
-      const file = raw || (await fetchStoreTheme(st, entry))
-      let spec
-      try {
-        spec = await saveStoreTheme(file)
-      } catch (e) {
-        st.failed[entry.id] = 'invalid'
-        throw e
-      }
-      st.ownIds[entry.id] = spec.id
-      pickTheme(page, spec.id)
-    }
-  } catch (e) {
-    console.warn('[themeStore] could not change', entry.id, e && e.message)
-  }
-  st.busyId = null
-  page.refresh()
-}
-
-// A theme not saved yet is fetched and drawn without saving it.
-const previewStoreTheme = async (page, entry) => {
-  const st = themeStore(page)
-  if (st.busyId) return
-  st.busyId = entry.id
-  st.failed = {}
-  page.refresh()
-  let raw
-  let spec
-  try {
-    raw = await fetchStoreTheme(st, entry)
-    try {
-      spec = parseExternalTheme(raw)
-    } catch (e) {
-      st.failed[entry.id] = 'invalid'
-      throw e
-    }
-  } catch (e) {
-    console.warn('[themeStore] could not preview', entry.id, e && e.message)
-  }
-  st.busyId = null
-  page.refresh()
-  if (spec) previewThenAsk(page, spec, 'store-theme-' + entry.id, () => pressStoreTheme(page, entry, raw))
-}
-
-const storeFailure = (kind) =>
-  kind === 'network' ? $L("Couldn't download this theme. Check your connection and try again.") : $L("This theme couldn't be loaded.")
-
-SCREENS.themeStore = {
-  clean: true,
-  title: () => $L('Theme Store'),
-  entries: (page) => {
-    const st = themeStore(page)
-    if (!st.catalog.length && !st.loading && !st.tried) {
-      st.loading = true
-      st.error = false
-      st.tried = true
-      fetchThemeStoreCatalog()
-        .then((list) => {
-          st.catalog = list
-        })
-        .catch(() => {
-          st.error = true
-        })
-        .then(() => {
-          st.loading = false
-          page.refresh()
-        })
-    }
-    const message = (text) => [{ type: 'text', style: 'storeMessage', k: 'store', text }]
-    if (st.loading) return message($L('Loading themes…'))
-    if (st.error) return message($L("Couldn't load the Theme Store. Check your connection and try again."))
-    if (!st.catalog.length) return message($L('No themes are available right now.'))
-    const card = over(page.p.tileFill, page.p.view)
-    const lit = over(page.p.tileFocusFill, page.p.view)
-    return [
-      themeCards(
-        st.catalog.map((entry) => {
-          const saved = isStoreThemeId(ownId(st, entry))
-          const stops = swatchStops(entry.swatch)
-          const failed = st.failed[entry.id]
-          return {
-            sid: 'store-theme-' + entry.id,
-            name: entry.displayName,
-            desc: failed ? storeFailure(failed) : entry.description || '',
-            selected: false,
-            tick: saved,
-            stripe: stops && stripeShader(stops, card),
-            stripeLit: stops && stripeShader(stops, lit),
-            action: st.busyId === entry.id ? $L('Working...') : saved ? $L('Remove') : $L('Save & apply'),
-            press: (pg) => pressStoreTheme(pg, entry),
-            preview: saved ? null : (pg) => previewStoreTheme(pg, entry),
-          }
-        })
-      ),
-    ]
-  },
-  // A store that opened empty reads the catalog again next time.
-  leave: (page) => {
-    const st = themeStore(page)
-    if (!st.catalog.length) st.tried = false
   },
 }
 

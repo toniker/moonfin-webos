@@ -32,7 +32,7 @@ export default function SearchCard(props) {
     if (watcher) watcher.stop()
     watcher = c() && c().labelsId ? watchMarks(c(), bump) : null
     const now = watcher && watcher.read()
-    if ((had && (had.badges.length || had.incomplete)) || (now && (now.badges.length || now.incomplete))) bump()
+    if ((had && (had.badges.length)) || (now && (now.badges.length))) bump()
   }
   // A rebuilt row hands over a fresh copy of the same title, which keeps what it already heard.
   createEffect(
@@ -41,11 +41,10 @@ export default function SearchCard(props) {
     }),
   )
   onCleanup(() => watcher && watcher.stop())
-  // Poster labels over the art inside the frame. Search draws no incomplete recording badge.
   const labels = createMemo(() => {
     marks()
     const seen = watcher ? watcher.read() : null
-    return seen ? labelSets(seen.badges, c(), c().w - 6, c().imgH - 6, false, bump) : []
+    return seen ? labelSets(seen.badges, c(), c().w - 6, c().imgH - 6, bump) : []
   })
   return (
     <view

@@ -15,7 +15,6 @@ export const genericCollectionLabel = (collectionType) => {
 		case 'tvshows':
 		case 'shows': return $L('TV Shows');
 		case 'music': return $L('Music');
-		case 'livetv': return $L('Live TV');
 		case 'books': return $L('Books');
 		case 'audiobooks': return $L('Audiobooks');
 		case 'musicvideos': return $L('Music Videos');

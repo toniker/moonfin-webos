@@ -7,25 +7,20 @@ export const KEY_MAP = {
   Right: 39,
   Down: 40,
   Enter: 13,
-  // webOS, Tizen, a keyboard's Escape and Backspace.
-  Back: [461, 10009, 27, 8, 'Escape'],
-  // webOS and Tizen first, then the codes the Xbox host and the Vega shell raise for their remotes
-  // and the Xbox triggers (utils/keys.js XBOX_KEYS and VEGA_KEYS).
-  Play: [415, 250],
+  Back: [461, 27, 8, 'Escape'],
+  Play: 415,
   Pause: 19,
-  PlayPause: [10252, 179],
-  Stop: [413, 178],
-  Rewind: [412, 227],
-  FastForward: [417, 228],
+  PlayPause: 179,
+  Stop: 413,
+  Rewind: 412,
+  FastForward: 417,
   Red: 403,
   Green: 404,
   Yellow: 405,
   Blue: 406,
   Info: 457,
   Delete: 46,
-  ChannelUp: [33, 427],
-  ChannelDown: [34, 428],
-  // The context menu key, which the Xbox controller's Menu button and the Vega remote's menu key
-  // arrive as (platform/xbox/keys.js, platform/vega/video.js). It opens the focused card's menu.
+  ChannelUp: 33,
+  ChannelDown: 34,
   Menu: [93, 'ContextMenu'],
 }

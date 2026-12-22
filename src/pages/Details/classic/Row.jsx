@@ -2,7 +2,7 @@ import { For, Match, Show, Switch, createEffect, createMemo, createSelector, cre
 import Card from '../../../ui/components/Card.jsx'
 import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
-import { cssShift, displayFont, fontFor, uiFont } from '../../../ui/text.js'
+import { displayFont, fontFor, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { glowShadow, rgba, theme } from '../../../ui/theme.js'
 import { holdPress } from '../../../utils/longPress.js'
@@ -20,14 +20,6 @@ import { pointerFocus } from '../../../app/pointer.js'
 // reveal().
 const WINDOW = 700
 const HOLD_KINDS = ['media', 'episode', 'seasonEp', 'track']
-// The cards that carry anime markers, and whether the card's info row hides what runs past its edge.
-const PILL_CLIP = { episode: true, seasonEp: false, nextup: true }
-// The anime markers' two sizes: compact 13px on 1 by 9 padding, and the default 15px on 2 by 11,
-// each with a 1px border and the text on a 1.5 line.
-const pillSize = (size) =>
-  size === 'normal'
-    ? { h: 28.5, r: 9, font: 15, tx: 12, ty: 3 + (22.5 - 33) / 2 + cssShift(15) }
-    : { h: 23.5, r: 8, font: 13, tx: 10, ty: 2 + (19.5 - 33) / 2 + cssShift(13) }
 const GROW = { scale: { duration: 200 } }
 const FADE = { alpha: { duration: 200 } }
 const GLIDE = { x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }
@@ -43,9 +35,8 @@ const DEFAULT_T = {
 const NO_ROW = { k: '', cells: [], title: '', kind: 'none', mode: 'none', cardsY: 0, clipX: 0, clipW: 0, h: 0 }
 const GONE = {
   k: '', idx: -1, x: 0, w: 0, h: 0, cardW: 0, cardH: 0, thumbH: 0, progress: 0, numW: 0, nameW: 0, nameX: 0, roleX: 0, runX: 0, countW: 0, markY: 0,
-  textW: 0, infoX: 0, infoW: 0, durX: 0, nameY: 0, ovY: 0, ctaX: 0, pills: [], pillsX: 0, pillsY: 0, name: '', item: null, dot: null,
+  textW: 0, infoX: 0, infoW: 0, durX: 0, nameY: 0, ovY: 0, ctaX: 0, name: '', item: null, dot: null,
 }
-const GONE_PILL = { k: '', x: 0, y: 0, w: 0, vw: 0, h: 0, r: 0, font: 13, tx: 0, ty: 0, fill: '#00000000', border: '#00000000', ink: '#00000000', label: '', idx: -1 }
 const GONE_FACT = { k: '', x: 0, y: 0, w: 0, h: 0, r: 0, color: '#00000000', bw: 0, bc: '#00000000', src: '', text: '', size: 14, font: 'roboto', lh: 33 }
 
 export default function ClassicRow(props) {
@@ -92,24 +83,6 @@ export default function ClassicRow(props) {
     return cells().filter((c) => c.x + c.w >= lo && c.x <= hi)
   })
   const shownKeys = createMemo(() => shown().map((c) => c.k))
-  // The episodes' anime markers, laid flat beside the cards.
-  const pills = byKey(() => {
-    if (!(kind() in PILL_CLIP)) return []
-    const out = []
-    shown().forEach((c) =>
-      (c.pills || []).forEach((p) => {
-        const z = pillSize(c.pillSize)
-        const x = c.pillsX + p.x
-        const vw = PILL_CLIP[kind()] ? Math.min(p.w, c.w - 1 - x) : p.w
-        if (vw <= 0) return
-        out.push({
-          k: `${c.k}:${p.key}`, x: (c.x || 0) + x, y: c.pillsY, w: p.w, vw, fill: p.fill, border: p.border, ink: p.text, label: p.label,
-          idx: c.idx, ...z,
-        })
-      }),
-    )
-    return out
-  }, GONE_PILL)
   const facts = (key, rule) => byKey(() => (kind() === 'facts' ? (r()[key] || []).filter(rule || (() => true)) : []), GONE_FACT)
   const factBlocks = facts('blocks', (b) => b.r)
   // The rules between facts, drawn without the rounded shader that would soften a 1px line away.
@@ -617,25 +590,6 @@ export default function ClassicRow(props) {
             </Switch>
           </view>
           <view width={laneW()} height={clipH()}>
-            <For each={pills.keys()}>
-              {(k) => {
-                const pl = () => pills.at(k)
-                return (
-                  <view
-                    x={pl().x}
-                    y={pl().y}
-                    width={pl().vw}
-                    height={pl().h}
-                    clipping={pl().vw < pl().w}
-                  >
-                    <view width={pl().w} height={pl().h} borderRadius={pl().r} color={pl().fill} border={{ width: 1, color: hex(pl().border) }} />
-                    <text x={pl().tx} y={pl().ty} fontFamily={bold()} fontSize={pl().font} lineHeight={33} letterSpacing={0.2} color={pl().ink}>
-                      {pl().label}
-                    </text>
-                  </view>
-                )
-              }}
-            </For>
           </view>
           <view width={laneW()} height={clipH()}>
             <Show when={kind() === 'facts'}>

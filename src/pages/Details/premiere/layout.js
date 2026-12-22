@@ -163,15 +163,6 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
       if (techH) stageTechLine(out, v.techChips, L, top + metaH + 10, heroW, t, { center: true, ls: 0.67 })
     },
   })
-  if (v.incomplete) {
-    const iw = textWidth(v.incomplete, 20, 'bold')
-    parts.push({
-      gap: 8,
-      h: 33,
-      draw: (top) =>
-        out.texts.push({ k: 'incomplete', x: cx - Math.min(iw, heroW) / 2, y: top + cssShift(20), text: v.incomplete, size: 20, font: fontFor(v.incomplete, 'bold'), color: '#e0a33cff', lh: 33, maxw: heroW, maxlines: 1 }),
-    })
-  }
   if (v.tagline) {
     const w = wrapSpaced(v.tagline, 26.7, 'regular', heroW, 0.83)
     const lines = clampLines(w.lines, 2, (s) => w.width(s) <= heroW).split('\n')

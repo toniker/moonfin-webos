@@ -50,6 +50,3 @@ export const describeSubtitleStream = (s) =>
         isDefault: s.isDefault,
       }
     : null
-
-export const describeAvplayTracks = (tracks, type) =>
-  (tracks || []).filter((t) => t.type === type).map((t) => ({ index: t.index, extra: t.extra_info }))

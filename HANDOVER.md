@@ -1,6 +1,16 @@
 # LG C5 handover
 
-Last tested on 22 December 2026 with webOS 26, Chromium 132 and Jellyfin. The TV was left on the signed-in home screen of Moonfin SolidTV (`org.moonfin.solidtv`). The production app (`org.moonfin.webos`) was unchanged.
+On 22 December 2026, the feature cleanup on top of `b2266a2f` passed all 222 checks with `npm run check`, the webOS build and the silent H.264 smoke test with `npm run test:tv -- "$TV_IP" next`. Moonfin SolidTV (`org.moonfin.solidtv`) was left signed in, focused and idle on Home on the C5 running webOS 26 and Chromium 132. The production app (`org.moonfin.webos`) was unchanged.
+
+The cleanup removed feature IDs 25, 26, 33, 34, 44, 60, 113, 114 and 139. The Jellyfin playback measurements below are from `c2c1805d`. HDR, seeking, track switching and subtitles have not been retested on the cleanup build.
+
+## Start here
+
+The 68.2 Mbps HDR10 title stalls because its only audio is DTS, which the C5 cannot decode. Jellyfin converts the audio and sends HLS, and that stream has almost no headroom on the internet route to the server. The owner chose to fix the files rather than the app:
+
+- The owner is adding an E-AC-3 track to that title with `ffmpeg`, then plans a Tdarr rule for the library. This was in progress at handover. **Ask whether the file has been replaced and rescanned before testing.**
+- The rule adds E-AC-3 5.1 at 1024 kbps after any DTS or TrueHD track that has no playable track in the same language with enough channels. It keeps the original track, default flag and language tag, and copies the video.
+- Two of the 22 4K films matched: the 68.2 Mbps title and a 28.4 Mbps Dolby Vision title with DTS 5.1 and only stereo AC-3. 1080p films and TV shows were not checked.
 
 ## Resume testing
 
@@ -15,9 +25,11 @@ node tools/profile-tv.mjs "$TV_IP" hdr
 
 Check the selected bitrate and tracks before comparing runs. The profiler chooses from the current library and replaces each mode's JSON file. Archive previous results before repeating a mode. The original workspace has local results under `out/profile-before/` and `out/profile/`. The table below preserves the comparison for fresh checkouts.
 
+`hdr` and `hdr-stages` pick the highest-bitrate HDR10 film without a resume position. Once the 68.2 Mbps title has E-AC-3, `hdr` will measure Direct Play and is no longer comparable with the results below. `hdr-stages` only times HLS, so it will report a failure for the network stage. Local segment-length results are in `out/profile-experiments/stages-*.json`. The scripts used for track changes, sustained playback and network logging were temporary and are not in the repository.
+
 ## Measured results
 
-All 250 local checks and the TV smoke test passed. Playback was muted. Each trial included a 45-second forward seek. Times are seconds from playback request to the last playing event before the seek, then from seek request to resumed playback.
+All 250 local checks and the TV smoke test passed. Playback was muted in these trials. Each trial included a 45-second forward seek. Times are seconds from playback request to the last playing event before the seek, then from seek request to resumed playback.
 
 | Mode | Source | Startup before → after | Seek before → after | Final TV output |
 | --- | --- | --- | --- | --- |
@@ -39,8 +51,24 @@ After a DTS conversion, picking AC-3 used to stay on the server stream and had n
 
 The owner confirmed language and sync on TV speakers for English AC-3, Spanish AC-3 and DTS converted to AAC. AC-3 seemed to have less dynamic range than the converted DTS. The cause was not measured. No receiver was available, so passthrough is untested. Subtitles on the converted DTS title and saved track preferences were not checked.
 
+## HLS findings for the DTS title
+
+These apply whenever the server converts audio, including when a viewer picks DTS by hand.
+
+- **Stalls:** three 10-minute runs from 20:00 stalled about 30, 9 and 25 times. A fresh 150-second run from 26:10, inside the worst stretch, had none. Results vary, so one run proves little. HDR10 and video copy held.
+- **Server:** conversion ran at several times playback speed and sampled segments were usually ready in about 0.1 s. Conversion speed is not the main limit.
+- **Network:** the TV's 5 GHz link held 360 to 480 Mbps at about -60 dBm. The server is reached over the internet with a round trip of about 27 ms. Browser downloads levelled off near 140 Mbps with one, two or four streams. The owner says the connection cannot be made faster.
+- **Unexplained:** during HLS playback the TV received only 56 to 86 Mbps on average, against scenes of 50 to 98 Mbps. Gaps between segment requests and server load during conversion are untested.
+- **Seeking:** in three `hdr-stages` runs the first segment was ready 1.9 to 2.4 s after the request, but playback resumed after 7.8 to 8.7 s. The first two segments total 125 MB.
+- **3-second segments:** seeks took 6.7, 6.9 and 10.7 s. The first picture came after about 2.9 s instead of 4.8 to 7.1 s, but one run stalled for 5 s. This was a temporary profiler change and is not in the app.
+- **Switching to DTS mid-film:** 13 to 24 s in three tries and over 40 s in another.
+
 ## Next steps in priority order
 
-1. **Reduce HDR10 seek latency.** Transfer time is the largest stage. In three `hdr-stages` runs on the 68.2 Mbps source, the first segment was ready within 1.9 to 2.4 s of the seek request, but playback resumed after 7.8 to 8.7 s. The target scene runs at 80 to 90 Mbps, and its first two segments total 125 MB. The TV was on Wi-Fi and read the original file at 112 to 128 Mbps in the browser. Forcing `SegmentLength=3` in a temporary profiler copy gave seeks of 6.7, 6.9 and 10.7 s. First playback fell from 4.8 to 7.1 s to about 2.9 s, but one run stalled for 5 s after 11 s of playback. The owner confirmed the link cannot be made faster, so further gains must come from sending less data before playback resumes. Preserve `videoDirect=true`, `audioDirect=false` and panel HDR10. Keep URLs, tokens and media identifiers out of reports.
-2. **Fix sustained playback of the 68.2 Mbps DTS title.** In a 10-minute run from 20:00 it stalled about 30 times, nearly all after the first six minutes, and lost about a minute. HDR10 and video copy held. The buffer reached 0.2 s. The likely cause is scene bitrate close to the Wi-Fi rate, but server output speed during the stalls was not measured. Compare the two before choosing a lower bitrate or another delivery method. Switching to DTS mid-film took 15 to 17 s in two runs and over 40 s in a third.
-3. **Improve measurement precision.** Add an in-app timestamp for focused, authenticated home readiness. Repeat launches under comparable cache conditions. For browsing, record actual focus moves and test a larger grid that triggers texture eviction before tuning cache limits.
+1. **Verify the E-AC-3 title.** Confirm Direct Play, the E-AC-3 track selected automatically, and HDR10 on the panel. Measure startup and a 45-second seek with `hdr`. Then play 10 minutes from 20:00, muted, and count `waiting` events. Direct Play removes the conversion, but the route is unchanged and this is the highest-bitrate film, so stalls are still possible. Repeat before the owner runs the rule on the library.
+2. **Verify the 28.4 Mbps Dolby Vision title** once converted. The app should prefer E-AC-3 5.1 over stereo AC-3 and keep Dolby Vision.
+3. **Decide whether HLS still needs work.** If the files cover the owner's viewing, stop there. Otherwise find out why HLS receives less than a plain download, then test longer segments over at least three alternating runs. A lower bitrate forces a video re-encode, so treat it as a last resort. Preserve `videoDirect=true`, `audioDirect=false` and panel HDR10.
+4. **Improve measurement precision.** Add an in-app timestamp for focused, authenticated home readiness. Repeat launches under comparable cache conditions. For browsing, record actual focus moves and test a larger grid that triggers texture eviction before tuning cache limits.
+5. **Close the remaining gaps.** Check subtitles on a converted DTS stream and saved track preferences. Receiver passthrough needs hardware the owner does not have.
+
+Keep TV and server addresses, URLs, tokens and media identifiers out of reports and commits. Restore resume positions after tests, and ask the owner before any audible check.

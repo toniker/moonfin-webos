@@ -1,5 +1,4 @@
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
-import IncompleteBadge from './IncompleteBadge.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, TypeBadge, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
@@ -100,7 +99,7 @@ export default function ModernCard(props) {
   createEffect(on(wide, () => setWideIn(false)))
   const labels = createMemo(() => {
     const s = seen()
-    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump, { anime: s.anime })
+    return labelSets(s.badges, c(), c().w, c().h, bump)
   })
   const countW = () => c().count.length * 12 + 22
   const serverW = () => serverBadgeW(c())
@@ -340,9 +339,6 @@ export default function ModernCard(props) {
       </Show>
       <TypeBadge card={c()} ink={L().onBadge} />
       <view>
-        <Show when={seen().incomplete}>
-          <IncompleteBadge x={8} y={(c().fav ? 32 : 0) + (c().banner ? 28 : 8)} />
-        </Show>
       </view>
       <view>
         <For each={labels()}>{(ls) => <LabelSet x={ls.right ? props.w - c().w : 0} transition={tx(slide())} w={c().w} h={c().h} nodes={ls.nodes} />}</For>

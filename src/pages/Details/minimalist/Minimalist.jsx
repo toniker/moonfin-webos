@@ -40,7 +40,6 @@ export default function Minimalist(props) {
   const [title, setTitle] = createSignal(NONE)
   const [episodeName, setEpisodeName] = createSignal(NONE)
   const [originalSubtitle, setOriginalSubtitle] = createSignal(NONE)
-  const [incomplete, setIncomplete] = createSignal(NONE)
   const [tagline, setTagline] = createSignal(NONE)
   const [rate, setRate] = createSignal({ list: emptyList(), x: 0, y: 0, h: 1 })
   const [still, setStill] = createSignal(NONE)
@@ -116,7 +115,7 @@ export default function Minimalist(props) {
     const rl = emptyList()
     const ratingsH = v.ratings && v.ratings.length ? ratingsRow(rl, v.ratings, 0, 0, 760, ratingRowStyle(s), v.tokens || detailTokens()) : 0
     const laid = layoutMinimalist({
-      left, episodesH, logo: logoSize, title: logoLive ? '' : displayTitle, episodeName: brand.episodeName, originalSubtitle: Boolean(origSubText), incomplete: Boolean(v.incomplete), still: Boolean(stillUrl),
+      left, episodesH, logo: logoSize, title: logoLive ? '' : displayTitle, episodeName: brand.episodeName, originalSubtitle: Boolean(origSubText), still: Boolean(stillUrl),
       tagline: v.tagline, ratingsH,
     })
     setLogo(laid.logo && laid.logo.w ? { ...NONE, ...laid.logo, show: true, src: lg.url } : NONE)
@@ -127,7 +126,6 @@ export default function Minimalist(props) {
     setOriginalSubtitle(
       laid.originalSubtitle && origSubText ? { ...NONE, x: left, y: laid.originalSubtitle.y + cssShift(22), text: origSubText, font: fontFor(origSubText, 'medium'), show: true } : NONE,
     )
-    setIncomplete(laid.incomplete ? { ...NONE, x: left, y: laid.incomplete.y + cssShift(20), text: v.incomplete, font: fontFor(v.incomplete, 'bold'), show: true } : NONE)
     // Italic needs a canvas face, so Roboto's web face stands in for its atlas.
     const tagFace = laid.tagline ? fontFor(v.tagline, 'regular') : ''
     setTagline(laid.tagline ? { ...NONE, x: left, y: laid.tagline.y + cssShift(20), h: laid.tagline.lines * TAGLINE_LH, text: v.tagline, font: /^roboto/.test(tagFace) ? 'roboto-web' : tagFace, show: true } : NONE)
@@ -290,20 +288,6 @@ export default function Minimalist(props) {
           textShadow={SHADOW}
         >
           {originalSubtitle().text}
-        </text>
-        <text
-          alpha={incomplete().show ? 1 : 0}
-          x={incomplete().x}
-          y={incomplete().y}
-          fontFamily={incomplete().font}
-          fontSize={20}
-          lineHeight={33}
-          letterSpacing={themeSpacing()}
-          maxWidth={760}
-          maxLines={1}
-          color="#e0a33cff"
-        >
-          {incomplete().text}
         </text>
         <text
           alpha={tagline().show ? 1 : 0}

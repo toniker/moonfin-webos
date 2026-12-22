@@ -111,11 +111,6 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
 
   const mount = async (entry) => {
     const id = entry.requestId
-    let Hls = null
-    if (trailerModule.needsHlsJs(entry.url)) {
-      Hls = (await import('hls.js')).default
-      if (!isActive(id)) return
-    }
     entry.claimed = true
     claimSharedVideo('preview', () => stop('evicted', { release: false }))
     const video = (entry.video = videoModule.video())
@@ -158,10 +153,8 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
     }
     video.onerror = fail
     entry.releaseStream = trailerModule.attachTrailerStream(video, entry.url, {
-      Hls,
       startTime: entry.startTime,
       audioLanguage: entry.audioLanguage,
-      videoOnly: entry.videoOnly,
       onError: fail,
     })
     entry.streamAttached = true
@@ -214,7 +207,6 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
         if (!isActive(id)) return
         if (!stream || !stream.url) return stop('unavailable')
         entry.url = stream.url
-        entry.videoOnly = stream.videoOnly || null
         entry.audioLanguage = stream.audioLanguage || ''
       } else {
         const target = picked && picked.target
@@ -260,7 +252,7 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
     if (current) stop(qualifies ? 'replaced' : 'blur')
     if (!qualifies) return
     requestId += 1
-    const entry = (current = { key, item, rect, trailer, requestId, phase: 'pending', startTime: 0, url: null, videoOnly: null, audioLanguage: '' })
+    const entry = (current = { key, item, rect, trailer, requestId, phase: 'pending', startTime: 0, url: null, audioLanguage: '' })
     timers.dwell = setTimeout(() => {
       timers.dwell = null
       if (isActive(entry.requestId)) resolve(entry)

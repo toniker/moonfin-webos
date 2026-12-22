@@ -79,7 +79,7 @@ const { __log: log, __state: state } = globalThis
 
 const open = (stream = 'a', creds = {}) => {
   state.stream = stream
-  return playback.getPlaybackInfo('channel', { isLiveTV: true, maxBitrate: 1000000, ...creds })
+  return playback.getPlaybackInfo('video', { maxBitrate: 1000000, ...creds })
 }
 const taken = () => log.splice(0)
 

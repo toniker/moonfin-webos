@@ -13,7 +13,6 @@ import { isPlexServer } from '../utils/plexUrls.js'
 import { isValidHexColor } from '../theme/themeSpec.js'
 import { blurFromServer } from '../utils/blurScale.js'
 import { resolveSortOrder } from '../utils/homeRowSorting.js'
-import { findMissingTheme, hydrateServerThemes, refreshServerThemes, updateServerThemes } from './serverThemes.js'
 import { LEGACY_MEDIA_BAR_SOURCES, MEDIA_BAR_SORT_ORDERS, MEDIA_BAR_SOURCES, NEW_MOVIE_DAYS, NEW_RELEASE_DAYS } from '../utils/mediaBarNewRelease.js'
 import { DATE_FORMATS } from '../utils/dateFormat.js'
 import { DETAIL_ORIGINAL_TITLE_MODES, LIBRARY_ORIGINAL_TITLE_MODES } from '../utils/originalTitle.js'
@@ -220,7 +219,6 @@ const VALUE_CONVERSIONS = {
   mediaBarSortOrder: oneOf(MEDIA_BAR_SORT_ORDERS),
   mediaBarNewReleaseDays: oneOf(NEW_RELEASE_DAYS),
   mediaBarNewMovieDays: oneOf(NEW_MOVIE_DAYS),
-  liveTvChannelSortBy: { fromServer: (v) => (['number', 'name', 'favoritesFirst'].includes(v) ? v : undefined) },
   seasonalTheme: { fromServer: normalizeSeasonalTheme },
   seasonalDensity: oneOf(SEASONAL_DENSITIES),
   libraryStyle: oneOf(['classic', 'modern', 'docked']),
@@ -246,7 +244,6 @@ const VALUE_CONVERSIONS = {
   unpauseRewind: seconds,
   videoStartDelay: seconds,
   // The admin's default says shows.
-  shuffleContentType: { toServer: contentType.toServer, fromServer: (v) => contentType.fromServer(v === 'shows' ? 'tv' : v) },
   watchedIndicatorBehavior: words({ always: 'always', hideCount: 'hideUnwatched', episodesOnly: 'episodesOnly', never: 'never' }),
   genresRowItemFilter: words({ all: 'both', Movie: 'movies', Series: 'series' }),
   ...Object.fromEntries(SORTED_ROWS.map((row) => [`${row}SortBy`, rowSort])),
@@ -290,8 +287,8 @@ const VALUE_CONVERSIONS = {
 
 
 export const SYNCABLE_KEYS = [
-  'showShuffleButton', 'shuffleContentType', 'showGenresButton',
-  'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
+  'showGenresButton',
+  'showFavoritesButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
@@ -301,12 +298,10 @@ export const SYNCABLE_KEYS = [
   'imdbTop250MoviesEnabled', 'imdbTop250TvShowsEnabled', 'imdbMostPopularMoviesEnabled',
   'imdbMostPopularTvShowsEnabled', 'imdbLowestRatedMoviesEnabled',
   'imdbRowsSortBy', 'imdbRowsSortOrder', 'tmdbRowsSortBy', 'tmdbRowsSortOrder', 'seerrRowsSortBy', 'seerrRowsSortOrder',
-  'sinceYouWatchedSource', 'sinceYouWatchedSourceItem', 'sinceYouWatchedSourceType', 'sinceYouWatchedIncludeWatched',
-  'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections', 'rewatchSortBy',
   'navbarPosition', 'topNavbarStyle', 'sidebarStyle', 'featuredBarStyle', 'mediaBarRowPeek', 'featuredContentType', 'featuredItemCount',
   'featuredTrailerPreview', 'featuredTrailerMuted', 'trailerVolume', 'mediaBarTrailerCaptions', 'unifiedLibraryMode', 'mergeLibrariesByType', 'seasonalTheme', 'seasonalDensity', 'seasonalFollower',
   'seasonalRowEnabled', 'seasonalRowCountry', 'seasonalRowHiddenHolidays', 'seasonalRowAllYear',
-  'visualTheme', 'customThemeId',
+  'visualTheme',
   'showRatingLabels',
   'showRatingBadges',
   'homeRowsMdblistEnabled', 'homeRowsMdblistRatingSources', 'homeRowsTmdbEpisodeRatingsEnabled',
@@ -318,13 +313,12 @@ export const SYNCABLE_KEYS = [
   'excludedGenres',
   'autoAdvance', 'autoAdvanceInterval',
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
-  'displayStudiosRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
+  'displayStudiosRows', 'playlistsRowShowEpisodes',
   ...SORTED_ROWS.map((row) => `${row}SortBy`), ...SORTED_ROWS.map((row) => `${row}SortOrder`),
   'genresRowItemFilter', 'collectionsRowShowEpisodes',
   'stillWatchingBehavior', 'watchedIndicatorBehavior', 'showPosterLabels',
   'playbackTimeAboveLeft', 'playbackTimeAboveCenter', 'playbackTimeAboveRight',
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
-  'liveTvChannelSortBy',
   'autoPlay', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
   'replaceSkipOutroWithNextUp',
   'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'detailsBackdropShuffle', 'detailsBackdropIntervalMs', 'backdropBlurHome', 'backdropBlurDetail',
@@ -593,8 +587,7 @@ const pullFromServer = async (serverUrl, token) => {
     } catch (e) {
       // the ping is optional
     }
-    // The server's themes land first, so a theme the profile picks is there to draw.
-    const [serverData] = await Promise.all([getMoonfinSettings(serverUrl, token), refreshServerThemes(serverUrl, token)])
+    const serverData = await getMoonfinSettings(serverUrl, token)
     if (!serverData && !adminDefaults) return pluginAnswered ? 'empty' : 'unavailable'
 
     const resolved = resolveFromEnvelope(serverData, adminDefaults, settings.get('syncProfile'))
@@ -628,7 +621,6 @@ const pullFromServer = async (serverUrl, token) => {
     // Applying that would draw the whole app again at every launch for nothing.
     const result = withRowTypesPatch(prev, patch)
     if (Object.keys(result).some((key) => !sameSyncedValue(result[key], prev[key]))) settings.update(patch, { silent: true })
-    findMissingTheme()
     return 'applied'
   } catch (e) {
     console.warn('[settingsSync] pull failed:', e.message)
@@ -675,11 +667,8 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
   running[key] = true
   holdPushesForLoginSync = true
   try {
-    await hydrateServerThemes(serverUrl)
     if (await isServerSyncInitialized(serverUrl)) {
       if (settings.get('useMoonfinPlugin')) await syncFromServer(serverUrl, token)
-      // With sync off the theme list still refreshes, and nothing is pulled or pushed.
-      else updateServerThemes(serverUrl, token)
       return
     }
     const outcome = await syncFromServer(serverUrl, token)
@@ -705,7 +694,6 @@ export const pullLatestSettings = () => {
   latestPull = latestPull.catch(() => {}).then(async () => {
     if (!creds || holdPushesForLoginSync) return
     if (!settings.get('useMoonfinPlugin')) {
-      updateServerThemes(creds.serverUrl, creds.token)
       return
     }
     await flushProfilePush()
@@ -735,10 +723,7 @@ export const selectSyncProfile = (profile) => {
 // shortcut: no Reset, which deletes the profile on the server. Add resetProfile if it's wanted.
 export const loadSyncProfile = async () => {
   const c = currentCreds()
-  const [resolved] = await Promise.all([
-    getMoonfinResolvedProfile(activeSyncProfile(settings.get('syncProfile')), c.serverUrl, c.token),
-    refreshServerThemes(c.serverUrl, c.token),
-  ])
+  const resolved = await getMoonfinResolvedProfile(activeSyncProfile(settings.get('syncProfile')), c.serverUrl, c.token)
   if (!resolved) return false
   if (pushTimer) clearTimeout(pushTimer)
   pushTimer = null
@@ -757,7 +742,6 @@ export const loadSyncProfile = async () => {
   })
   if (homeRows !== undefined) local.homeRows = homeRows
   settings.update(local, { silent: true })
-  findMissingTheme()
   applyLogging()
   return true
 }

@@ -71,10 +71,6 @@ import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
 import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
-import { incompleteLineFor, loadAnimeMarks } from './detailMarks.js'
-import { canKeepAsComplete, keepAsComplete, onIncompleteRecordings } from '../../services/incompleteRecordings.js'
-import { canClaimItem, claimRecording, lookupOwners, onRecordingOwners, ownersCoverServer } from '../../services/recordingOwners.js'
-import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
 import { loadSeerrOnlyRecord, seerrOnlyOverlay } from '../Seerr/seerrOnly.js'
 import { layoutHero, contentLeft, overviewHeight, PAD_BOTTOM, SCREEN_W, PAD_RIGHT, ratingEntries, ratingRowStyle } from './modern/hero.js'
 import { metaPieces, ratingValues } from './modern/meta.js'
@@ -229,7 +225,6 @@ export default function Details(props) {
     m.srv = (props.server && props.server._serverUrl) || getServerUrl()
     m.token = (props.server && props.server._serverAccessToken) || getApiKey()
     m.bookSeries = bookSeriesFor(props.bookSeries)
-    m.anime = null
     m.lists = emptyLists()
     m.tracks = { version: 0, audio: 0, subtitle: -1 }
     m.chosen = { audio: false, subtitle: false }
@@ -331,7 +326,6 @@ export default function Details(props) {
     if (!ctx.alive()) return
     m.item = item
     // Whether a recording is someone else's decides Add to My Recordings, which follows a moment later.
-    if (!item.IsFolder && ownersCoverServer(m.srv)) lookupOwners({ itemIds: [item.Id] })
     loadServerCopies(item, props.card, s, ctx.alive).then((copies) => {
       if (!ctx.alive() || !copies) return
       m.copies = copies
@@ -404,11 +398,6 @@ export default function Details(props) {
       loadStudios(item).then((c) => {
         if (!ctx.alive()) return
         m.companies = c
-        paintSoon()
-      }),
-      loadAnimeMarks(item, s).then((mk) => {
-        if (!ctx.alive()) return
-        m.anime = mk
         paintSoon()
       }),
       loadUpcoming(item).then((u) => {
@@ -662,8 +651,6 @@ export default function Details(props) {
     const hasUpNext = Boolean(nextUp[0])
     const hasTech = Boolean(techSize) || techChips.length > 0
     const hideDescription = hidesMediaDescription(it, s)
-    const incomplete = isPerson ? '' : incompleteLineFor(it, s.clockDisplay)
-    const anime = m.anime
     m.view = { s, ms }
 
     // One probe at the size the picked style draws. Another rendition keeps the shape, so its size
@@ -718,7 +705,6 @@ export default function Details(props) {
       .replace(/\s+/g, ' ')
       .trim()
     const tagline = detailTagline(it, showsSection)
-    m.claimable = canClaimItem(it, m.srv)
     const actionInput = {
       item: it,
       settings: s,
@@ -736,8 +722,6 @@ export default function Details(props) {
       canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
       canChangeArtwork: admin && ARTWORK_TYPES.indexOf(t) >= 0,
       canIdentify: admin && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
-      canKeepAsComplete: Boolean(incomplete) && canKeepAsComplete(),
-      canClaimRecording: m.claimable && canManageLiveTv(),
       resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
       isReadableBook: false,
       offersStreamOptions: supportsSelection,
@@ -763,7 +747,7 @@ export default function Details(props) {
         collectionItems, nextUp, extras, seerrSeasons, studios, studioCards, playlistTracks, playlistBar, runtime, runtimeTicks, endsAt, ratingStyle, hasTrailer,
         admin, hideDescription, logoUrl, logoLive, logoSize: logo400, logoAt, posterUrl, born, birthPlace, meta, ratings,
         overviewText, tagline: tagline || '', seerr: m.seerr, seerrDone: m.seerrDone, upcoming: m.upcoming, actionInput, settled: m.settled,
-        bookSeriesItem: m.bookSeries, incomplete, anime, seerrCredits: L.seerrCredits,
+        bookSeriesItem: m.bookSeries, seerrCredits: L.seerrCredits,
       })
       return
     }
@@ -787,8 +771,6 @@ export default function Details(props) {
         born,
         person: isPerson,
         meta,
-        incomplete,
-        anime,
         techSize,
         techChips,
         ratings,
@@ -829,7 +811,7 @@ export default function Details(props) {
       playlistItems: t === 'BoxSet' && !showsSection('playlistOrder') ? [] : L.playlistItems,
       collectionSort: L.collectionSort, collectionPlaylistLoading: L.collectionPlaylistLoading, contentW, playlistBar,
       seasonMarker: (season) => (s.showSeerrAvailabilityBadges !== false ? (m.seerr.seasonMarkers || NO_SEASONS).get(season.IndexNumber) : null),
-      bookSeriesItem: m.bookSeries, books: m.bookSeries ? m.bookSeries.Members : [], animeSeries: anime && anime.series,
+      bookSeriesItem: m.bookSeries, books: m.bookSeries ? m.bookSeries.Members : [],
     }
     // Tabs wait for the record, since a card may carry studios, chapters or media sources of its own.
     const tabs = m.item ? tabsFor(tabData) : []
@@ -1141,17 +1123,7 @@ export default function Details(props) {
     else if (id === 'admin') modal('openIdentify', it)
     else if (id === 'more') modal('openMore', m.behind)
     else if (id === 'personDisplay') modal('openPersonDisplay')
-    else if (id === 'keepAsComplete') {
-      keepAsComplete(it.Id).then(
-        () => toast($L('Marked as complete')),
-        () => toast($L('Unable to mark as complete')),
-      )
-    } else if (id === 'addToMyRecordings') {
-      claimRecording('item', it.Id).then(
-        () => toast($L('Added to My Recordings')),
-        () => toast($L('Unable to create recording')),
-      )
-    } else if (id === 'seerrRequest' && m.seerr.collectionRequest) modal('openCollectionRequest', m.seerr.collectionRequest)
+    else if (id === 'seerrRequest' && m.seerr.collectionRequest) modal('openCollectionRequest', m.seerr.collectionRequest)
     else if (id.indexOf('seerr') === 0) modal('openSeerr', id, m.seerr, it)
   }
   // The modals hand back what the viewer picked.
@@ -1562,8 +1534,6 @@ export default function Details(props) {
         canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
         canChangeArtwork: Boolean(m.admin) && ARTWORK_TYPES.indexOf(t) >= 0,
         canIdentify: Boolean(m.admin) && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
-        canKeepAsComplete: false,
-        canClaimRecording: false,
         resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
         isReadableBook: false,
         offersStreamOptions: supportsSelection,
@@ -1690,8 +1660,6 @@ export default function Details(props) {
 
   onMount(() => {
     const unsub = userDataSync.subscribe(synced)
-    const unsubIncomplete = onIncompleteRecordings(() => m.item && paint())
-    const unsubOwners = onRecordingOwners(() => m.item && canClaimItem(m.item, m.srv) !== m.claimable && paint())
     // The player closes as the page under it comes back on top, in either order.
     const offPlayed = onBrowseRefresh((detail) => {
       if (!detail.played) return
@@ -1700,8 +1668,6 @@ export default function Details(props) {
     })
     onCleanup(() => {
       unsub()
-      unsubIncomplete()
-      unsubOwners()
       offPlayed()
     })
     createEffect(on(() => props.id, start))

@@ -12,22 +12,21 @@ import * as seerrApi from '../../services/seerrApi.js'
 import { api, getApiKey, getAuthHeader, getServerType, getServerUrl, getUserId } from '../../services/jellyfinApi.js'
 import { findPlexMoonbase, plexMoonbaseBase } from '../../services/plexMoonbase.js'
 import { fetchWithTimeout } from '../../utils/fetchTimeout.js'
-import { getDeviceCapabilities, getDeviceProfile, clearCapabilitiesCache } from '../../services/deviceProfile.js'
+import { getDeviceCapabilities, clearCapabilitiesCache } from '../../services/deviceProfile.js'
 import { NOTIFICATION_PREF_DEFAULTS, loadNotificationPrefs, setNotificationPref, subscribeNotificationPrefs } from '../../services/notificationPrefs.js'
-import { isRoku, isTizen, isVega, isWebOS, isXbox } from '../../platform.js'
+import { isWebOS } from '../../platform.js'
 import { isSignInPinEnabled, signInPinFor } from '../../utils/signInPin.js'
 import { beginRerun } from '../../utils/setupWizardGate.js'
 import { bareId } from '../../utils/libraryScopeRules.js'
 import { IMDB_PRESETS, TMDB_PRESETS } from '../../utils/externalHomeRows.js'
 import { NEW_RELEASE_KINDS, newReleaseKindsOf } from '../../utils/mediaBarNewRelease.js'
-import { canTranscodeAudioCodecAway } from '../../utils/deviceProfileTuning.js'
 import { RATING_SETTING_KEYS, ratingKey } from '../../utils/ratingSources.js'
 import { defaultSettings } from '../../context/defaultSettings.js'
 import { getAvailableThemes } from '../../theme/themeRegistry.js'
 import { activeThemeId } from '../../ui/theme.js'
 import { SCHEMA_BY_KEY, resolve } from './settingsSchema.js'
 import { LOADERS } from './screens/index.js'
-import { getNewReleaseKindOptions, getSubtitleLanguageOptions, getTranscodeAudioCodecOptions } from './settingsOptions.js'
+import { getNewReleaseKindOptions, getSubtitleLanguageOptions } from './settingsOptions.js'
 import { MAX_SUBTITLE_DOWNLOAD_LANGUAGES } from '../../ui/components/modals/remoteSubtitleUtils.js'
 
 const pickedIds = (ids) => (Array.isArray(ids) ? ids.map(bareId).filter((id, i, all) => all.indexOf(id) === i) : [])
@@ -109,7 +108,6 @@ const blank = () => ({
   seerr: seerrState(),
   accounts: [],
   activeKey: '',
-  hasLiveTv: true,
   hasLibrary: false,
   libraries: [],
   calendarLibraries: [],
@@ -184,13 +182,6 @@ export const loadCtx = (page) => {
       if (notificationCenterOn(data)) loadNotificationUnread(data).then(done)
     })
     .catch(() => {})
-  api
-    .getLiveTvChannels(0, 1)
-    .then((res) => {
-      data.hasLiveTv = !!(res && res.Items && res.Items.length)
-      done()
-    })
-    .catch(() => {})
   Promise.resolve(api.getAllLibraries())
     .then((result) => {
       const items = (result && result.Items) || []
@@ -240,15 +231,10 @@ export const buildCtx = (page, s, version) => {
     seerr,
     seerrLabel,
     isSeerr: seerr.isEnabled,
-    hasLiveTv: data.hasLiveTv,
     hasLibrary: data.hasLibrary,
     posterLabelsAvailable: !!(s.useMoonfinPlugin && data.posterLabels),
     serverType: getServerType(),
     isWebOS: isWebOS(),
-    isTizen: isTizen(),
-    isVega: isVega(),
-    isXbox: isXbox(),
-    isRoku: isRoku(),
     consoleDolbyVision: !!(data.caps && data.caps.consoleDolbyVision),
     serverUrl: getServerUrl(),
     serverVersion: data.serverVersion,
@@ -291,7 +277,6 @@ const makeActions = (page, data) => {
     },
     openQrLink: (label, url, returnFocusTo) => push({ view: 'qrLink', label, url, returnFocusTo }),
     openThemes: () => push({ view: 'themes', returnFocusTo: 'setting-themeSelection', focusSid: 'theme-card-' + activeThemeId(s()) }),
-    openThemeStore: () => push({ view: 'themeStore', returnFocusTo: 'setting-themeStore' }),
     openHomeRows: () => push({ view: 'homeRows', label: $L('Rows'), returnFocusTo: 'setting-homeRows' }),
     openDetailButtons: () => push({ view: 'buttonLayout', kind: 'detail', returnFocusTo: 'setting-detailButtons' }),
     openOsdButtons: () => push({ view: 'buttonLayout', kind: 'osd', returnFocusTo: 'setting-osdButtons' }),
@@ -347,17 +332,6 @@ const makeActions = (page, data) => {
         onSave: (picked) => settings.set('mediaBarNewReleaseKinds', NEW_RELEASE_KINDS.filter((kind) => picked.indexOf(kind) >= 0).join(',')),
         returnFocusTo: 'setting-mediaBarNewReleaseKinds',
       }),
-    // Only the codecs this device's transcode can turn into something else are offered.
-    openTranscodeAudioCodecs: async () => {
-      const profile = await getDeviceProfile(getServerType(), {}, api).catch(() => null)
-      checklist({
-        title: $L('Transcode Audio Codecs'),
-        options: getTranscodeAudioCodecOptions().filter(({ value }) => !profile || canTranscodeAudioCodecAway(profile, value)),
-        picked: s().transcodeAudioCodecs || [],
-        onSave: (picked) => settings.set('transcodeAudioCodecs', picked),
-        returnFocusTo: 'setting-transcodeAudioCodecs',
-      })
-    },
     openMediaBarLibraries: () =>
       openWhenLoaded(page, async () => (((await api.getAllLibraries()) || {}).Items || []).filter(isMediaBarLibrary), (libraries) => ({
         title: $L('Source Libraries'),
@@ -446,14 +420,8 @@ const makeActions = (page, data) => {
         onSave: (picked) => settings.update({ calendarLibraryIds: picked }),
         returnFocusTo: 'setting-calendarLibraries',
       }),
-    // The Tizen and Xbox profiles keep what they detected, so the next playback only follows a
-    // new choice once that's thrown away.
     toggleExperimentalTruehd: () => {
       settings.set('experimentalTruehd', !s().experimentalTruehd)
-      clearCapabilitiesCache()
-    },
-    toggleXboxDolbyVision: () => {
-      settings.set('xboxDolbyVision', s().xboxDolbyVision === false)
       clearCapabilitiesCache()
     },
     setNotificationPref: saveNotificationPref,
@@ -492,9 +460,6 @@ const makeActions = (page, data) => {
       beginRerun()
       page.$router.to('/setup')
     },
-    // The Device Probe is a page the Xbox build puts beside the app (xbox/probe.mjs). It's only
-    // offered to a signed in user, since its report goes to the server.
-    openDeviceProbe: isXbox() && getServerUrl() && getApiKey() ? () => import('../../utils/deviceProbe.js').then((m) => m.openDeviceProbe()) : null,
     // The language reaches the server on a debounce, so the reload waits for it.
     changeLanguage: async (locale) => {
       await saveToStorage('settings', settings.all())

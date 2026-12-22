@@ -35,12 +35,6 @@ export const layoutMinimalist = (d) => {
     ratings = { y: top - d.ratingsH }
     top = ratings.y - 14
   }
-  // The incomplete line, 8px under what's above it.
-  let incomplete = null
-  if (d.incomplete) {
-    incomplete = { y: top - 33 }
-    top = incomplete.y - 8
-  }
   let tagline = null
   if (d.tagline) {
     const lines = taglineBlock(d.tagline, 20, TAGLINE_LH, HEADLINE_W).lines.length
@@ -71,5 +65,5 @@ export const layoutMinimalist = (d) => {
     const h = w * 0.5625
     still = { x: d.left + Math.min(HEADLINE_W, contentW - 48 - w) + 48, y: upperBottom - h, w, h }
   }
-  return { headlineW: HEADLINE_W, actionsY, episodeName, originalSubtitle, incomplete, tagline, ratings, logo, title, still, episodesY, contentW }
+  return { headlineW: HEADLINE_W, actionsY, episodeName, originalSubtitle, tagline, ratings, logo, title, still, episodesY, contentW }
 }

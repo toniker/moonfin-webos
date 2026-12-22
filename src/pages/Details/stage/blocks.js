@@ -101,11 +101,6 @@ export const infoBlock = (v, W) => {
     y = gapAfter(y, 10)
     y += stageTechLine(out, v.techChips, 0, y, W, t)
   }
-  if (v.incomplete) {
-    y = gapAfter(y, 8)
-    txt(out, 'incomplete', 0, y, v.incomplete, 20, 'bold', '#e0a33cff', { lh: 33, maxw: W, maxlines: 1 })
-    y += 33
-  }
   const ratingsY = gapAfter(y, 17)
   const ratingsH = it.Type === 'Person' ? 0 : stageRatings(out, v, 0, ratingsY, W, t)
   if (ratingsH) y = ratingsY + ratingsH

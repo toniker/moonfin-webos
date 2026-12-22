@@ -9,12 +9,10 @@ import {getServerType} from '../../services/jellyfinApi.js';
 import {isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys} from '../../utils/pickedRows.js';
 import {isSliderRowLive} from '../../utils/seerrSliders.js';
 
-const LIVE_TV_ROW_IDS = ['livetv', 'onnow', 'activerecordings'];
 
-export const isHomeRowVisibleByGates = (row, settings, serverHasLiveTv = true, serverUrl, pluginInfo = null, others = null) => {
+export const isHomeRowVisibleByGates = (row, settings, serverUrl, pluginInfo = null, others = null) => {
 	if (isPickedRow(row)) return isPickedRowShown(row, settings, serverUrl, getServerType(), others);
 	if (isSeerrSliderRow(row)) return Boolean(settings.useMoonfinPlugin) && isActiveServerRow(row.serverUrl, serverUrl, others) && isSliderRowLive(row);
-	if (!serverHasLiveTv && LIVE_TV_ROW_IDS.includes(row.id)) return false;
 	const external = isExternalRowAvailable(row.id, {settings, pluginInfo, serverType: getServerType()});
 	if (external !== null) return external;
 	if (isPluginSourcedRow(row.id)) return Boolean(settings.useMoonfinPlugin) && isRowEnabledBySetting(row.id, settings);

@@ -6,7 +6,6 @@ import {
   initPlayerPlatform,
   keepScreenOn,
   waitForDecoderRelease,
-  resumesAfterFirstFrame,
   isAudioStreamPlayable,
 } from '../services/video.js'
 import { getCurrentSession } from '../services/playback.js'
@@ -46,7 +45,7 @@ let ended = false
 // Each open counts up, so a listener or timer left from the last stream does nothing.
 let gen = 0
 // The open stream: where it starts in the title, whether its seeks go back to Silo, the title's length.
-let line = { offset: 0, viaServer: false, runTime: 0, isLive: false, url: '' }
+let line = { offset: 0, viaServer: false, runTime: 0, url: '' }
 let moved = false
 let lastTick = null
 let resumeAt = 0
@@ -335,13 +334,10 @@ const openVideo = async (o) => {
   const url = o.url
   const source = o.mediaSource || {}
   const isHls = o.mimeType === 'application/x-mpegURL' || url.indexOf('.m3u8') >= 0
-  const startAt = !o.isLive && o.startSeconds > 0 ? o.startSeconds : 0
+  const startAt = o.startSeconds > 0 ? o.startSeconds : 0
   const streamStart = Math.max(0, startAt - line.offset)
   resumeAt = startAt
-  // Where a seek made before the first frame never lands, the file opens at its start and the
-  // resume waits for that frame.
-  const afterFrame = startAt > 0 && !isHls && resumesAfterFirstFrame(source)
-  const src = startAt > 0 && !afterFrame ? `${url}#t=${streamStart}` : url
+  const src = startAt > 0 ? `${url}#t=${streamStart}` : url
   const nativeHlsOk = !o.forceHlsJs && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
   const growingCopy = isHls && !!source.SiloDelivery && line.viaServer
   while (video.firstChild) video.removeChild(video.firstChild)
@@ -355,7 +351,6 @@ const openVideo = async (o) => {
       video,
       {
         url,
-        isLive: !!o.isLive,
         copyBuffer: growingCopy ? copyBufferSeconds(source.Bitrate) : null,
         // hls.js takes its start from here, not a #t= in the address.
         startPosition: streamStart,
@@ -381,15 +376,6 @@ const openVideo = async (o) => {
     video.src = src
     if (o.mimeType) video.type = o.mimeType
     video.load()
-  }
-  if (afterFrame) {
-    video.addEventListener(
-      'loadeddata',
-      () => {
-        if (mine === gen && resumeAt > 0) video.currentTime = streamStart
-      },
-      { once: true }
-    )
   }
   startTimer = later(() => {
     startTimer = null
@@ -419,7 +405,7 @@ const openVideo = async (o) => {
   }
 }
 
-// opts: url, mimeType, playMethod, mediaSource, startSeconds, isLive, runTimeSeconds, startDelayMs,
+// opts: url, mimeType, playMethod, mediaSource, startSeconds, runTimeSeconds, startDelayMs,
 // forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload, mustApply }: a pick to put
 // on in the player), hold (load and wait on
 // the first frame for play(), with 'held' once it's there).
@@ -442,7 +428,6 @@ export const open = async (opts) => {
     offset: (source.SiloTimelineOffsetTicks || 0) / 10000000,
     viaServer: source.SiloSeeksThroughServer === true,
     runTime: opts.runTimeSeconds || 0,
-    isLive: !!opts.isLive,
     url: opts.url,
   }
   await initVideo()
@@ -515,7 +500,6 @@ export const startTimedOut = () => timedOut
 
 export const readyState = () => (mode === 'video' && video ? video.readyState : 0)
 export const elementPaused = () => (mode === 'video' && video ? video.paused : false)
-export const usesAvplay = () => false
 
 // Whether the open stream's seeks go back to Silo, and whether its copy already lists a title
 // position, which a seek there reaches without a reload.
@@ -527,16 +511,6 @@ export const copyHolds = (seconds) => {
 }
 // Seconds the <video> element has buffered past the playhead.
 export const bufferedAhead = () => (mode === 'video' && video ? bufferedAheadSeconds(video.buffered, video.currentTime) : 0)
-
-// A live stream's rewindable range in seconds on the player's clock, or null: the element's seekable range.
-export const liveRange = () => {
-  if (!video || !video.seekable || !video.seekable.length) return null
-  try {
-    return { start: video.seekable.start(0) + line.offset, end: video.seekable.end(video.seekable.length - 1) + line.offset }
-  } catch (e) {
-    return null
-  }
-}
 
 // The web player's dropped frame count, null where there is none.
 export const droppedFrames = () =>
@@ -583,7 +557,7 @@ export const seek = async (seconds) => {
     if (line.viaServer && !copyHolds(to)) return viaServer(to)
     const v = video
     const mine = gen
-    if (!hls && !line.isLive) {
+    if (!hls) {
       if (!seekWatch) later(watchEnd, 500)
       seekWatch = { to, until: Date.now() + SEEK_WATCH_MS }
     }

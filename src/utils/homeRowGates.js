@@ -24,7 +24,6 @@ export const isRowEnabledBySetting = (rowId, settings) => {
 	if (rowId === 'genres') return settings.displayGenresRows;
 	if (rowId === 'playlists') return settings.displayPlaylistsRows;
 	if (rowId === 'studios') return settings.displayStudiosRows;
-	if (rowId === 'rewatch') return settings.displayRewatchRow !== false;
 	return true;
 };
 

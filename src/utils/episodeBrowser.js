@@ -2,8 +2,8 @@ import {isPlayableEpisode} from './nextEpisode';
 
 // Only a series episode has a season to browse. A movie, a channel and a track have none, so
 // they never get the button.
-export const canBrowseEpisodes = ({item, isLiveTV = false, isAudioMode = false}) =>
-	!isLiveTV && !isAudioMode && item?.Type === 'Episode' && Boolean(item?.SeriesId);
+export const canBrowseEpisodes = ({item, isAudioMode = false}) =>
+	!isAudioMode && item?.Type === 'Episode' && Boolean(item?.SeriesId);
 
 export const seasonIdOf = (item) => item?.SeasonId || item?.ParentId || null;
 

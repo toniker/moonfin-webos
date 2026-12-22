@@ -35,7 +35,7 @@ const series = { Id: 's1', Type: 'Series', ...tags }
 assert.deepEqual(playRoute(series), ['/details/s1', { server: tags, card: series, autoPlay: true }])
 assert.deepEqual(playRoute({ Id: 'a1', Type: 'MusicAlbum' }), ['/home', {}])
 assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }), ['/home', {}])
-assert.deepEqual(playRoute({ Id: 'c1', Type: 'TvChannel' }), ['/player/c1', { live: true }])
+assert.deepEqual(playRoute({ Id: 'c1', Type: 'TvChannel' }), ['/home', {}])
 assert.deepEqual(playRoute({ Id: 'b1', Type: 'Book' }), ['/home', {}])
 assert.deepEqual(playRoute({ Id: 'e1', Type: 'Episode' }, true), ['/details/e1', { card: { Id: 'e1', Type: 'Episode' }, autoPlay: true, resume: false }])
 assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }, true), ['/home', {}])

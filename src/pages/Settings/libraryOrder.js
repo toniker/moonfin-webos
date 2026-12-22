@@ -5,7 +5,6 @@ const ICON_BY_COLLECTION_TYPE = {
   music: 'music_note_rounded',
   books: 'menu_book_rounded',
   audiobooks: 'menu_book_rounded',
-  livetv: 'live_tv_rounded',
   homevideos: 'photo_library_rounded',
   photos: 'photo_library_rounded',
   boxsets: 'collections_bookmark_rounded',

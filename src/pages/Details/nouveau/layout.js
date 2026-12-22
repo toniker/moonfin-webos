@@ -130,12 +130,6 @@ export const layoutHero = (d, t) => {
     y += (line + 1) * 24.6 - 7
   }
 
-  // The incomplete line, 8px under the facts.
-  if (d.incomplete) {
-    y += 8
-    text(o, 'incomplete', x0, y, d.incomplete, 20, 'bold', '#e0a33cff', { lh: 33, maxw: HERO_W, ellipsis: true })
-    y += 33
-  }
 
   // What the file is: the codec chips and its size, wrapping 7px apart.
   if (d.tech.length) {

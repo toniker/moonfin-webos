@@ -1,4 +1,3 @@
-import {isRoku} from '../platform.js';
 
 const TICKS_PER_SECOND = 10000000;
 
@@ -29,7 +28,7 @@ export const skipForwardSeconds = (settings) => {
 // name the other clients sync for it. Roku plays a synced Stretch as Fit.
 export const zoomInternalFromSetting = (value) => {
 	if (value === 'autoCrop') return 'fill';
-	if (value === 'stretch' && !isRoku()) return 'stretch';
+	if (value === 'stretch') return 'stretch';
 	return 'fit';
 };
 

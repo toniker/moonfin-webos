@@ -6,7 +6,6 @@ import * as serverSocket from '../services/serverSocket.js'
 import { getApiKey, getServerType, getServerUrl } from '../services/jellyfinApi.js'
 import { moonbaseAssetUrl } from '../services/moonbaseEndpoint.js'
 import { loadMessages } from './shell/messages.js'
-import { updateServerThemes } from './serverThemes.js'
 import { shellApp } from './shell/shellState.js'
 
 const RETRY_MS = 60000
@@ -27,7 +26,6 @@ const onEvent = (event, onSettings) => {
   if (event.type === 'seerrNotification') {
     if (shellApp()) shellApp().showStreamNotification(event)
   } else if (event.type === 'adminMessage') loadMessages().catch(() => {})
-  else if (event.type === 'themesChanged') updateServerThemes(getServerUrl(), getApiKey())
   else if (event.type === 'settingsUpdated') onSettings()
 }
 

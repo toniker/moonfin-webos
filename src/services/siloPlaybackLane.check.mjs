@@ -122,8 +122,7 @@ describe('sessions', () => {
     expect(onSessionPlaying.mock.calls.map(([lane]) => lane.sessionId)).toEqual(['s2'])
   })
 
-  // The start reads the TV's capabilities on Tizen only, so a Tizen 5 set sends its HEVC level.
-  test('a start on Tizen before 6 sends the HEVC level, and webOS reads no capabilities', async () => {
+  test('webOS reads no capabilities', async () => {
     const DeviceProfile = {
       DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'h264,hevc', AudioCodec: 'aac' }],
       TranscodingProfiles: [{ Type: 'Video', Protocol: 'hls', Container: 'ts', VideoCodec: 'hevc,h264', AudioCodec: 'aac' }],
@@ -138,12 +137,7 @@ describe('sessions', () => {
       const body = typeof start.body === 'string' ? JSON.parse(start.body) : start.body
       return body.client_capabilities.video_decode
     }
-    const getCapabilities = jest.fn(async () => ({ tizenVersion: 5 }))
-    const tizen = setup(answers, { platform: 'tizen', getCapabilities })
-    await tizen.playback.getPlaybackInfo('movie-1', { DeviceProfile })
-    expect(decodeSent(tizen.calls)).toEqual([{ codec: 'hevc', levels: [153], hardware: true }])
-
-    const webosCapabilities = jest.fn(async () => ({ tizenVersion: 5 }))
+    const webosCapabilities = jest.fn(async () => ({  }))
     const webos = setup(answers, { getCapabilities: webosCapabilities })
     await webos.playback.getPlaybackInfo('movie-1', { DeviceProfile: { ...DeviceProfile, TranscodingProfiles: [{ ...DeviceProfile.TranscodingProfiles[0], Container: 'mp4' }] } })
     expect(webosCapabilities).not.toHaveBeenCalled()

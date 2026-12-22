@@ -9,7 +9,6 @@ import { hex } from '../../color.js'
 import { activeThemeId, lc, rgba, theme } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
 import { tier } from '../../tier.js'
-import { isVega } from '../../../platform.js'
 import { faceDy, textWidth as baseTextWidth } from '../../text.js'
 
 export const DP = 1.66957
@@ -17,7 +16,7 @@ export const DP = 1.66957
 // The legacy tier drops the carousel slide, the pill fades and the keyboard glows. Fire TV drops the glows and the
 // panel shadow too: the stick's GPU took about 250 ms a frame on the sign-in screens with them.
 export const motion = !tier.legacy
-export const glows = !tier.legacy && !isVega()
+export const glows = !tier.legacy
 
 // The active theme's raw colors (#AARRGGBB), with OLED mode applied.
 export const rawTheme = () => {

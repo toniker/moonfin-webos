@@ -41,8 +41,6 @@ export const findLibrary = (libraries, id, opened) => {
 
 export const routeForLibrary = (lib) => {
   switch (lib && lib.CollectionType) {
-    case 'livetv':
-      return '/livetv'
     default:
       return `/library/${lib.Id}`
   }
@@ -54,8 +52,6 @@ export const routeForItem = (item) => {
   switch (item.Type) {
     case 'Person':
       return [`/person/${item.Id}`, {}]
-    case 'TvChannel':
-      return [`/player/${item.Id}`, { live: true }]
     case 'CollectionFolder':
     case 'UserView':
       return [routeForLibrary(item), { library: item }]

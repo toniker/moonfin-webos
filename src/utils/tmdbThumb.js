@@ -2,7 +2,7 @@
 // outside list, the wide picture a card grows into when the server has no art of its own.
 
 import {getApiKey, getServerUrl, getTokenParam} from '../services/jellyfinApi';
-import {isLegacyTizen, isWebOS} from '../platform';
+import {isWebOS} from '../platform';
 import {knownPlexMoonbase, knownSiloMoonbase, moonbaseAssetUrl} from '../services/moonbaseEndpoint';
 
 // Whether the plugin can hand thumbs out. App keeps it in step with the plugin ping, so a
@@ -42,7 +42,7 @@ export const seerrThumbUrl = (item) => {
 	if (!server || !token) return null;
 	// The sets that load TMDB images over http, since https to TMDB can fail there, ask the
 	// plugin to send them to TMDB over http too.
-	const scheme = isWebOS() || isLegacyTizen() ? '&scheme=http' : '';
+	const scheme = isWebOS() ? '&scheme=http' : '';
 	const path = `/Moonfin/Tmdb/Thumb?type=${item._seerrMediaType}&${id}${scheme}`;
 	if (knownSiloMoonbase(server) || knownPlexMoonbase(server)) return moonbaseAssetUrl(server, path, token);
 	return `${server}${path}&${getTokenParam()}=${encodeURIComponent(token)}`;

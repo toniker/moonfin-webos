@@ -27,7 +27,7 @@ const profile = (ranges, condition = 'EqualsAny') => ({
 })
 const claims = (p, platform) => siloCapabilitiesFromDeviceProfile(p, siloTraitsFor(platform), [], 'mp4').deliveries.original_http.validated_claims
 
-for (const platform of ['webos', 'tizen']) {
+for (const platform of ['webos']) {
   assert.ok(claims(profile(HDR10_NO_DV), platform).includes(CLAIM), `${platform} without Dolby Vision claims the base layer`)
   // A profile without the HDR10 base (Tizen on an SDR panel; webOS 4+ lists HDR10 on every set).
   assert.ok(!claims(profile('SDR'), platform).includes(CLAIM), `${platform} SDR-only profile doesn't`)
@@ -44,14 +44,11 @@ assert.ok(mkvCaps(webos24, 'webos', 'mp4').includes(CLAIM), 'webOS 24 MP4')
 assert.ok(!mkvCaps(webos24, 'webos', null).includes(CLAIM), 'webOS 24, container unknown')
 assert.ok(mkvCaps(webos25, 'webos', null).includes(CLAIM), 'webOS 25, container unknown')
 assert.ok(mkvCaps(webos25, 'webos', 'mkv').includes(CLAIM), 'webOS 25 MKV')
-assert.ok(mkvCaps(webos24, 'tizen', 'mkv').includes(CLAIM), 'Tizen MKV')
 // A TV with Dolby Vision doesn't, so Silo never takes the base layer over a remux that keeps the Dolby Vision.
-for (const platform of ['webos', 'tizen']) assert.ok(!claims(profile(`${HDR10_NO_DV}|DOVI`), platform).includes(CLAIM), `${platform} with Dolby Vision`)
-// Only webOS and Tizen claim it.
-for (const platform of ['vega', 'xbox']) assert.ok(!claims(profile(HDR10_NO_DV), platform).includes(CLAIM), platform)
+for (const platform of ['webos']) assert.ok(!claims(profile(`${HDR10_NO_DV}|DOVI`), platform).includes(CLAIM), `${platform} with Dolby Vision`)
 // No HEVC, no claim.
 const noHevc = { ...profile(HDR10_NO_DV), DirectPlayProfiles: [{ Type: 'Video', Container: 'mp4', VideoCodec: 'h264', AudioCodec: 'aac' }] }
-assert.ok(!claims(noHevc, 'tizen').includes(CLAIM))
+assert.ok(!claims(noHevc, 'webos').includes(CLAIM))
 
 // Start, then replans: a seek keeps the claim, a failed original file drops it, and it stays dropped.
 const ITEM = 'local-dv8'
@@ -92,9 +89,9 @@ const call = async (path, opts = {}) => {
 }
 const silo = createSiloPlayback({
   call, getBaseUrl: () => 'http://silo', getUserId: () => 'profile', getAccessToken: () => 'token',
-  getDeviceInfo: () => ({ appVersion: '1.0.0' }), platform: 'tizen', getItem: async () => item, onPlaying: () => {},
+  getDeviceInfo: () => ({ appVersion: '1.0.0' }), platform: 'webos', getItem: async () => item, onPlaying: () => {},
 })
-const DeviceProfile = profile(HDR10_NO_DV)
+const DeviceProfile = webos25
 const original = (body) => body.client_playback_context.deliveries.original_http
 const started = await silo.getPlaybackInfo(ITEM, { MediaSourceId: '235', DeviceProfile }, item)
 assert.ok(original(sent[0]).validated_claims.includes(CLAIM))

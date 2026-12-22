@@ -8,7 +8,7 @@ import { routeForLibrary } from '../../../state/libraryRoutes.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
-import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
+import { librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { libraryIcon } from '../../../utils/libraryLook.js'
 
 export const navVisibility = (store, prefs = null) => {
@@ -16,14 +16,10 @@ export const navVisibility = (store, prefs = null) => {
   const seerr = store.seerrAvailable || store.seerrName ? seerrState() : seerrState()
   const libraries = store.libraries || []
 
-  const hasLiveTv = libraries.some(isLiveTvLibrary)
-  const showLiveTv = s.showLiveTvButton !== false && hasLiveTv
-  const navLibraries = librariesForNav(libraries, showLiveTv)
+  const navLibraries = librariesForNav(libraries)
   return {
-    showShuffle: s.showShuffleButton !== false,
     showGenres: s.showGenresButton !== false,
     showFavorites: s.showFavoritesButton !== false,
-    showLiveTv,
     showSeerr: !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
     showCalendar: s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
     navLibraries,
@@ -46,10 +42,8 @@ export const navEntries = (vis, { splitLibraries = false } = {}) => {
   }
   add(true, { key: 'home', view: 'home', label: $L('Home'), icon: 'icons/nav_home.webp', route: '/home' })
   add(true, { key: 'search', view: 'search', label: $L('Search'), icon: 'icons/nav_search.webp', route: '/search' })
-  add(vis.showShuffle, { key: 'shuffle', label: $L('Surprise me'), icon: 'icons/nav_featured_seasonal_and_gifts.webp', action: 'shuffle' })
   add(vis.showGenres, { key: 'genres', view: 'genres', label: $L('Genres'), icon: 'icons/nav_genres.webp', route: '/genres' })
   add(vis.showFavorites, { key: 'favorites', view: 'favorites', label: $L('Favorites'), icon: 'icons/nav_favorites.webp', route: '/favorites' })
-  add(vis.showLiveTv, { key: 'livetv', view: 'livetv', label: $L('Live TV'), icon: 'icons/nav_live_tv.webp', route: '/livetv' })
   add(vis.showSeerr, { key: 'discover', view: 'seerr', label: vis.seerrLabel, icon: 'icons/nav_seerr.webp', route: '/seerr' })
   add(vis.showCalendar, { key: 'calendar', view: 'calendar', label: $L('Calendar'), icon: 'icons/nav_calendar_month_rounded.webp', route: '/calendar' })
   if (vis.showLibraries && (splitLibraries || vis.librariesIndividually)) {
@@ -90,10 +84,6 @@ export const openEntry = (nav, entry) => {
   }
   if (entry.action === 'messages') {
     if (app) app.openMessages()
-    return
-  }
-  if (entry.action === 'shuffle') {
-    if (app) app.openShuffle()
     return
   }
   // Home from Home refreshes the media bar and goes nowhere, and the other pages reopen only when

@@ -4,7 +4,7 @@
 import { api, getApiKey, getServerType, getServerUrl } from '../../../services/jellyfinApi.js'
 import {
   attachTrailerStream, extractYouTubeId, extractYouTubeIdFromUrl, fetchSponsorSegments, fetchVideoStream, isManifestUrl, nativeManifestSkipped,
-  needsHlsJs, noteNativeManifest, searchedTrailers, searchesForTrailer, watchManifestPlayback,
+  noteNativeManifest, searchedTrailers, searchesForTrailer, watchManifestPlayback,
 } from '../../../services/youtubeTrailer.js'
 import serverLogger from '../../../services/serverLogger.js'
 import * as settings from '../../../state/settings.js'
@@ -69,15 +69,12 @@ export const stream = async (source, label = 'Trailer preview', withSegments = t
   ])
   if (!yt || !yt.url) return null
   const manifest = isManifestUrl(yt.url)
-  const Hls = needsHlsJs(yt.url) ? (await import('hls.js')).default : null
-  const native = manifest && !needsHlsJs(yt.url)
-  const kind = manifest ? `YouTube ${yt.videoOnly ? 'picture only ' : ''}manifest on ${native ? "the TV's player" : 'hls.js'}` : 'YouTube 360p file'
+  const native = manifest
+  const kind = manifest ? "YouTube manifest on the TV's player" : 'YouTube 360p file'
   serverLogger.playback(`${label}: ${kind}${yt.client ? ` from ${yt.client}` : ''}`)
   return {
     url: yt.url,
     audioLanguage: yt.audioLanguage || '',
-    videoOnly: yt.videoOnly || null,
-    Hls,
     manifest,
     native,
     kind,
@@ -97,7 +94,7 @@ export const captions = (s) =>
 // Starts a stream on the element and returns what lets go of it. onError hears what hls.js or a
 // separate soundtrack gives up on, which never reaches the element's own error event.
 export const attach = (v, s, startTime, onError) =>
-  attachTrailerStream(v, s.url, { Hls: s.Hls, audioLanguage: s.audioLanguage, videoOnly: s.videoOnly, startTime, onError })
+  attachTrailerStream(v, s.url, { audioLanguage: s.audioLanguage, startTime, onError })
 
 // A manifest can stall without an error, so it's watched, and how the TV's own player copes with
 // one is remembered. Returns what stops the watch.

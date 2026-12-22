@@ -6,7 +6,7 @@ import { autocropLogoUrl } from '../../../utils/logoAutocrop.js'
 import { keyed } from '../library/pageKit.js'
 import TrickplayPreview from './TrickplayPreview.jsx'
 import SubtitleFetchIndicator from './SubtitleFetchIndicator.jsx'
-import { BAR, BTN, LIVE_BTN, bottomLayout, buttonXs, logoCrop, logoHeight, topLayout } from './osdLayout.js'
+import { BAR, BTN, bottomLayout, buttonXs, logoCrop, logoHeight, topLayout } from './osdLayout.js'
 import { localPoint } from '../../../app/pointer.js'
 
 const CLEAR = '#00000000'
@@ -16,15 +16,11 @@ const THUMB_SHADOW = { color: shadowColor('#00000066'), x: 0, y: 2, blur: 8, spr
 const TIP_BORDER = { width: 1, color: hex('#ffffff73') }
 const CHIP_BORDER = { width: 1, color: hex('#ffffff1a') }
 
-// The player controls for video and Live TV: the 0.3 scrim, the top bar with the logo or titles (or the
-// channel badge, name and program), the bottom bar with the time rows, the seek bar with its buffered part,
-// thumb and chapter marks (or the program's timeline), and the button row with the focused button's tooltip.
 // The holder passes plain models and hears onOsdKey(name, row) before each key (true takes it), onScrub(dir),
 // onProgressEnter(), onOsdAction(action) and onOsdEdge(side). Focus is the 'progress' row or the 'bottom' row.
 // A focus ring fades out on the old button while another fades in on the new one, so moving along the row
 // only moves two nodes.
-// Props: head ({ logo, name, line, live, badge, program }), slots ({ above: [3], below: [3] }), live (null or
-// { episode, progress, start, end, window }), buttons ({ top, bottom } from osdButtons.js), marks ([{ key, x }]),
+// Props: head ({ logo, name, line }), slots ({ above: [3], below: [3] }), buttons ({ top, bottom } from osdButtons.js), marks ([{ key, x }]),
 // shown, dim, progress, buffered, tp, pos, dur, step, seeking, fetching, and barColors ({ track, fill, thumb })
 // in place of the theme's for the settings preview, which also sets held to draw the focused button without
 // focus. The node has setRow(row), focusRow(row) and warmAt(ms).
@@ -43,12 +39,11 @@ export default function PlayerOsd(props) {
   let tpStrip
 
   const t = () => theme()
-  const isLive = createMemo(() => !!(props.head && props.head.live))
   const list = createMemo(() => {
     const b = props.buttons || { top: [], bottom: [] }
     return b.top.concat(b.bottom)
   })
-  const size = () => (isLive() ? LIVE_BTN : BTN)
+  const size = () => BTN
   const top = createMemo(() => {
     const h = props.head || {}
     const logoH = logoHeight(logoAspect())
@@ -56,7 +51,7 @@ export default function PlayerOsd(props) {
     const line = h.line || ''
     const title = logo ? line : line || h.name || ''
     const secondary = !logo && line ? h.name || '' : ''
-    const lay = topLayout({ logo, logoH, secondary: !!secondary, title, live: h.live, program: h.program })
+    const lay = topLayout({ logo, logoH, secondary: !!secondary, title })
     return {
       ...lay,
       logo,
@@ -66,12 +61,6 @@ export default function PlayerOsd(props) {
       titleFont: fontFor(title, 'bold'),
       secondary,
       secondaryFont: fontFor(secondary),
-      badge: h.badge || '',
-      badgeW: h.badge ? textWidth(h.badge, 24, 'bold') + 30 : 0,
-      channel: h.name || '',
-      channelFont: fontFor(h.name || '', 'bold'),
-      program: h.program || '',
-      programFont: fontFor(h.program || ''),
     }
   })
   // The image inside the logo's box, cropped to its ink once autocrop has measured it.
@@ -85,14 +74,10 @@ export default function PlayerOsd(props) {
   })
   const lay = createMemo(() => {
     const s = props.slots || { above: [], below: [] }
-    const live = props.live
     return bottomLayout({
-      live: isLive(),
       above: s.above.some((x) => x !== ''),
       below: s.below.some((x) => x !== ''),
       buttons: list().length > 0,
-      liveEpisode: !!(live && live.episode),
-      liveWindow: !!(live && live.window),
       fetching: !!props.fetching,
     })
   })
@@ -104,7 +89,7 @@ export default function PlayerOsd(props) {
     const b = props.buttons || { top: [], bottom: [] }
     const sz = size()
     const xs = buttonXs(b.top.length, b.bottom.length, sz)
-    const icon = isLive() ? 36 : 42
+    const icon = 42
     return list().map((btn, n) => ({
       key: btn.id,
       x: xs[n],
@@ -113,7 +98,6 @@ export default function PlayerOsd(props) {
       is: icon,
       color: btn.color || (btn.active ? t().accent : '#ffffff'),
       alpha: btn.disabled ? 0.3 : 1,
-      chip: isLive(),
     }))
   })
   const kept = keyed(btns, (b) => b.key)
@@ -125,7 +109,7 @@ export default function PlayerOsd(props) {
     return { on: !!b, label: (b && b.label) || ' ', x: x - w / 2, w }
   })
   const ring = createMemo(() =>
-    isLive() ? { fill: t().accentA(0.3), border: { width: 1, color: hex(t().focus) } } : { fill: '#ffffff38', border: { width: 3, color: hex('#ffffff') } }
+    ({ fill: '#ffffff38', border: { width: 3, color: hex('#ffffff') } })
   )
   const ringAlpha = () => {
     const b = focusBtn()
@@ -133,13 +117,10 @@ export default function PlayerOsd(props) {
   }
   const barFocused = () => active() && row() === 'progress'
   const thumbX = () => BAR.X + BAR.W * (props.progress || 0)
-  const liveProgress = () => (props.live && props.live.progress) || 0
-  const liveWindow = () => !!(props.live && props.live.window)
 
   // The Magic Remote's cursor focuses a button or the bar, and OK then uses it (app/pointer.js).
   const point = (r, id) => {
     if (props.onOsdPointer) props.onOsdPointer()
-    if (r === 'progress' && isLive()) return
     if (row() !== r) setRow(r)
     if (r !== 'bottom') return
     const i = list().findIndex((b) => b.id === id)
@@ -223,7 +204,7 @@ export default function PlayerOsd(props) {
       onUp={() => {
         if (key('up')) return true
         if (row() === 'bottom') {
-          if (!isLive()) setRow('progress')
+          setRow('progress')
         } else focusRow('bottom')
         return true
       }}
@@ -285,7 +266,7 @@ export default function PlayerOsd(props) {
         }}
       />
       <text
-        alpha={!isLive() && top().secondary ? 1 : 0}
+        alpha={top().secondary ? 1 : 0}
         fontFamily={top().secondaryFont}
         fontSize={21}
         lineHeight={33}
@@ -298,7 +279,7 @@ export default function PlayerOsd(props) {
         {top().secondary || ' '}
       </text>
       <text
-        alpha={!isLive() && top().title ? 1 : 0}
+        alpha={top().title ? 1 : 0}
         fontFamily={top().titleFont}
         fontSize={27}
         lineHeight={32.4}
@@ -310,42 +291,11 @@ export default function PlayerOsd(props) {
       >
         {top().title || ' '}
       </text>
-      <view alpha={isLive() && top().badge ? 1 : 0} x={24} y={top().badgeY || 0} width={top().badgeW || 1} height={45} borderRadius={6} color={t().accent}>
-        <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={15} y={8} color={t().onAccent}>
-          {top().badge || ' '}
-        </text>
-      </view>
-      <text
-        alpha={isLive() ? 1 : 0}
-        fontFamily={top().channelFont}
-        fontSize={27}
-        lineHeight={33}
-        x={top().badge ? 42 + top().badgeW : 24}
-        y={(top().nameY || 0) + 2.5}
-        maxWidth={1250}
-        maxLines={1}
-        color="#ffffffff"
-      >
-        {top().channel || ' '}
-      </text>
-      <text
-        alpha={isLive() && top().program ? 1 : 0}
-        fontFamily={top().programFont}
-        fontSize={21}
-        lineHeight={33}
-        x={top().badge ? 42 + top().badgeW : 24}
-        y={(top().programY || 0) + 2}
-        maxWidth={1250}
-        maxLines={1}
-        color="#ffffffb3"
-      >
-        {top().program || ' '}
-      </text>
 
       <view y={lay().top} width={1920} height={1080 - lay().top} colorTop="#00000000" colorBottom="#000000de" />
       <SubtitleFetchIndicator x={24} y={lay().fetchY || 0} show={!!props.fetching} />
 
-      <view alpha={isLive() ? 0 : 1} width={1920} height={1080}>
+      <view width={1920} height={1080}>
         <text alpha={slot('above', 0) ? 1 : 0} fontFamily={boldFont} fontSize={18} lineHeight={33} x={48} y={(lay().aboveY || 0) + 1.5} maxWidth={608} maxLines={1} color="#ffffffb3">
           {slot('above', 0) || ' '}
         </text>
@@ -439,45 +389,6 @@ export default function PlayerOsd(props) {
         />
       </view>
 
-      <view alpha={isLive() && props.live ? 1 : 0} width={1920} height={1080}>
-        <text
-          alpha={props.live && props.live.episode ? 1 : 0}
-          fontFamily={font}
-          fontSize={21}
-          lineHeight={33}
-          x={24}
-          y={(lay().episodeY || 0) + 2}
-          maxWidth={1872}
-          maxLines={1}
-          color="#ffffffb3"
-        >
-          {(props.live && props.live.episode) || ' '}
-        </text>
-        <view alpha={props.live && !liveWindow() ? 1 : 0} x={24} y={lay().barY} width={1872} height={4} borderRadius={3} color="#ffffff3d" clipping>
-          <view height={4} width={1872 * liveProgress()} color={t().accent} />
-        </view>
-        <view alpha={liveWindow() ? 1 : 0} x={24} y={lay().barY} width={1872} height={6} borderRadius={3} color={t().rangeTrack}>
-          <view height={6} borderRadius={3} width={1872 * liveProgress()} color={t().rangeProgress} />
-        </view>
-        <view
-          alpha={liveWindow() ? 1 : 0}
-          x={24 + 1872 * liveProgress()}
-          y={lay().barY + 3}
-          width={21}
-          height={21}
-          mountX={0.5}
-          mountY={0.5}
-          borderRadius={10.5}
-          scale={barFocused() ? 1.3 : 1}
-          color={barFocused() ? '#ffffffff' : t().rangeThumb}
-        />
-        <text fontFamily={font} fontSize={18} lineHeight={33} x={24} y={(lay().labelsY || 0) + 1.5} color="#ffffff8a">
-          {(props.live && props.live.start) || ' '}
-        </text>
-        <text fontFamily={font} fontSize={18} lineHeight={33} x={1896} y={(lay().labelsY || 0) + 1.5} mountX={1} color="#ffffff8a">
-          {(props.live && props.live.end) || ' '}
-        </text>
-      </view>
 
       <view y={lay().btnY} width={1920} height={size()}>
         <view

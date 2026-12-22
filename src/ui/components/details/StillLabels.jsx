@@ -41,7 +41,7 @@ export default function StillLabels(props) {
       labelsBottom: at(props.bottom, 8),
       labelsBottomLeft: at(props.bottomLeft, at(props.bottom, 8)),
     }
-    return labelSets(seen.badges, card, Number(props.w), Number(props.h), false, bump, { scale: at(props.scale, 0.8), inset: at(props.inset, 8) })
+    return labelSets(seen.badges, card, Number(props.w), Number(props.h), bump, { scale: at(props.scale, 0.8), inset: at(props.inset, 8) })
   })
   return (
     <view x={props.x || 0} y={props.y || 0}>

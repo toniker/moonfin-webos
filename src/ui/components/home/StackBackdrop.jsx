@@ -2,7 +2,6 @@ import { For, createEffect, createMemo, createSignal, onCleanup } from 'solid-js
 import BackdropLayer from '../shell/BackdropLayer.jsx'
 import { homeBackdropStyle } from '../../../utils/homeBackdropStyle.js'
 import { usePage } from '../../../app/PageStack.jsx'
-import { isRoku } from '../../../platform.js'
 
 // The backdrop behind a page of Home's rows. A `hole` cleared for a video under the canvas (the Aya
 // bar's frame, a card preview) is drawn around as four bands, with its rounded corners in the page
@@ -37,7 +36,7 @@ export default function StackBackdrop(props) {
   const corners = createMemo(() => cornersOf(props.hole))
   const page = usePage()
   // Roku's renderer has no clear color to set.
-  const covers = createMemo(() => !isRoku() && !props.hole && !props.clear && page.active())
+  const covers = createMemo(() => !props.hole && !props.clear && page.active())
   const [settled, setSettled] = createSignal(false)
   createEffect(() => {
     setSettled(false)

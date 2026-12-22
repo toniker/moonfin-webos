@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHls, hlsConfig } from './hlsSetup.js'
 
 // The default config, Fire TV's 10 s caps and a Silo copy's byte budget.
-assert.deepEqual(hlsConfig({ vega: false }), {
+assert.deepEqual(hlsConfig({  }), {
   enableWorker: false,
   lowLatencyMode: false,
   maxBufferLength: 30,
@@ -13,10 +13,6 @@ assert.deepEqual(hlsConfig({ vega: false }), {
   maxBufferHole: 0.5,
   nudgeMaxRetry: 5,
 })
-const vega = hlsConfig({ vega: true })
-assert.equal(vega.maxBufferLength, 10)
-assert.equal(vega.backBufferLength, 10)
-assert.equal(vega.maxMaxBufferLength, 60)
 const copy = hlsConfig({ copyBuffer: { ahead: 12, behind: 4 }, startPosition: 95 })
 assert.equal(copy.maxBufferLength, 12)
 assert.equal(copy.maxMaxBufferLength, 12)
@@ -60,11 +56,11 @@ const newVideo = () => {
   return v
 }
 
-// The start waits for two fragments (one on live TV), and the element's own autoplay is off.
+// The start waits for two fragments, and the element's own autoplay is off.
 {
   const v = newVideo()
   const fails = []
-  const { hls: h, started } = createHls(Hls, v, { url: 'u.m3u8', isLive: false }, (d) => fails.push(d))
+  const { hls: h, started } = createHls(Hls, v, { url: 'u.m3u8' }, (d) => fails.push(d))
   assert.equal(v.autoplay, false)
   assert.deepEqual(h.calls, [['attach', v], ['load', 'u.m3u8']])
   h.fire('frag')
@@ -76,17 +72,11 @@ const newVideo = () => {
   assert.equal(v.plays, 1, 'one start only')
   assert.equal(started(), true)
 }
-{
-  const v = newVideo()
-  const { hls: h } = createHls(Hls, v, { url: 'live.m3u8', isLive: true }, () => {})
-  h.fire('frag')
-  assert.equal(v.plays, 1)
-}
 
 // A stall at the first frame gets a nudge to 0.5 s on the third report, a media recovery on the sixth.
 {
   const v = newVideo()
-  const { hls: h } = createHls(Hls, v, { url: 'u', isLive: false }, () => {})
+  const { hls: h } = createHls(Hls, v, { url: 'u' }, () => {})
   h.fire('error', { details: 'bufferStalledError', fatal: false })
   assert.equal(h.calls.length, 2, 'ignored before the start')
   h.fire('frag')
@@ -97,12 +87,12 @@ const newVideo = () => {
   assert.deepEqual(h.calls.at(-1), ['recover'])
 }
 
-// Fatal errors: network restarts loading, media recovers, anything else and a live network error go to the
+// Fatal errors: network restarts loading, media recovers, anything else go to the
 // player. Recoveries are capped until a fragment buffers again.
 {
   const v = newVideo()
   const fails = []
-  const { hls: h } = createHls(Hls, v, { url: 'u', isLive: false }, (d) => fails.push(d))
+  const { hls: h } = createHls(Hls, v, { url: 'u' }, (d) => fails.push(d))
   h.fire('error', { type: 'net', details: 'manifestLoadError', fatal: true })
   assert.deepEqual(h.calls.at(-1), ['startLoad'])
   h.fire('error', { type: 'media', details: 'bufferAppendError', fatal: true })
@@ -116,18 +106,11 @@ const newVideo = () => {
   h.fire('error', { type: 'other', details: 'keySystemError', fatal: true })
   assert.deepEqual(fails, ['bufferAppendError', 'keySystemError'])
 }
-{
-  const fails = []
-  const { hls: h } = createHls(Hls, newVideo(), { url: 'u', isLive: true }, (d) => fails.push(d))
-  h.fire('error', { type: 'net', details: 'fragLoadError', fatal: true })
-  assert.deepEqual(fails, ['fragLoadError'], 'live goes to the live recovery')
-  assert.equal(h.calls.some((c) => c[0] === 'startLoad'), false)
-}
 // A start held for the group buffers without playing.
 {
   const v = newVideo()
   let holding = true
-  const { hls: h, started } = createHls(Hls, v, { url: 'u', isLive: false, hold: () => holding }, () => {})
+  const { hls: h, started } = createHls(Hls, v, { url: 'u', hold: () => holding }, () => {})
   h.fire('frag')
   h.fire('frag')
   assert.equal(v.plays, 0)
