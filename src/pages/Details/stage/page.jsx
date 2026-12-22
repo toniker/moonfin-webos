@@ -13,7 +13,7 @@ import { finishList } from './Draw.js'
 import { OVERVIEW_LH } from './blocks.js'
 import { anchoredScroll, railSlots } from './railSlots.js'
 
-// What Stage and a theme's tree, which lays out Stage's parts, share of the page around them.
+// What Stage leaves of the page around its parts.
 export const PAD_TOP = 172
 export const PAD_END = 80
 export { POSTER_W } from './blocks.js'

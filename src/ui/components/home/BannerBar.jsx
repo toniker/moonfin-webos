@@ -11,17 +11,13 @@ import * as settings from '../../../state/settings.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { roundedZoom } from './zoomShader.js'
-import { glowOf, imageOf, logoOf, releaseOf, toNum } from './barKit.js'
-import { placeBar } from './barTree.js'
-import { lookOf } from './barLooks.js'
-import { CONTENT, DOTS, LOGO_H, LOGO_W, META_BELOW, META_LH, TITLE_LH, bannerCard, bannerDots, bannerStack } from './bannerLayout.js'
-import { TreeButtons, TreeCards, TreeDots, TreeExtras, createLookTree, createTreeButtons, createTreeExtras, treeDotsSize } from './TreePieces.jsx'
+import { backdropOf, glowOf, imageOf, logoOf, releaseOf, toNum } from './barKit.js'
+import { CONTENT, DOTS, LOGO_H, LOGO_W, META_LH, TITLE_LH, bannerCard, bannerDots, bannerStack } from './bannerLayout.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The Banner media bar: a card across the top with Home's rows under it. The slide's banner art
 // shows whole over a blurred copy of itself, or else its backdrop with the logo or title over it.
-// Trailers don't play here. A theme's tree with the banner look (`tree`) places the pieces where
-// barLooks.js says, and draws the ones Banner has none of as TreePieces.jsx does.
+// Trailers don't play here.
 
 const EMPTY = {}
 const NOWHERE = { x: 0, y: 0 }
@@ -50,11 +46,8 @@ const metaOf = (item) => {
 
 export default function BannerBar(props) {
   const { bar, relVer } = createBarContext(props)
-  let buttons
   const slides = createSlideshow(bar, props, {
     fresh: () => setBrokenLogo(''),
-    moved: (it) => buttons.slide(it),
-    focus: (on) => buttons.focus(on),
   })
   const { cur, count, focused, onFocusChanged } = slides
   const [failedBanner, setFailedBanner] = createSignal('')
@@ -64,9 +57,6 @@ export default function BannerBar(props) {
   const [labelH, setLabelH] = createSignal(0)
   const [ratingsH, setRatingsH] = createSignal(0)
   const [ratingsW, setRatingsW] = createSignal(0)
-  const { tree, has, own, height, slideArt, otherMarks } = createLookTree(props, 'banner')
-  const treeBars = () => otherMarks('dots') === 'bars'
-
   const cfg = createMemo(() => {
     const s = settings.all()
     const t = theme()
@@ -92,10 +82,7 @@ export default function BannerBar(props) {
     }
   })
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
-  buttons = createTreeButtons(bar, props, slides, item, () => own('buttons'))
-  // Banner draws its own facts line and ratings, so the overview is the only extra the tree adds
-  const extras = createTreeExtras(item, (id) => id === 'overview' && own(id))
-  const card = createMemo(() => bannerCard(cfg().left, height()))
+  const card = createMemo(() => bannerCard(cfg().left))
   // The padding box inside the 4px border, where the art and the content sit.
   const inner = () => card().inner
   const banner = createMemo(() => {
@@ -103,7 +90,7 @@ export default function BannerBar(props) {
     if (!it.Id || failedBanner() === it.Id) return ''
     return bannerUrlOf(it)
   })
-  const backdrop = () => (banner() ? '' : slideArt(item(), { maxWidth: 1920, quality: 85 }))
+  const backdrop = () => (banner() ? '' : backdropOf(item(), { maxWidth: 1920, quality: 85 }))
   // The server blurs the copy that fills around the art.
   const fill = () => {
     if (!banner() || !cfg().blur) return ''
@@ -125,41 +112,24 @@ export default function BannerBar(props) {
     return { w: l.w * s, h: l.h * s, y: (LOGO_H - l.h * s) / 2, shown: true }
   })
   const title = () => (banner() || logoSrc() ? '' : item().Name || '')
-  const meta = () => (has('info') ? metaOf(item()) : '')
+  const meta = () => metaOf(item())
   const rel = createMemo(() => {
     relVer()
-    return has('release') ? releaseOf(bar, item().Id) : EMPTY
+    return releaseOf(bar, item().Id)
   })
   const headH = () => (logoSrc() ? LOGO_H : title() ? TITLE_LH : 0)
   const dotStrip = createMemo(() => bannerDots(count(), cur()))
   // The content stacks up from the bottom: the ratings, the meta line, the release label, then the
-  // logo or title. Under a tree each one goes where the tree places it in the art's box.
+  // logo or title.
   const stack = createMemo(() => {
-    const t = tree()
-    if (!t) {
-      const at = bannerStack(inner().h, ratingsH(), meta() ? META_LH : 0, labelH(), headH())
-      return { x: CONTENT.x, ratings: { x: 0, y: at.ratingsY }, meta: { x: 0, y: at.metaY }, label: { x: 0, y: at.labelY }, head: { x: 0, y: at.headY }, cards: [] }
-    }
-    const measure = (id, W) => {
-      if (id === 'logo') return headH() ? [Math.min(W, logoSrc() ? logoBox().w : W), headH()] : [0, 0]
-      if (id === 'release') return [W, labelH()]
-      if (id === 'info') return meta() ? [W, META_LH + META_BELOW] : [0, 0]
-      if (id === 'ratings') return has('ratings') && ratingsH() ? [Math.min(W, ratingsW()), ratingsH()] : [0, 0]
-      if (id === 'dots') return treeBars() ? treeDotsSize(true, count()) : [dotStrip().w, DOTS.h]
-      if (id === 'buttons') return item().Id ? buttons.size(W) : [0, 0]
-      return extras.size(id, W) || [0, 0]
-    }
-    const laid = placeBar(t, { width: inner().w, height: inner().h, pair: false, measure, look: lookOf('banner', { frame: inner() }) })
-    const spot = (id) => laid.blocks[id] || null
-    return { x: 0, ratings: spot('ratings'), meta: spot('info'), label: spot('release'), head: spot('logo'), dots: spot('dots'), cards: laid.cards, blocks: laid.blocks }
+    const at = bannerStack(inner().h, ratingsH(), meta() ? META_LH : 0, labelH(), headH())
+    return { x: CONTENT.x, ratings: { x: 0, y: at.ratingsY }, meta: { x: 0, y: at.metaY }, label: { x: 0, y: at.labelY }, head: { x: 0, y: at.headY } }
   })
   const at = (id) => stack()[id] || NOWHERE
-  const treeAt = (id) => stack().blocks && stack().blocks[id]
-  const dotsAt = () => (tree() ? stack().dots : { x: inner().w - DOTS.x - dotStrip().w, y: DOTS.y })
+  const dotsAt = () => ({ x: inner().w - DOTS.x - dotStrip().w, y: DOTS.y })
   const dots = createMemo(() => {
     const strip = dotStrip()
     const from = dotsAt()
-    if (!from || treeBars()) return { keys: [], map: {} }
     const map = {}
     strip.keys.forEach((k) => (map[k] = { ...strip.map[k], x: from.x + strip.map[k].x }))
     return { keys: strip.keys, map, y: from.y }
@@ -182,10 +152,13 @@ export default function BannerBar(props) {
         return true
       }}
       onFocusChanged={onFocusChanged}
-      onLeft={buttons.left}
-      onRight={buttons.right}
-      onEnter={buttons.enter}
-      onEnterRelease={buttons.enterRelease}
+      onLeft={() => slides.onLeft()}
+      onRight={() => {
+        slides.go(1)
+        return true
+      }}
+      onEnter={(e) => slides.onEnter(e)}
+      onEnterRelease={() => slides.onEnterRelease()}
     >
       <view transition={RING_FADE} alpha={focused() ? 1 : 0}>
         <view
@@ -220,7 +193,6 @@ export default function BannerBar(props) {
           }}
         />
         <view width={inner().w} height={inner().h} borderRadius={cfg().inner} colorLeft={cfg().shadeL} colorRight={cfg().shadeR} />
-        <TreeCards cards={stack().cards} />
 
         <view x={stack().x}>
           <view
@@ -276,8 +248,8 @@ export default function BannerBar(props) {
           >
             {meta()}
           </text>
-          <view x={at('ratings').x} y={at('ratings').y} alpha={!tree() || stack().ratings ? 1 : 0}>
-            <Show when={item().Id && has('ratings')}>
+          <view x={at('ratings').x} y={at('ratings').y}>
+            <Show when={item().Id}>
               <RatingsRow
                 item={item()}
                 compact
@@ -293,10 +265,6 @@ export default function BannerBar(props) {
               />
             </Show>
           </view>
-          <Show when={tree()}>
-            <TreeExtras e={extras} at={treeAt} items={props.items} />
-            <TreeButtons b={buttons} x={(treeAt('buttons') || NOWHERE).x} y={(treeAt('buttons') || NOWHERE).y} scale={1} alpha={treeAt('buttons') ? 1 : 0} />
-          </Show>
         </view>
 
         <view y={dots().y}>
@@ -317,9 +285,6 @@ export default function BannerBar(props) {
             }}
           </For>
         </view>
-        <Show when={treeBars() && count() > 1}>
-          <TreeDots bars count={count()} cur={cur()} x={(dotsAt() || NOWHERE).x} y={(dotsAt() || NOWHERE).y} scale={1} alpha={dotsAt() ? 1 : 0} />
-        </Show>
       </view>
 
       <view

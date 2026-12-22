@@ -43,12 +43,8 @@ export const STEP_INFO = {
 			{value: 'v10', label: $L('Marquee'), desc: $L('Lit tabs over the title, a ticket to play, and each part of the page behind its own tab.')}
 		]
 	},
-	// The tour's rows are the built-in themes, which the wizard reads from the
-	// theme registry, so it has no options of its own here.
-	tour: {
-		settingName: () => $L('App Theme'),
-		crumbs: () => [$L('Settings'), $L('Appearance')]
-	}
+	// The tour has no setting of its own, so the wizard shows it no name and no path.
+	tour: {}
 };
 
 // Under the playback languages panel on the tour.
@@ -57,11 +53,3 @@ export const LANGUAGE_PATH = {
 	settingName: () => `${$L('Audio')}, ${$L('Subtitles')}`
 };
 
-// Every theme row on the tour says the same thing about what else is in Settings.
-export const tourDescription = () => `${$L('There is more waiting in Settings')}: ${[
-	$L('Seerr requests'),
-	$L('Watch Parties'),
-	$L('Live TV'),
-	$L('Custom themes'),
-	$L('And plenty more')
-].join(' · ')}`;

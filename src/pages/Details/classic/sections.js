@@ -170,7 +170,7 @@ const reviewCells = (reviews) => reviews.map((r, i) => {
 export const castRow = (cast, server) => scrollRowFor('cast', 'cast', $L('Cast'), castCells(cast, server), 23)
 export const similarRow = (similar, s) => scrollRowFor('similar', 'media', $L('More Like This'), similar.map((x, j) => mediaCell('sim', x, j, { s })), 24)
 
-// The reviews as a row, for Classic and a theme's tree
+// The reviews as a row, for Stage
 export const reviewsRow = (reviews) => scrollRowFor('reviews', 'review', $L('Reviews'), reviewCells(reviews), 16)
 
 // Seerr's Genres and Tags chip, its collection banner, and the facts card with where it streams.

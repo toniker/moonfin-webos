@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { Index, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount } from 'solid-js'
+import { Index, Show, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { fontFor, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
 import { shadowColor, theme } from '../../ui/theme.js'
@@ -9,9 +9,8 @@ import { getStore } from '../../state/store.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
-import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
 import { markComplete, remainingSteps } from '../../utils/setupWizardGate.js'
-import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
+import { STEP_INFO, LANGUAGE_PATH } from '../../ui/components/account/setupSteps.js'
 import { columnScroll, listScroll } from '../../ui/components/account/setupScroll.js'
 import { getAudioLanguageOptions, getSubtitleLanguageOptions, getSubtitleModeOptions, subtitleModeHint } from '../Settings/settingsOptions.js'
 import { router } from '../../app/router.js'
@@ -19,7 +18,7 @@ import PreviewStage from '../../ui/components/settings/PreviewStage.jsx'
 import { wizardPick } from '../../ui/components/previews/scenePick.js'
 import { withRowTypesPatch } from '../../utils/homeRowTypes.js'
 
-// Answers are held and written as one batch at the end, except the theme, which restyles at once.
+// Answers are held and written as one batch at the end.
 // shortcut: there's no Moonbase install dialog, so its row shows but OK on it does nothing. Add the
 // dialog to make the row work.
 const label = (options, value, fallback) => {
@@ -62,7 +61,6 @@ export default function SetupWizard() {
     pickScroll: 0,
     scroll: 0,
   })
-  // The faces follow the theme, which the tour changes as you go.
   const bold = () => uiFont('bold')
   const regular = () => uiFont()
   let leaving = false
@@ -80,20 +78,12 @@ export default function SetupWizard() {
   const options = createMemo(() => {
     const i = info()
     if (!i) return []
-    if (i.options) return i.options()
-    const desc = tourDescription()
-    return getAvailableThemeList()
-      .filter((th) => isBuiltInThemeId(th.id))
-      .map((th) => ({ value: th.id, label: th.displayName, desc, theme: th }))
+    return i.options ? i.options() : []
   })
-  const activeThemeId = () => {
-    const all = settings.all()
-    return (isBuiltInThemeId(all.visualTheme) ? all.visualTheme : 'moonfin')
-  }
   const selected = () => {
     const i = info()
     if (!i) return ''
-    return i.settingKey ? selectedFor(i.settingKey) : activeThemeId()
+    return i.settingKey ? selectedFor(i.settingKey) : ''
   }
   const shown = () => {
     const value = s.previewed || selected()
@@ -108,7 +98,7 @@ export default function SetupWizard() {
     fontsIn()
     const n = steps().length
     const stepText = $L('Step {n} of {total}').replace('{n}', String(s.cur + 1)).replace('{total}', String(n))
-    const name = info() ? info().settingName() : ''
+    const name = info() && info().settingName ? info().settingName() : ''
     const stepX = 96 + n * 80 - 8 + 24
     const chipX = stepX + textWidth(stepText, 24) + 24
     const skip = $L('Skip setup')
@@ -148,13 +138,8 @@ export default function SetupWizard() {
     fontsIn()
     const out = { rows: [], settings: [] }
     let y = 160 + questionLines().length * 59.8 + 36
-    const swatch = !(info() && info().settingKey)
     options().forEach((o) => {
-      const colors = swatch && o.theme ? o.theme.colors : null
-      out.rows.push({
-        id: `opt-${o.value}`, y, sel: o.value === selected(), label: o.label, right: swatch ? 642 - 18 : 672,
-        swatch: swatch ? 1 : 0, swAccent: colors ? '#' + colors.accent.slice(3, 9) : NONE, swSurface: colors ? '#' + colors.surface.slice(3, 9) : NONE,
-      })
+      out.rows.push({ id: `opt-${o.value}`, y, sel: o.value === selected(), label: o.label, right: 672 })
       y += 66
     })
     // The last row's 6px margin counts toward what the column can scroll.
@@ -232,7 +217,7 @@ export default function SetupWizard() {
   const captionPath = createMemo(() => {
     fontsIn()
     const lines = captionDesc() ? captionDesc().split('\n').length : 0
-    return info() ? crumbs(info().crumbs(), info().settingName(), 810 + lines * 32.5 + 16, 784, 1040) : []
+    return info() && info().settingName ? crumbs(info().crumbs(), info().settingName(), 810 + lines * 32.5 + 16, 784, 1040) : []
   })
   const next = createMemo(() => {
     fontsIn()
@@ -330,7 +315,6 @@ export default function SetupWizard() {
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
     if (info().settingKey) pick(info().settingKey, value)
-    else settings.update({ visualTheme: value, focusBorderColor: builtInFocusColor(value) })
   }
   const openPicker = (key) => {
     const lists = {
@@ -540,20 +524,22 @@ export default function SetupWizard() {
         >
           {header().stepText}
         </text>
-        <view x={header().chipX} y={67} width={header().chipW} height={44}>
-          <view width={header().chipW} height={44} borderRadius={22} color={t().os(0.08)} border={{ width: 1, color: hex(t().os(0.16)) }} />
-          <text
-            fontFamily={bold()}
-            fontSize={24}
-            lineHeight={33}
-            x={21}
-            y={7.7 + themeDy(24, bold())}
-            color={t().onSurface}
-            letterSpacing={spacingFor(bold())}
-          >
-            {header().name || ' '}
-          </text>
-        </view>
+        <Show when={header().name}>
+          <view x={header().chipX} y={67} width={header().chipW} height={44}>
+            <view width={header().chipW} height={44} borderRadius={22} color={t().os(0.08)} border={{ width: 1, color: hex(t().os(0.16)) }} />
+            <text
+              fontFamily={bold()}
+              fontSize={24}
+              lineHeight={33}
+              x={21}
+              y={7.7 + themeDy(24, bold())}
+              color={t().onSurface}
+              letterSpacing={spacingFor(bold())}
+            >
+              {header().name}
+            </text>
+          </view>
+        </Show>
         <view x={header().skipX} y={64} onPointerOver={over('skip')}>
           <text
             fontFamily={regular()}
@@ -617,11 +603,6 @@ export default function SetupWizard() {
                       >
                         {$L('Current')}
                       </text>
-                      <view alpha={o().swatch} x={546} y={15}>
-                        <view x={-2} y={-2} width={34} height={34} borderRadius={17} color={t().os(0.2)} />
-                        <view width={30} height={30} borderRadius={15} color={o().swSurface} />
-                        <view x={6.5} y={6.5} width={17} height={17} borderRadius={8.5} color={o().swAccent} />
-                      </view>
                     </view>
                   )
                 }}

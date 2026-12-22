@@ -7,8 +7,7 @@ import { panelColor } from './featured.js'
 import { glowOf, metaParts, shade } from './barKit.js'
 import { tx } from '../../fx.js'
 
-// The Moonfin bar's own pieces, which FeaturedBar.jsx draws and a theme's tree with the moonfin look
-// draws too (TreeBar.jsx). A tree with the aya look draws its facts line as well (TreePieces.jsx).
+// The Moonfin bar's own pieces, which FeaturedBar.jsx draws.
 
 const EMPTY = {}
 export const SHIFT = { title: cssShift(41), meta: cssShift(17), overview: cssShift(20) }

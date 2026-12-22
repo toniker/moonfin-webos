@@ -1,6 +1,5 @@
 // The account and system screens of Settings: Settings Sync, the Seerr sign-in panel, the PIN
-// Code screen, the QR link, Logs, the themes, Check for Updates,
-// the playback time preview and Clear All Data.
+// Code screen, the QR link, Logs, Check for Updates, the playback time preview and Clear All Data.
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import * as sync from '../../../state/settingsSync.js'
@@ -12,7 +11,6 @@ import { acceptsReports } from '../../../services/clientLogUpload.js'
 import { checkForUpdatesDetailed } from '../../../services/versionChecker.js'
 import { api, getApiKey, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
-import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, resolveThemeById } from '../../../theme/themeRegistry.js'
 import { clearAllStorage } from '../../../services/storage.js'
 import { formatPlaybackTimeSlot } from '../../../utils/playbackTimeLabels.js'
 import { drawQrCode } from '../../../utils/qrCanvas.js'
@@ -21,11 +19,7 @@ import { plexMoonbaseUrl } from '../../../utils/plexUrls.js'
 import { clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, registerFailedAttempt, tooManyAttempts } from '../../../utils/pinLockout.js'
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
-import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui/components/settings/look.js'
-import { activeThemeId, lc, previewTheme } from '../../../ui/theme.js'
-import { applyThemeLayout, declineThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
-import { MEDIA_BAR_SWITCH, SWITCH, themeHasTree, themeTreeChanges } from '../../../state/themeTrees.js'
-import { SETTINGS_SCHEMA, resolve } from '../settingsSchema.js'
+import { BORDER_REST as REST, dp, textWidth } from '../../../ui/components/settings/look.js'
 import { COLUMN_W } from '../../../ui/components/settings/layoutRows.js'
 import { navEntry } from '../schemaEntries.js'
 
@@ -833,143 +827,6 @@ SCREENS.diagnostics = {
   },
   leave: (page, view) => {
     if (view.unsub) view.unsub()
-  },
-}
-
-// A built-in pick writes both fields, so a 3.1 app reading either one draws it, and the theme's named
-// focus color. A custom pick leaves visualTheme as the fallback and sets the focus color to follow
-// the theme.
-const selectThemeById = (id) => {
-  if (!getAvailableThemes()[id]) return
-  if (isBuiltInThemeId(id)) settings.update({ visualTheme: id, focusBorderColor: builtInFocusColor(id) })
-}
-
-// The label a setting has on its own settings screen.
-const settingLabel = (key, ctx) => {
-  for (const cat of SETTINGS_SCHEMA) {
-    for (const sub of cat.subcategories) {
-      const row = (sub.rows || []).find((r) => r.key === key)
-      if (row) return resolve(row.label, ctx)
-    }
-  }
-  return key
-}
-
-// A pick on the theme screens. A theme with its own layout then offers it, when that would change
-// something on this TV.
-const pickTheme = (page, id) => {
-  const spec = getAvailableThemes()[id]
-  if (!spec) return
-  // Taken before the pick, so a theme whose trees differ is asked about even with the switch on.
-  const inUse = resolveThemeById(activeThemeId(settings.all()))
-  selectThemeById(id)
-  const changes = themeLayoutChanges(spec.layout, settings.all()) || {}
-  const layoutKeys = Object.keys(changes)
-  // The switches that are on and would draw the new theme's trees, which Keep mine turns off.
-  const declined = []
-  // The theme's own screen layouts are offered while a switch is off or draws other trees, and the answer stays on this TV
-  const offer = (key, screens) => {
-    const on = settings.get(key) === true
-    const labels = screens.filter(([screen]) => on ? themeTreeChanges(inUse, spec, screen) : themeHasTree(spec, screen)).map(([, label]) => label)
-    if (!labels.length) return []
-    changes[key] = true
-    if (on) declined.push(key)
-    return labels
-  }
-  const screens = offer(SWITCH, [['details', $L('Details Page Layout')], ['person', $L('Person Page Layout')]]).concat(offer(MEDIA_BAR_SWITCH, [['mediaBar', $L('Media Bar Layout')]]))
-  if (!Object.keys(changes).length || !page.openConfirm) return
-  const after = { ...page.ctx, settings: { ...settings.all(), ...changes } }
-  const list = layoutKeys.map((key) => settingLabel(key, after)).concat(screens).join(', ')
-  page.openConfirm({
-    title: $L('{name} has its own layout').replace('{name}', () => spec.displayName),
-    message: $L('Use its layout on this device too? It changes: {list}.').replace('{list}', () => list),
-    confirm: $L('Use its layout'),
-    cancel: $L('Keep mine'),
-    safe: true,
-    onConfirm: () => applyThemeLayout(changes).then(() => page.refresh()),
-    onCancel: declined.length ? () => declineThemeLayout(declined).then(() => page.refresh()) : undefined,
-  })
-}
-
-// Draws [spec] without saving it until Keep, which goes on as a pick would from its card [sid], or
-// Revert and Back.
-const previewThenAsk = (page, spec, sid, keep) => {
-  if (!page.openConfirm) return
-  previewTheme(spec)
-  page.openConfirm({
-    title: spec.displayName,
-    message: '',
-    confirm: $L('Keep'),
-    cancel: $L('Revert'),
-    safe: true,
-    clear: true,
-    onConfirm: () => {
-      previewTheme(null)
-      page.focusList(sid)
-      keep()
-    },
-    onCancel: () => previewTheme(null),
-  })
-}
-
-// A card with a preview has a Preview button at the end of its name line, which Right reaches.
-const themeCards = (list) => {
-  let y = 0
-  const previewLabel = $L('Preview')
-  const previewW = textWidth(previewLabel, 14, 'bold') + 32
-  const previewX = COLUMN_W - 21 - previewW
-  const stops = []
-  const cards = list.map((c) => {
-    const stripeH = c.stripe ? 36 : 0
-    const actionH = c.action != null ? 33 : 0
-    const gap = stripeH && actionH ? 8 : 0
-    const foot = stripeH + gap + actionH
-    const lines = c.desc ? lineCount(c.desc, 14, 'regular', COLUMN_W - 2 - 40) : 0
-    const h = 1 + 16 + 33 + 12 + (lines ? lines * 33 + 12 : 0) + foot + 16 + 1
-    const footY = h - 1 - 16 - foot
-    const previewSid = c.preview ? c.sid + '-preview' : null
-    const card = { ...c, k: c.sid, y, h, footY, actionY: footY + stripeH + gap, stripe: c.stripe || null, stripeLit: c.stripeLit || null, previewSid, previewLabel, previewX, previewW }
-    stops.push({ sid: c.sid, x: 0, y, w: previewSid ? previewX - 8 : COLUMN_W, h, press: c.press })
-    if (previewSid) stops.push({ sid: previewSid, x: previewX, y: y + 17, w: previewW, h: 33, press: c.preview })
-    y += h + 4
-    return card
-  })
-  return { type: 'block', block: 'acct.themes', k: 'themes', h: y, cards, stops }
-}
-
-// The stripe's left-to-right gradient of four '#AARRGGBB' colors. The renderer draws see-through
-// stops solid, so each is laid over the card first.
-const stripeShader = (four, under) => {
-  const solid = (argb) => parseInt(over(lc(argb || '#FF000000'), under).slice(1, 7) + 'ff', 16) >>> 0
-  return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, colors: four.map(solid), stops: [0, 1 / 3, 2 / 3, 1] }
-}
-const themeStops = (theme) => [theme.colors.background, theme.colors.surface, theme.colors.accent, theme.borders.focusBorder.color]
-
-SCREENS.themes = {
-  clean: true,
-  title: () => $L('Theme'),
-  entries: (page) => {
-    if (!layoutSnapshotsLoaded()) loadLayoutSnapshots().then(() => page.refresh())
-    // The theme's see-through colors show the card under them, or the focus fill once it has focus.
-    const card = over(page.p.tileFill, page.p.view)
-    const lit = over(page.p.tileFocusFill, page.p.view)
-    const restore = hasLayoutSnapshot()
-      ? [navEntry('theme-layout-restore', $L('Restore my previous layout'), '', 'restore', { trail: 'none', press: (pg) => restoreThemeLayout().then(() => pg.refresh()) })]
-      : []
-    return restore.concat(
-      themeCards(
-        Object.values(getAvailableThemes()).map((theme) => ({
-          sid: 'theme-card-' + theme.id,
-          name: theme.displayName,
-          desc: theme.description || '',
-          selected: theme.id === page.ctx.activeThemeId,
-          stripe: stripeShader(themeStops(theme), card),
-          stripeLit: stripeShader(themeStops(theme), lit),
-          press: (pg) => pickTheme(pg, theme.id),
-          preview: theme.id === page.ctx.activeThemeId ? null : (pg) => previewThenAsk(pg, theme, 'theme-card-' + theme.id, () => pickTheme(pg, theme.id)),
-        }))
-      )
-    )
   },
 }
 

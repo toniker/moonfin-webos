@@ -61,7 +61,7 @@ const LOOK_KEYS = [
   'calendarStyle', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies', 'calendarLibraryIds', 'calendarShowSpecials',
   'calendarShowBadges', 'calendarColorBy', 'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction',
   'calendarRequestButton', 'calendarIncludeUnmonitored', 'radarrCalendarShowCinema', 'radarrCalendarShowDigital',
-  'radarrCalendarShowPhysical', 'visualTheme', 'oledMode', 'focusBorderColor',
+  'radarrCalendarShowPhysical', 'oledMode', 'focusBorderColor',
   'clockDisplay', 'dateFormat', 'timeOffsetHours', 'calendarWeekStart',
 ]
 export const lookKey = (s = settings.all()) => LOOK_KEYS.map((k) => JSON.stringify(s[k])).join('|')

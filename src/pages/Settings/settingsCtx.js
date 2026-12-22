@@ -22,8 +22,6 @@ import { IMDB_PRESETS, TMDB_PRESETS } from '../../utils/externalHomeRows.js'
 import { NEW_RELEASE_KINDS, newReleaseKindsOf } from '../../utils/mediaBarNewRelease.js'
 import { RATING_SETTING_KEYS, ratingKey } from '../../utils/ratingSources.js'
 import { defaultSettings } from '../../context/defaultSettings.js'
-import { getAvailableThemes } from '../../theme/themeRegistry.js'
-import { activeThemeId } from '../../ui/theme.js'
 import { SCHEMA_BY_KEY, resolve } from './settingsSchema.js'
 import { LOADERS } from './screens/index.js'
 import { getNewReleaseKindOptions, getSubtitleLanguageOptions } from './settingsOptions.js'
@@ -238,8 +236,6 @@ export const buildCtx = (page, s, version) => {
     consoleDolbyVision: !!(data.caps && data.caps.consoleDolbyVision),
     serverUrl: getServerUrl(),
     serverVersion: data.serverVersion,
-    availableThemes: Object.values(getAvailableThemes()),
-    activeThemeId: activeThemeId(s),
     ratingsResetArmed: data.ratingsResetArmed,
     signInPin: signInPinFor(s, getUserId()),
     calendarLibraries: data.calendarLibraries,
@@ -276,7 +272,6 @@ const makeActions = (page, data) => {
       push({ view: 'subcategory', categoryId, subcategoryId, label: resolve(sub.label, page.ctx), returnFocusTo })
     },
     openQrLink: (label, url, returnFocusTo) => push({ view: 'qrLink', label, url, returnFocusTo }),
-    openThemes: () => push({ view: 'themes', returnFocusTo: 'setting-themeSelection', focusSid: 'theme-card-' + activeThemeId(s()) }),
     openHomeRows: () => push({ view: 'homeRows', label: $L('Rows'), returnFocusTo: 'setting-homeRows' }),
     openDetailButtons: () => push({ view: 'buttonLayout', kind: 'detail', returnFocusTo: 'setting-detailButtons' }),
     openOsdButtons: () => push({ view: 'buttonLayout', kind: 'osd', returnFocusTo: 'setting-osdButtons' }),

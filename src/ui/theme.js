@@ -1,8 +1,7 @@
-import { resolveThemeById, isBuiltInThemeId, getPreviewTheme, setPreviewTheme } from '../theme/themeRegistry.js'
+import { glassTheme } from '../theme/themeRegistry.js'
 import { isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
 import { applyOledMode } from '../utils/oledMode.js'
 import * as settings from '../state/settings.js'
-import { getStore } from '../state/store.js'
 
 import { hex2, lc, rgba, rgbTriplet, shadowColor } from './themeColor.js'
 
@@ -67,18 +66,11 @@ const corners = (r) => [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
 const shadows = (list) =>
   (list || []).map((s) => ({ color: lc(s.color), x: s.offsetX || 0, y: s.offsetY || 0, blur: s.blurRadius || 0, spread: s.spreadRadius || 0 }))
 
-export const activeThemeId = (s) => {
-  const preview = getPreviewTheme()
-  if (preview) return preview.id
-  return isBuiltInThemeId(s.visualTheme) ? s.visualTheme : 'moonfin'
-}
-
 let cacheKey = null
 let cached = null
-let catalog = 0
 
 const build = (s) => {
-  const theme = applyOledMode(resolveThemeById(activeThemeId(s)), s.oledMode)
+  const theme = applyOledMode(glassTheme, s.oledMode)
   const c = theme.colors
   const b = theme.borders
   const os = (a) => lc(c.onSurface, a)
@@ -86,17 +78,9 @@ const build = (s) => {
   // Label ink on a status fill: the theme's onSurface, or black/white when that would be too faint (like buttonInk).
   const inkFor = (fill) => (contrastRatio(fill, c.onSurface) >= MIN_BUTTON_CONTRAST ? lc(c.onSurface) : inkOn(fill, 0.92))
   const navSolid = '#00000080'
-  // A previewed theme shows its own focus color, as picking it would: a built-in pick writes its
-  // named color, which is the one its focus border has.
-  const ownFocus = !!getPreviewTheme()
-  const focus = isValidHexColor(s.focusBorderColor) && !ownFocus ? lc(s.focusBorderColor) : lc(b.focusBorder.color)
+  const focus = isValidHexColor(s.focusBorderColor) ? lc(s.focusBorderColor) : lc(b.focusBorder.color)
   const buttonInk =
     contrastRatio(c.buttonFocused, c.onButtonFocused) >= MIN_BUTTON_CONTRAST ? lc(c.onButtonFocused) : inkOn(c.buttonFocused, 0.92)
-  // Label ink on a buttonActive fill laid over the page: onAccent where it reads at 3:1, else black or white.
-  // Built-ins keep onAccent, since Moonfin's white on its cyan is only 2.86:1.
-  const activeFill = over(c.buttonActive, over(c.background, '#FF000000'))
-  const activeReads = isBuiltInThemeId(theme.id) || contrastRatio(over(c.onAccent, activeFill), activeFill) >= MIN_BUTTON_CONTRAST
-  const activeInk = activeReads ? lc(c.onAccent) : inkOn(activeFill, 1)
   const cycle = theme.navColorCycle.map((x) => lc(x))
   return {
     id: theme.id,
@@ -145,7 +129,7 @@ const build = (s) => {
     buttonFocused: lc(c.buttonFocused),
     buttonDisabled: lc(c.buttonDisabled),
     buttonActive: lc(c.buttonActive),
-    onButtonActive: activeInk,
+    onButtonActive: lc(c.onAccent),
     onButtonNormal: lc(c.onButtonNormal),
     onButtonFocused: buttonInk,
     onButtonDisabled: lc(c.onButtonDisabled),
@@ -242,10 +226,9 @@ export const glowShadow = (s, i = 0) => ({
 // The resolved tokens for the current settings, rebuilt only when the settings object changes.
 export const theme = () => {
   const s = settings.all()
-  if (s !== cacheKey || cached === null || cached._catalog !== catalog) {
+  if (s !== cacheKey || cached === null) {
     cacheKey = s
     cached = build(s)
-    cached._catalog = catalog
   }
   return cached
 }
@@ -257,25 +240,6 @@ export const themeColorKey = () => {
   return [t.id, t.oled, t.focus, t.accent, t.background, t.surface, t.onSurface].join('|')
 }
 
-// Repaints with the theme list as it is now, after a theme was added, removed or edited under its id.
-export const noteThemesChanged = () => {
-  catalog++
-  const st = getStore()
-  if (st) st.settingsVersion = st.settingsVersion + 1
-}
-
-// Draws [spec]'s looks without saving anything, until it's called with null.
-export const previewTheme = (spec) => {
-  setPreviewTheme(spec)
-  noteThemesChanged()
-}
-
 // The classic sidebar's rail, collapsed and open.
 export const SIDEBAR_W = 78
 export const SIDEBAR_OPEN_W = 280
-
-
-// The default theme's fixed colors, for callers that don't follow the active theme.
-export const colors = {
-  accent: '#00a4dc',
-}

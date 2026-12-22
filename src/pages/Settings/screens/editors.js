@@ -35,7 +35,6 @@ import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowV
 import { toggleEntry } from '../schemaEntries.js'
 import { mergesLibraries } from '../../../utils/mergedCopies.js'
 import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
-import { detailsTree } from '../../../state/themeTrees.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
@@ -591,7 +590,7 @@ SCREENS.detailSections = {
     const s = settings.all()
     const ctx = page.ctx
     const shows = sectionVisibility(s.hiddenDetailSectionsTv)
-    const offered = offeredSections(s.detailScreenStyle, ctx.seerr.isEnabled, Boolean(detailsTree(s)))
+    const offered = offeredSections(s.detailScreenStyle, ctx.seerr.isEnabled)
     const out = [
       {
         type: 'text',

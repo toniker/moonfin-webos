@@ -1,5 +1,4 @@
-// Where the Moonfin media bar puts its pieces. It has no imports, so barLooks.check.mjs can load it in
-// node. FeaturedBar.jsx draws by it, and so does a theme's tree with the moonfin look (barLooks.js).
+// Where the Moonfin media bar puts its pieces. FeaturedBar.jsx and GalleryBar.jsx draw by it.
 
 export const LOGO_W = 406
 export const LOGO_H = 174

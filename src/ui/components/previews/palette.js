@@ -1,10 +1,10 @@
 // The colors every preview draws with, read from the settings being looked at (a picker's tried
 // value included), as '#rrggbbaa'. Radii are [topLeft, topRight, bottomRight, bottomLeft] for `rounded`.
-import { resolveThemeById } from '../../../theme/themeRegistry.js'
+import { glassTheme } from '../../../theme/themeRegistry.js'
 import { isValidHexColor } from '../../../theme/themeSpec.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
-import { activeThemeId, navPillLook, navSurfaceFill, navSurfacePanel } from '../../theme.js'
+import { navPillLook, navSurfaceFill, navSurfacePanel } from '../../theme.js'
 import { lc, hex2 } from '../../themeColor.js'
 
 // The color's own alpha is dropped for [a].
@@ -13,16 +13,12 @@ const withAlpha = (hex, a) => lc(hex).slice(0, 7) + hex2(Math.round(a * 1000) / 
 const corners = (r) => (r ? [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft] : [0, 0, 0, 0])
 
 let lastKey = null
-let lastSpec = null
 let last = null
 
 export const previewPalette = (s) => {
-  const id = activeThemeId(s)
-  const key = [id, s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity].join('|')
-  // A server theme edited under the same id is a new spec.
-  const spec = resolveThemeById(id)
-  if (key === lastKey && spec === lastSpec && last) return last
-  const theme = applyOledMode(spec, s.oledMode)
+  const key = [s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity].join('|')
+  if (key === lastKey && last) return last
+  const theme = applyOledMode(glassTheme, s.oledMode)
   const c = theme.colors
   const b = theme.borders
   const overlayHex = resolveOverlayColor(s.mediaBarOverlayColor) || '#6B7280'
@@ -64,6 +60,5 @@ export const previewPalette = (s) => {
     focusBorderColor: lc(isValidHexColor(s.focusBorderColor) ? s.focusBorderColor : b.focusBorder.color),
   }
   lastKey = key
-  lastSpec = spec
   return last
 }

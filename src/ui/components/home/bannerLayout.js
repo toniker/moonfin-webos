@@ -1,5 +1,4 @@
-// Where the Banner media bar puts its card and the pieces in it. It has no imports, so barLooks.check.mjs
-// can load it in node. BannerBar.jsx draws by it, and so does a theme's tree with the banner look (barLooks.js).
+// Where the Banner media bar puts its card and the pieces in it. BannerBar.jsx draws by it.
 
 const CARD_H = 543
 const BORDER = 4
@@ -16,12 +15,11 @@ export const DOTS = { x: 30, y: 20, h: 10 }
 const ABOVE = { release: 13, info: 10 }
 export const META_BELOW = 5
 
-// The card across the top, 543 tall or 13 short of the tree's own height, and the art's box inside its border
-export const bannerCard = (left, height) => {
+// The card across the top, 543 tall, and the art's box inside its border
+export const bannerCard = (left) => {
   const x = left ? 134 : 40
   const w = 1920 - x - 40
-  const h = height ? height - 13 : CARD_H
-  return { x, w, h, inner: { w: w - BORDER * 2, h: h - BORDER * 2 } }
+  return { x, w, h: CARD_H, inner: { w: w - BORDER * 2, h: CARD_H - BORDER * 2 } }
 }
 
 export const bannerGap = (after) => ABOVE[after] || 0

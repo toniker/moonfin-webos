@@ -88,11 +88,6 @@ const LEGACY_SERVER_KEYS = {
   HiddenDetailSectionsTv: 'hiddenDetailSectionsTv',
 }
 
-// This app keeps the built-in themes' snake ids, and visualTheme goes out under Core's camelCase names.
-const VISUAL_THEME_NAMES = { moonfin: 'moonfin', neon_pulse: 'neonPulse', glass: 'glass', '8bit_hero': 'eightbitHero' }
-const visualThemeFromServer = (v) =>
-  Object.keys(VISUAL_THEME_NAMES).find((id) => id === v || VISUAL_THEME_NAMES[id].toLowerCase() === String(v).toLowerCase())
-
 const blurSetting = { toServer: (v) => String(v), fromServer: blurFromServer }
 
 // Synced values are all JSON, so comparing structure is enough. Key order and webOS's _id don't count.
@@ -252,7 +247,6 @@ const VALUE_CONVERSIONS = {
     fromServer: (v) => decodeRowTypes(v, homeRowIdFromServer),
   },
   detailScreenStyle: { toServer: (v) => DETAIL_STYLE_NAMES[v], fromServer: detailStyleFromServer },
-  visualTheme: { toServer: (v) => VISUAL_THEME_NAMES[v] || v, fromServer: visualThemeFromServer },
   backdropBlurDetail: blurSetting,
   backdropBlurHome: blurSetting,
   detailOriginalTitleMode: oneOf(DETAIL_ORIGINAL_TITLE_MODES),
@@ -280,7 +274,6 @@ export const SYNCABLE_KEYS = [
   'featuredBarStyle', 'mediaBarRowPeek', 'featuredContentType', 'featuredItemCount',
   'featuredTrailerPreview', 'featuredTrailerMuted', 'trailerVolume', 'mediaBarTrailerCaptions', 'unifiedLibraryMode', 'mergeLibrariesByType', 'seasonalTheme', 'seasonalDensity', 'seasonalFollower',
   'seasonalRowEnabled', 'seasonalRowCountry', 'seasonalRowHiddenHolidays', 'seasonalRowAllYear',
-  'visualTheme',
   'showRatingLabels',
   'showRatingBadges',
   'homeRowsMdblistEnabled', 'homeRowsMdblistRatingSources', 'homeRowsTmdbEpisodeRatingsEnabled',

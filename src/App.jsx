@@ -43,7 +43,6 @@ import * as remoteControl from './services/remoteControl.js'
 import { offerRemoteSearch } from './pages/Search/remoteSearch.js'
 import { startPointer } from './app/pointer.js'
 import PointerRing from './ui/components/PointerRing.jsx'
-import { detailSettingsStyle } from './state/themeTrees.js'
 
 // Home's first frame needs none of these, and they were a quarter of the code a TV compiled before it.
 // Each loads when it's first opened, or in the background once Home has shown (preloadNext).
@@ -287,7 +286,7 @@ const Shell = (props) => {
     // A title only in Seerr (/seerr/item/:mediatype/:id) opens in the drawer too. A book opened from
     // its series is never drawn there, and keeps the series for its page.
     const seerr = /^\/seerr\/item\/(tv|movie)\/(\d+)/.exec(path)
-    if ((!seerr && path.indexOf('/details/') !== 0) || detailSettingsStyle(s) !== 'v8') return false
+    if ((!seerr && path.indexOf('/details/') !== 0) || s.detailScreenStyle !== 'v8') return false
     if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
     const id = seerr ? seerr[2] : to.params && to.params.id
     if (!id) return false

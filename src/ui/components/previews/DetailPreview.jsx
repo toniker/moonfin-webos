@@ -1,8 +1,7 @@
 import $L from '../../../services/i18n.js'
 import { For, Show, createMemo, createSignal, onMount } from 'solid-js'
 import { textReady } from '../../text.js'
-import { activeThemeId } from '../../theme.js'
-import { resolveThemeById } from '../../../theme/themeRegistry.js'
+import { glassTheme } from '../../../theme/themeRegistry.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
@@ -17,7 +16,6 @@ import { SAMPLE_RATINGS, SAMPLE_USER_DATA, ratedSample } from './sampleRatings.j
 import { detailScene, detailFallback } from './detailLayout.js'
 import { detailSamples, ratingFirst } from './detailRules.js'
 import { rgbTriplet } from '../../themeColor.js'
-import { seerrState } from '../../../state/seerr.js'
 
 // The detail style preview: the sample film on the details screen in [variant] (v1 Classic to v9
 // Frost), drawn from detailLayout.js on the 960 by 540 design screen, or the style's drawn stand-in
@@ -88,7 +86,7 @@ export default function DetailPreview(props) {
     const bgRgb = rgbTriplet(props.t.background)
     let surface = ''
     if (variant === 'v8') {
-      const theme = applyOledMode(resolveThemeById(activeThemeId(props.s)), props.s.oledMode)
+      const theme = applyOledMode(glassTheme, props.s.oledMode)
       surface = hexOf(quickLookSurface(bgRgb, themeTriplet(theme.colors.onBackground)))
     }
     return detailScene({
@@ -97,8 +95,6 @@ export default function DetailPreview(props) {
       item: it,
       items: shown(),
       variant,
-      tree: props.tree,
-      seerr: seerrState().available,
       logoDim: it.logoUrl && logoFor() === it.logoUrl ? logoDim() : null,
       ratingsH: ratingsH(),
       strip: variant === 'v9' ? stripEntries(props.s, it, plugin()) : [],

@@ -2,11 +2,11 @@
 // 1920x1080, where one design point is 1.66957 px. Text in these screens sits 0.0918 x its size
 // lower than the renderer puts it: the renderer centers Roboto's 1 em typo box in the line height,
 // where CSS centers its 1.17 em hhea box.
-import { resolveThemeById } from '../../../theme/themeRegistry.js'
+import { glassTheme } from '../../../theme/themeRegistry.js'
 import { contrastRatio, inkOn, MIN_BUTTON_CONTRAST } from '../../../theme/themeSpec.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
 import { hex } from '../../color.js'
-import { activeThemeId, lc, rgba, theme } from '../../theme.js'
+import { lc, rgba, theme } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
 import { tier } from '../../tier.js'
 import { faceDy, textWidth as baseTextWidth } from '../../text.js'
@@ -18,11 +18,8 @@ export const DP = 1.66957
 export const motion = !tier.legacy
 export const glows = !tier.legacy
 
-// The active theme's raw colors (#AARRGGBB), with OLED mode applied.
-export const rawTheme = () => {
-  const s = settings.all()
-  return applyOledMode(resolveThemeById(activeThemeId(s)), s.oledMode)
-}
+// The theme's raw colors (#AARRGGBB), with OLED mode applied.
+export const rawTheme = () => applyOledMode(glassTheme, settings.all().oledMode)
 
 // The Switch User screen's colors: the theme accent, white or the theme's own onSurface on the
 // dark scrim, and a badge ink that reads on the accent.
@@ -35,20 +32,19 @@ export const switcherColors = () => {
   return { accent: lc(c.accent), base: base.slice(0, 7), badgeInk }
 }
 
-// The Moonfin theme keeps the sign-in screens' own navy and dark inks, as in Core. Other themes draw them in their colors.
+// The sign-in screens' colors, from the theme's own tokens.
 export const loginColors = () => {
   const t = theme()
-  const own = t.id === 'moonfin'
   return {
     // Six digits, since the sign-in controls add their own alpha.
     accent: t.accent.slice(0, 7),
     base: t.onSurface.slice(0, 7),
-    badgeInk: own ? '#04131a' : t.onAccent.slice(0, 7),
-    page: own ? [0x0a0a0aff, 0x1a1a2eff, 0x16213eff] : [t.page, t.variantOnPage, t.surfaceOnPage].map(hex),
-    card: own ? '#111528cc' : rgba(t.surface, 0.8),
-    cardBorder: own ? { width: 1, color: hex('#ffffff33') } : { width: t.cardBorder.w, color: hex(t.cardBorder.color) },
-    panel: own ? '#1d2130f0' : rgba(t.surface, 0.94),
-    error: own ? '#ef4444' : t.status.requested,
+    badgeInk: t.onAccent.slice(0, 7),
+    page: [t.page, t.variantOnPage, t.surfaceOnPage].map(hex),
+    card: rgba(t.surface, 0.8),
+    cardBorder: { width: t.cardBorder.w, color: hex(t.cardBorder.color) },
+    panel: rgba(t.surface, 0.94),
+    error: t.status.requested,
   }
 }
 
@@ -72,8 +68,6 @@ export const wrapLines = (str, size, weight, maxW) => {
   return lines
 }
 
-// A theme with a face of its own (8-bit Hero, Neon Pulse) sets these screens in that face. Text
-// placed for Roboto moves by the face's own line box, and Neon Pulse's body face carries 0.6px of
-// letter spacing. Both are zero for Roboto.
+// One line's vertical shift, from the face's own line box.
 export const themeDy = (size, font) => faceDy(size, false, font)
 export const spacingFor = (font) => (/^neon-/.test(String(font || '')) ? 0.6 : 0)

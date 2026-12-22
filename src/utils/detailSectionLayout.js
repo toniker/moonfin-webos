@@ -83,14 +83,10 @@ const isAvailableIn = (section, style) => {
 	return style === QUICK_LOOK && section.styles.includes(MODERN);
 };
 
-// A theme's details tree follows Stage's settings, and also draws Seerr's collection banner.
-const DRAWN_BY_TREE = ['seerrCollection'];
-
-// The sections the settings screen lists for the picked style, and for the theme's details tree when
-// one is on. The picked style still draws music, books and playlists then, so its sections stay
-// listed. The Seerr ones only make sense once the server offers Seerr at all.
-export const offeredSections = (style, seerrAvailable, tree = false) =>
-	DETAIL_SECTIONS.filter((section) => (isAvailableIn(section, style) || (tree && (isAvailableIn(section, STAGE) || DRAWN_BY_TREE.includes(section.id)))) && (section.group !== 'seerr' || seerrAvailable));
+// The sections the settings screen lists for the picked style. The Seerr ones only make sense once
+// the server offers Seerr at all.
+export const offeredSections = (style, seerrAvailable) =>
+	DETAIL_SECTIONS.filter((section) => isAvailableIn(section, style) && (section.group !== 'seerr' || seerrAvailable));
 
 // Reads the stored list once and answers for every section, so one render agrees with itself
 // on what's hidden. Other clients store ids this app has no switch for, and those pass

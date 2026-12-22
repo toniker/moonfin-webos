@@ -7,8 +7,6 @@ import HomeRows from '../ui/components/home/HomeRows.jsx'
 import DetailSection from '../ui/components/home/DetailSection.jsx'
 import HomeSkeleton, { skeletonBoxes } from '../ui/components/home/HomeSkeleton.jsx'
 import { barEnabled, featuredKey, loadFeaturedItems } from '../ui/components/home/featured.js'
-import { barShare } from '../ui/components/home/barTree.js'
-import { drawnBarStyle, mediaBarTree } from '../state/themeTrees.js'
 import { homeLook, placeholderCard } from '../ui/components/home/look.js'
 import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
 import { allRowsBand, rowSettings, rowTypeId, rowTypesOf } from '../utils/homeRowTypes.js'
@@ -77,9 +75,7 @@ export default function Home(props) {
   const [rows, setRows] = createSignal([])
   const [mode, setMode] = createSignal(barEnabled() ? 'bar' : 'rows')
   const [featured, setFeatured] = createSignal([])
-  const [barStyle, setBarStyle] = createSignal(drawnBarStyle(settings.all()))
-  // The theme's own bar layout, built on the Moonfin bar and drawn in its share of the screen
-  const [barTree, setBarTree] = createSignal(mediaBarTree(settings.all()))
+  const [barStyle, setBarStyle] = createSignal(settings.all().featuredBarStyle)
   const [loading, setLoading] = createSignal(true)
   const [backItem, setBackItem] = createSignal(null)
   const [trailerOn, setTrailerOn] = createSignal(false)
@@ -141,12 +137,6 @@ export default function Home(props) {
         const y = left ? 42 : 130
         return { y, h: 1080 - y, padTop: 0, pin: 0 }
       }
-      // A tree's bar takes its share of the screen, and a peeking row's cards meet its bottom edge
-      const share = barShare(barTree())
-      if (share < 1) {
-        const y = Math.round(share * 1080) - rowPeek()
-        return { y, h: 1080 - y, padTop: 0, pin: rowPeek() ? 0 : 40 }
-      }
       if (rowPeek()) return { y: 1080 - rowPeek(), h: rowPeek(), padTop: 0, pin: 0 }
       if (barStyle() === 'banner') return { y: 556, h: 524, padTop: 0, pin: 0 }
       if (barStyle() === 'aya') {
@@ -203,8 +193,7 @@ export default function Home(props) {
 
   const showBar = (items) => {
     batch(() => {
-      setBarStyle(drawnBarStyle(settings.all()))
-      setBarTree(mediaBarTree(settings.all()))
+      setBarStyle(settings.all().featuredBarStyle)
       setFeatured(items || [])
     })
     if (!(items && items.length) && mode() === 'bar') {
@@ -892,14 +881,13 @@ export default function Home(props) {
       />
 
       <view>
-        <Show when={barComponent(barEnabled() ? barStyle() : 'off', barTree())} keyed>
+        <Show when={barComponent(barEnabled() ? barStyle() : 'off')} keyed>
           {(Bar) => (
             <Dynamic
               component={Bar}
               ref={(n) => (bar = n)}
               items={featured()}
               rowPeek={rowPeek()}
-              tree={barTree()}
               // Just above 0 while Home loads, so the bar's art loads behind the skeleton and none of
               // its buttons show over it.
               alpha={mode() === 'bar' ? (loading() ? 0.001 : 1) : 0}

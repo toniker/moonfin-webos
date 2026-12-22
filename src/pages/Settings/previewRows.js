@@ -10,7 +10,7 @@ const ratingRows = (surface) => ['mdblistEnabled', 'ratingSources', 'showRatingL
 // Settings whose home preview is the media bar rather than the navbar and rows.
 export const MEDIA_BAR_KEYS = [
 	'featuredBarStyle', 'featuredItemCount', 'mediaBarRowPeek', 'mediaBarOverlayColor', 'mediaBarOverlayOpacity', 'mediaBarNewReleaseBanner',
-	'mediaBarNewReleaseKinds', 'mediaBarNewMovieDetail', 'themeMediaBarLayout', ...ratingRows('mediaBar')
+	'mediaBarNewReleaseKinds', 'mediaBarNewMovieDetail', ...ratingRows('mediaBar')
 ];
 
 // The home rows' own ratings, which the modern rows draw under the focused card.
@@ -91,7 +91,6 @@ export const SCENE_BY_KEY = {
 	...sceneFor(FOCUSED_CARD_KEYS, 'home'),
 	...sceneFor([...ROW_OPTION_KEYS, ...HOME_LOOK_KEYS], 'home'),
 	detailScreenStyle: 'details',
-	themeScreenLayouts: 'details',
 	personalRatingStyle: 'details',
 	personalRatingIntervals: 'details',
 	detailsBackdropEnabled: 'details',

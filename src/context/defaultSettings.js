@@ -89,7 +89,6 @@ export const defaultSettings = {
 	cinemaModeEnabled: false,
 	cinemaModeSkipEnabled: false,
 	theme: 'dark',
-	visualTheme: 'moonfin',
 	homeRows: DEFAULT_HOME_ROWS,
 	displayFavoritesRows: false,
 	displayCollectionsRows: false,
@@ -264,10 +263,6 @@ export const defaultSettings = {
 	modernCardsOnMyMediaRow: false,
 	modernCardTransitionSpeed: 'fast',
 	detailScreenStyle: 'v9',
-	// The details and person pages, and the media bar, draw by the picked theme's own trees. These stay out
-	// of SYNCABLE_KEYS, since only apps that read trees know what they mean.
-	themeScreenLayouts: false,
-	themeMediaBarLayout: false,
 	detailOriginalTitleMode: 'off',
 	detailButtonsMaxVisible: 0,
 	personalRatingStyle: 'thumbs',

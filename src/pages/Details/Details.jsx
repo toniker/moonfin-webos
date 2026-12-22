@@ -42,7 +42,7 @@ import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
 import { COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, hidesMediaDescription, seriesThumbUrl, splitCastAndCrew } from './detailsMedia.js'
-import { backdropIntervalMs, borrowedBackdropUrl, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
+import { backdropIntervalMs, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
 import { shuffled } from '../../utils/shuffled.js'
 import { orderItemsByIds } from './collectionPlaylist.js'
 import { collectionTitles, mergeCollectionWithMissing } from './seerrMissingCollectionItems.js'
@@ -86,7 +86,6 @@ import { marqueeSeasonEpisodes, setMarqueeOpenOn } from './marquee/marqueeRules.
 import { frostSeason } from './frost/frostRules.js'
 import { seasonPageId } from './nouveau/nouveauSeasons.js'
 import { STYLES, MODALS } from './parts.js'
-import { detailSettingsStyle, detailsTree, personTree } from '../../state/themeTrees.js'
 import { pickScreen, routeType } from './screenPick.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../utils/originalTitle.js'
 import { backdropBlur } from './stage/page.jsx'
@@ -191,9 +190,6 @@ export default function Details(props) {
       type: it ? it.Type : knownType,
       style: settings().detailScreenStyle,
       quickLook: Boolean(props.quickLook),
-
-      detailsTree: Boolean(detailsTree(all())),
-      personTree: Boolean(personTree(all())),
       has: (st) => Boolean(STYLES[st]),
     })
   const pickStyle = (it) => {
@@ -236,7 +232,6 @@ export default function Details(props) {
     m.companies = null
     m.upcoming = ''
     m.logo = null
-    m.personBackdrop = ''
     m.collection = {}
     m.activeTab = null
     m.settled = false
@@ -418,7 +413,7 @@ export default function Details(props) {
   // in this page's place. It doesn't when the page was opened to play, in Quick Look, for a title only
   // in Seerr, or from a page that's no longer on top. A card naming its show and season goes at once.
   const marqueeRedirect = (it) => {
-    if (props.autoPlay || props.quickLook || props.mediatype || detailSettingsStyle(settings()) !== 'v10') return false
+    if (props.autoPlay || props.quickLook || props.mediatype || settings().detailScreenStyle !== 'v10') return false
     const seasonId = it.Type === 'Season' ? it.Id : it.Type === 'Episode' ? it.SeasonId : null
     if (!it.SeriesId || !seasonId || (page && getActivePage() !== page)) return false
     setMarqueeOpenOn({ seriesId: it.SeriesId, seasonId, episodeId: it.Type === 'Episode' ? it.Id : null })
@@ -537,14 +532,8 @@ export default function Details(props) {
     const blur = backdropBlur(s)
     const opacity = Math.min(1, blur / 25)
     const scale = 0.3 + 0.7 * opacity
-    const themedPerson = isPerson && styleOf(it) === 'personLayout'
     const shows = s.detailsBackdropEnabled !== false
-    let urls = shows && (!isPerson || themedPerson) ? detailBackdropUrls(m.srv, it) : []
-    // Most people have no backdrop, so a theme's person page borrows one and keeps it.
-    if (shows && themedPerson && !urls.length) {
-      if (!m.personBackdrop) m.personBackdrop = borrowedBackdropUrl(m.srv, m.lists.similar)
-      if (m.personBackdrop) urls = [m.personBackdrop]
-    }
+    const urls = shows && !isPerson ? detailBackdropUrls(m.srv, it) : []
     // Frost and Quick Look's drawer keep the first backdrop.
     const still = props.quickLook || styleOf(it) === 'v9'
     let back = backdropCycler.sync(still ? urls.slice(0, 1) : urls, s.detailsBackdropShuffle !== false, backdropIntervalMs(s.detailsBackdropIntervalMs))

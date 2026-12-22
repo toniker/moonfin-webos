@@ -28,7 +28,6 @@ import { trailerChoicesFor } from './trailerChoices.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
-import { detailSettingsStyle } from '../../state/themeTrees.js'
 import { needsSeriesEpisodes } from './screenPick.js'
 import { BOOK_FIELDS, loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { readingOrder } from '../../ui/components/books/bookScreens.js'
@@ -216,7 +215,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
 
   if (t === 'Episode') {
     const seasonId = data.SeasonId || data.ParentId
-    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(detailSettingsStyle(s)) >= 0 &&
+    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(s.detailScreenStyle) >= 0 &&
       sectionVisibility(s.hiddenDetailSectionsTv)('moreEpisodes')
     resolveParentCast({ apiClient: api, seasonId, seriesId: data.SeriesId }).then((parentActors) => {
       if (alive() && parentActors && parentActors.length) set({ cast: mergeEpisodePeople({ episodePeople: data.People || [], parentActors }) })

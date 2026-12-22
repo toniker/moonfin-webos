@@ -47,6 +47,7 @@ export const loadSettings = async (stored) => {
     'sinceYouWatchedSource', 'sinceYouWatchedSourceItem', 'sinceYouWatchedSourceType', 'sinceYouWatchedIncludeWatched',
     'xboxNativePlayer', 'xboxDolbyVision', 'xboxPassthrough',
     'loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed', 'showLoadingAnimationText',
+    'visualTheme', 'themeScreenLayouts', 'themeMediaBarLayout',
   ]) {
     delete settings[key]
   }
@@ -59,8 +60,6 @@ export const loadSettings = async (stored) => {
     if (stored.hideDetailsMediaDescriptionMovie === undefined) settings.hideDetailsMediaDescriptionMovie = true
     if (stored.hideDetailsMediaDescriptionEpisode === undefined) settings.hideDetailsMediaDescriptionEpisode = true
   }
-  // The media bar used to follow the screens switch, so settings saved before it had its own start from that.
-  if (stored && stored.themeMediaBarLayout === undefined) settings.themeMediaBarLayout = stored.themeScreenLayouts === true
   mirrorTruehd()
   // Anything computed from the defaults before this ran computes again.
   bump()

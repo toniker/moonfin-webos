@@ -1,10 +1,11 @@
-// The title, info, poster and overview Stage and a theme's tree both draw, each as a display list
-// from 0,0 in the width it gets, with the size it takes. Stage stacks the rest beside its poster and
-// draws Seerr's tags, facts and streaming as one block, while the tree places each part in its own
-// block, those three Seerr panels included.
+// The title, info, poster and overview Stage draws, each as a display list from 0,0 in the width it
+// gets, with the size it takes. Stage stacks the rest beside its poster and draws Seerr's tags,
+// facts and streaming as one block.
 import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { fontFor } from '../../../ui/text.js'
-import { OVERVIEW_W } from '../../../theme/screenLayout.js'
+
+// The widest the details overview runs.
+export const OVERVIEW_W = 1436
 import { emptyList } from './Draw.js'
 import { stageMetaLine, stagePieces, stageRatings, stageTechLine, txt } from './layout.js'
 import { stagePoster, stageSubtitle } from './stageRules.js'

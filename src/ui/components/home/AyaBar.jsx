@@ -1,4 +1,4 @@
-import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Index, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import { cssShift, fontFor } from '../../text.js'
 import { theme } from '../../theme.js'
@@ -6,21 +6,15 @@ import * as settings from '../../../state/settings.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { roundedZoom } from './zoomShader.js'
-import { breakable, glowOf, imageOf, releaseOf, toNum } from './barKit.js'
-import { placeBar } from './barTree.js'
-import { lookOf } from './barLooks.js'
+import { backdropOf, breakable, glowOf, imageOf, releaseOf, toNum } from './barKit.js'
 import { BARS, CONTENT, LOGO_H, LOGO_W, TITLE_W, ayaBars, ayaBarsWidth, ayaFrame, releaseTop } from './ayaLayout.js'
-import { TreeButtons, TreeCards, TreeDots, TreeExtras, createLookTree, createTreeButtons, createTreeExtras, treeDotsSize } from './TreePieces.jsx'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The Aya media bar: one slide at a time in a rounded frame, with Home's own backdrop around it
 // (Home draws that from onBarSlide, and keeps it around a trailer through onBarTrailer's hole).
-// A theme's tree with the aya look (`tree`) places each slide's logo and label, and the slide bars, where
-// barLooks.js says. The pieces Aya has none of (TreePieces.jsx) hold still in the frame over the slides.
 
 const SLIDE_MS = 420
 const EMPTY = {}
-const EMPTY_SPOT = { x: 0, y: 0 }
 const SHIFT = { title: cssShift(34) }
 const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)'
 const COVER = { resizeMode: { type: 'cover' } }
@@ -52,11 +46,6 @@ function AyaSlide(props) {
     return { w: shown ? d.w * s : LOGO_W, h: shown ? d.h * s : LOGO_H, shown }
   })
   const title = () => (logo() ? '' : it().Name || '')
-  // Under a tree, where it puts this slide's logo and label, laid out for their own sizes
-  const head = () => (logo() ? [logoBox().w, LOGO_H] : [TITLE_W, titleH()])
-  const laid = createMemo(() => (props.layFor ? props.layFor(head(), labelH()) : null))
-  createEffect(() => props.onHead && props.onHead(it().Id, head(), labelH()))
-  const spot = (id, x, y) => (laid() ? laid().blocks[id] || EMPTY_SPOT : { x, y })
   const rel = () => props.rel(it().Id)
   const zoomShader = [roundedZoom(), { radius: 18, zoom: 1 }]
 
@@ -100,10 +89,9 @@ function AyaSlide(props) {
         transition={TRAILER_FADE}
         alpha={props.trailer ? 0 : 1}
       />
-      <TreeCards cards={laid() ? laid().cards : []} />
       <view
-        x={spot('logo', CONTENT.x, CONTENT.y).x}
-        y={spot('logo', CONTENT.x, CONTENT.y).y}
+        x={CONTENT.x}
+        y={CONTENT.y}
         width={logoBox().w}
         height={logoBox().h}
         src={logo() || undefined}
@@ -117,8 +105,8 @@ function AyaSlide(props) {
         }}
       />
       <text
-        x={spot('logo', CONTENT.x, CONTENT.y).x}
-        y={spot('logo', CONTENT.x, CONTENT.y).y + SHIFT.title}
+        x={CONTENT.x}
+        y={CONTENT.y + SHIFT.title}
         fontFamily={fontFor(title(), 'bold')}
         fontSize={34}
         lineHeight={34}
@@ -132,8 +120,8 @@ function AyaSlide(props) {
         {breakable(title())}
       </text>
       <NewReleaseLabel
-        x={spot('release', CONTENT.x, releaseTop(logo() ? LOGO_H : titleH())).x}
-        y={spot('release', CONTENT.x, releaseTop(logo() ? LOGO_H : titleH())).y}
+        x={CONTENT.x}
+        y={releaseTop(logo() ? LOGO_H : titleH())}
         kind={rel().kind}
         season={rel().season}
         episode={rel().episode}
@@ -148,10 +136,8 @@ function AyaSlide(props) {
 }
 
 export default function AyaBar(props) {
-  const { tree, has, own, height, slideArt, otherMarks } = createLookTree(props, 'aya')
-  const treeDots = () => otherMarks('bars') === 'dots'
-  // A frame 65 percent of the screen tall, or the room the peek row or the tree's height leaves.
-  const frame = createMemo(() => ayaFrame(true, props.rowPeek || 0, height()))
+  // A frame 65 percent of the screen tall, or the room the peek row leaves.
+  const frame = createMemo(() => ayaFrame(true, props.rowPeek || 0))
   // A trailer only plays while the frame has focus, so it fills the frame as focus scales it.
   const trailerFrame = () => {
     const f = frame()
@@ -159,23 +145,17 @@ export default function AyaBar(props) {
     return { x: f.x - (f.w * (g - 1)) / 2, y: f.y - (f.h * (g - 1)) / 2, w: f.w * g, h: f.h * g }
   }
   const { bar, relVer, active } = createBarContext(props, trailerFrame)
-  let buttons
   const slides = createSlideshow(bar, props, {
     trailer: { rect: trailerFrame },
     fresh: () => {
       setBaseId('')
       setIncomingId('')
     },
-    moved: (it) => {
-      buttons.slide(it)
-      slideChanged(it)
-    },
-    focus: (on) => buttons.focus(on),
+    moved: (it) => slideChanged(it),
   })
   const { cur, count, focused, onFocusChanged, trailer } = slides
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
-  buttons = createTreeButtons(bar, props, slides, item, () => own('buttons'))
-  const art = (it) => slideArt(it, { maxWidth: 1600, quality: 85 })
+  const art = (it) => backdropOf(it, { maxWidth: 1600, quality: 85 })
   // Slide ids: the one showing, and the one fading in over it.
   const [baseId, setBaseId] = createSignal('')
   const [incomingId, setIncomingId] = createSignal('')
@@ -199,9 +179,6 @@ export default function AyaBar(props) {
     }
   })
   const byId = (id) => (props.items || []).find((it) => it.Id === id)
-  // The slide on screen, which the tree's extras follow so they change along with its art
-  const onScreen = createMemo(() => byId(incomingId() || baseId()) || item())
-  const extras = createTreeExtras(onScreen, own)
   const slideIds = createMemo(() => {
     const out = []
     if (baseId()) out.push(baseId())
@@ -210,42 +187,9 @@ export default function AyaBar(props) {
   })
   const relFor = (id) => {
     relVer()
-    return has('release') ? releaseOf(bar, id) : EMPTY
+    return releaseOf(bar, id)
   }
-  // A tree's layout in the frame for a slide whose logo or title is head [w, h] and whose label is
-  // labelH tall. Aya has no arrows, and its art fills the frame.
-  const layFor = (head, labelH) => {
-    const f = frame()
-    const measure = (id, W) => {
-      if (id === 'logo') return [Math.min(W, head[0]), head[1]]
-      if (id === 'release') return [W, labelH]
-      if (id === 'dots') return treeDots() ? treeDotsSize(false, count()) : [ayaBarsWidth(count()), BARS.h]
-      if (id === 'buttons') return item().Id ? buttons.size(W) : [0, 0]
-      return extras.size(id, W) || [0, 0]
-    }
-    return placeBar(tree(), { width: f.w, height: f.h, pair: false, measure, look: lookOf('aya', { frame: f }) })
-  }
-  // Each slide's logo or title and label, as the slide measured them, for the pieces that hold still
-  const [heads, setHeads] = createSignal({})
-  const noteHead = (id, head, labelH) => {
-    const known = untrack(heads)
-    const was = known[id]
-    if (!id || (was && was.head[0] === head[0] && was.head[1] === head[1] && was.labelH === labelH)) return
-    const next = {}
-    for (const it of props.items || []) if (it && known[it.Id]) next[it.Id] = known[it.Id]
-    next[id] = { head, labelH }
-    setHeads(next)
-  }
-  const lay = createMemo(() => {
-    if (!tree()) return null
-    const h = heads()[onScreen().Id] || { head: [LOGO_W, LOGO_H], labelH: 0 }
-    return layFor(h.head, h.labelH)
-  })
-  const at = (id) => lay() && lay().blocks[id]
-  const bars = createMemo(() => {
-    const spot = lay() ? at('dots') : { x: frame().w - BARS.right - ayaBarsWidth(count()), y: BARS.top }
-    return spot && !treeDots() ? { y: spot.y, list: ayaBars(count(), cur(), spot.x) } : { y: 0, list: [] }
-  })
+  const bars = createMemo(() => ({ y: BARS.top, list: ayaBars(count(), cur(), frame().w - BARS.right - ayaBarsWidth(count())) }))
 
   // The next slide waits for its artwork, so the fade never shows half an image, and a load the
   // carousel has moved past is dropped.
@@ -293,10 +237,13 @@ export default function AyaBar(props) {
         return true
       }}
       onFocusChanged={onFocusChanged}
-      onLeft={buttons.left}
-      onRight={buttons.right}
-      onEnter={buttons.enter}
-      onEnterRelease={buttons.enterRelease}
+      onLeft={() => slides.onLeft()}
+      onRight={() => {
+        slides.go(1)
+        return true
+      }}
+      onEnter={(e) => slides.onEnter(e)}
+      onEnterRelease={() => slides.onEnterRelease()}
     >
       <view width={1} height={1} alpha={0.001} src={preload()} onEvent={{ loaded: preloaded, failed: preloaded }} />
       <view
@@ -332,8 +279,6 @@ export default function AyaBar(props) {
                   shadow={cfg().titleShadow}
                   rel={relFor}
                   art={art}
-                  layFor={tree() ? layFor : undefined}
-                  onHead={tree() ? noteHead : undefined}
                 />
               )}
             </For>
@@ -352,13 +297,6 @@ export default function AyaBar(props) {
               )}
             </Index>
           </view>
-          <Show when={treeDots() && count() > 1}>
-            <TreeDots count={count()} cur={cur()} x={(at('dots') || EMPTY_SPOT).x} y={(at('dots') || EMPTY_SPOT).y} scale={1} alpha={at('dots') ? 1 : 0} />
-          </Show>
-          <Show when={tree()}>
-            <TreeExtras e={extras} at={at} items={props.items} width={frame().w - CONTENT.x * 2} />
-            <TreeButtons b={buttons} x={(at('buttons') || EMPTY_SPOT).x} y={(at('buttons') || EMPTY_SPOT).y} scale={1} alpha={at('buttons') ? 1 : 0} />
-          </Show>
         </view>
         <view x={-3.5} y={-3.5} alpha={focused() ? 1 : 0}>
           <view

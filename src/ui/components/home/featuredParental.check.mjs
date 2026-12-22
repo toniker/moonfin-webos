@@ -15,7 +15,6 @@ const STUBS = {
   'state/settingsSync.js': 'export const activeSyncProfile = () => "tv"',
   'state/settings.js': 'export const all = () => globalThis.__s; export const get = (k) => globalThis.__s[k]',
   'theme/overlayColors.js': 'export const resolveOverlayColor = () => "#000000"',
-  'state/themeTrees.js': 'export const mediaBarTree = () => globalThis.__tree || null',
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -53,9 +52,6 @@ assert.deepEqual(await ids({ useMoonfinPlugin: true, mediaBarExternalLists: ['li
 assert.deepEqual(await ids({ mediaBarCollectionIds: ['col'] }), ['notrated', 'nr', 'pg', 'r', 'tvma', 'unrated'])
 
 
-// A theme's tree bar takes a title with only a thumb, and the picked style still needs a backdrop.
+// The media bar picks its backdrops, so a title with only a thumb never makes the list.
 globalThis.__api.getRandomItems = async () => ({ Items: [title('pg', 'PG'), title('thumb', 'PG', { BackdropImageTags: [], ImageTags: { Thumb: 't' } })] })
 assert.deepEqual(await ids({}), ['pg'])
-globalThis.__tree = { type: 'overlay' }
-assert.deepEqual(await ids({}), ['pg', 'thumb'])
-globalThis.__tree = null

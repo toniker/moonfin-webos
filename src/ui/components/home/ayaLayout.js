@@ -1,5 +1,4 @@
-// Where the Aya media bar puts its frame and the pieces in it. It has no imports, so barLooks.check.mjs
-// can load it in node. AyaBar.jsx draws by it, and so does a theme's tree with the aya look (barLooks.js).
+// Where the Aya media bar puts its frame and the pieces in it. AyaBar.jsx draws by it.
 
 export const LOGO_W = 340
 export const LOGO_H = 100
@@ -9,11 +8,11 @@ export const RELEASE_GAP = 13
 export const CONTENT = { x: 44, y: 40 }
 export const BARS = { top: 22, right: 24, h: 2 }
 
-// The frame: 702 tall, or what the peek row or the tree's own height leaves, ending 32 above the rows
-export const ayaFrame = (left, peek, height) => {
+// The frame: 702 tall, or what the peek row leaves, ending 32 above the rows
+export const ayaFrame = (left, peek) => {
   const x = left ? 88 : 80
   const y = left ? 32 : 122
-  const h = height ? height - peek - y - 32 : peek ? 1080 - peek - y - 32 : 702
+  const h = peek ? 1080 - peek - y - 32 : 702
   return { x, y, w: 1920 - x - (left ? 32 : 80), h }
 }
 

@@ -14,28 +14,22 @@ import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
 import { focusNav } from '../../../app/focus.js'
-import { breakable, inScale, isExternalItem, logoOf, releaseOf } from './barKit.js'
+import { backdropOf, breakable, inScale, isExternalItem, logoOf, releaseOf } from './barKit.js'
 import { overlayOpacity } from './featured.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { face, facesReady, textWidth as faceWidth, themeFace } from './faces.js'
 import { themeSpacing } from '../../text.js'
 import {
-  BUTTON_H, CONTENT_W, MAKD_ARROWS,
+  CONTENT_W, MAKD_ARROWS,
   activeDotIndex, fitImage, flowWrap, makdButtons, makdDotsSpot, makdLeft, makdLogoBox, makdOverlay, makdStack,
 } from './makdLayout.js'
-import { prune } from '../../../theme/screenLayout.js'
-import { placeBar } from './barTree.js'
-import { lookOf } from './barLooks.js'
-import { TreeCards, TreeDots, createLookTree, treeDotsSize } from './TreePieces.jsx'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The MakD media bar, after makd's Jellyfin Media Bar v6 Classic: the art fills the screen under a
 // shade, a wash and a fade into the page, with the slide's details over Info, Play and Favorite
 // bottom left. Left and Right walk the buttons and change the slide past either end. While a trailer
 // shows, all of it fades out with focus kept on the buttons, and the first Left or Right ends it.
-// A theme's tree with the makd look (`tree`) places the pieces instead, where barLooks.js says, and
-// leaves out the ones it doesn't have. Placing `ratings` takes the scores off the info line.
 
 const GENRES = 3
 const MAX_DOTS = 5
@@ -145,7 +139,6 @@ export default function MakdBar(props) {
   const [logoNat, setLogoNat] = createSignal({ src: '', w: 0, h: 0 })
   const [brokenLogo, setBrokenLogo] = createSignal('')
   const [fontsIn, setFontsIn] = createSignal(0)
-  const [titleBox, setTitleBox] = createSignal({ w: 0, h: 88 })
   let slide
   let logoFade
   const layers = {}
@@ -176,14 +169,12 @@ export default function MakdBar(props) {
       overlay: overlayOf(makdTint(resolveOverlayColor(s.mediaBarOverlayColor)), opacity, t.background),
     }
   })
-  const { tree, placed, has, height, slideArt, otherMarks } = createLookTree(props, 'makd')
-  const treeBars = () => otherMarks('dots') === 'bars'
-  const pair = () => Boolean(placed().arrows && placed().arrows.options && placed().arrows.options.style === 'pair')
+  const slideArt = (it, opts) => backdropOf(it, opts)
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const external = () => isExternalItem(item())
   const order = () => (external() ? ['info'] : ['info', 'play', 'favorite'])
   const focusId = () => {
-    if (!focused() || !has('buttons')) return ''
+    if (!focused()) return ''
     return order().indexOf(btn()) >= 0 ? btn() : 'info'
   }
   const isFav = () => {
@@ -192,7 +183,7 @@ export default function MakdBar(props) {
     const saved = favorites()[it.Id]
     return saved !== undefined ? saved : Boolean(it.UserData && it.UserData.IsFavorite)
   }
-  const fullH = () => height() || 1080
+  const fullH = () => 1080
   const barH = () => fullH() - (props.rowPeek || 0)
   const logoSrc = createMemo(() => {
     const it = item()
@@ -204,7 +195,7 @@ export default function MakdBar(props) {
     return releaseOf(bar, item().Id)
   })
   const release = () => (rel().kind ? rel() : null)
-  const plot = () => (cfg().hideDesc || !has('overview') ? '' : item().Overview || '')
+  const plot = () => (cfg().hideDesc ? '' : item().Overview || '')
 
   // The theme's letter spacing (Neon Pulse's 0.6px) widens the bar's text too.
   const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * String(t).length)
@@ -239,7 +230,7 @@ export default function MakdBar(props) {
         out.push({ k: 'critic', kind: 'critic', t, f, w: 23 + textWidth(t, 20, f), h: LINE, src, ratio: fresh ? 0.9823 : 1.0357 })
       }
     }
-    // The scores lead the line, and a tree that places them takes them off it
+    // The scores lead the line
     const lead = out.length
     const year = it.ProductionYear || (it.PremiereDate ? new Date(it.PremiereDate).getFullYear() : null)
     if (year) text('year', String(year))
@@ -276,30 +267,6 @@ export default function MakdBar(props) {
     const shown = !!n.src && n.src === logoSrc()
     return { size: fitImage(shown ? n.w : 0, shown ? n.h : 0, CONTENT_W, box), shown }
   }
-  // Where the tree's look puts each piece, from the sizes the slide measured: its top left corner, or
-  // the logo's bottom left one
-  const treeSpots = (sized) => {
-    const present = { logo: true, buttons: true, release: sized.release[1] > 0, info: sized.info[1] > 0, ratings: sized.ratings[1] > 0, overview: sized.overview[1] > 0, dots: dotsN() > 0, arrows: count() > 1 }
-    const measure = (id, W) => {
-      if (id === 'arrows') return [70 * 2 + 15, 70]
-      return sized[id] ? [Math.min(W, sized[id][0]), sized[id][1]] : [0, 0]
-    }
-    const laid = placeBar(prune(tree(), present), {
-      width: 1920,
-      height: fullH(),
-      pair: pair(),
-      measure,
-      look: lookOf('makd', { left: cfg().left, peek: props.rowPeek || 0, barH: fullH() }),
-    })
-    const spot = (id, bottom) => {
-      const b = laid.blocks[id]
-      return b ? { x: b.x, y: bottom ? b.y + b.h : b.y } : null
-    }
-    const out = { logo: spot('logo', true), cards: laid.cards }
-    for (const id of ['release', 'info', 'ratings', 'overview', 'buttons', 'dots', 'arrows']) out[id] = spot(id)
-    return out
-  }
-
   // Everything placed, from the buttons up, since the content sits on the bar's bottom edge.
   const lay = createMemo(() => {
     const withSeps = (list) => {
@@ -311,39 +278,22 @@ export default function MakdBar(props) {
       return out
     }
     const f = fields()
-    const apart = Boolean(placed().ratings)
-    const line = apart ? f.all.slice(f.lead) : f.all
-    const info = has('info') && line.length ? flowWrap(withSeps(line), CONTENT_W, 10, 6) : null
-    const genres = has('info') && genreList().length ? flowWrap(withSeps(genreList()), CONTENT_W, 5, 6) : null
-    const scores = apart && f.lead ? flowWrap(withSeps(f.all.slice(0, f.lead)), CONTENT_W, 10, 6) : null
+    const info = f.all.length ? flowWrap(withSeps(f.all), CONTENT_W, 10, 6) : null
+    const genres = genreList().length ? flowWrap(withSeps(genreList()), CONTENT_W, 5, 6) : null
     const pH = plot() ? plotH() : 0
-    const labelH = has('release') && release() ? releaseH() : 0
+    const labelH = release() ? releaseH() : 0
     const factsH = (info ? info.h : 0) + (genres ? genres.h : 0)
-    const logoBox = makdLogoBox(labelH, factsH + (scores ? scores.h : 0), pH)
-    let at
-    if (tree()) {
-      const logoSize = logoFit(logoBox).size
-      at = treeSpots({
-        logo: logoSrc() ? [logoSize.w, logoSize.h] : title() ? [titleBox().w, titleBox().h] : [0, 0],
-        release: [CONTENT_W, labelH],
-        info: [Math.max(info ? info.w : 0, genres ? genres.w : 0), factsH],
-        ratings: scores ? [scores.w, scores.h] : [0, 0],
-        overview: [CONTENT_W, pH],
-        buttons: [makdButtons(0, playW(), external()).w, BUTTON_H],
-        dots: treeBars() ? treeDotsSize(true, count()) : [dotsN() * 20, 10],
-      })
-    } else {
-      const L = makdLeft(cfg().left)
-      const stack = makdStack(barH(), labelH, factsH, pH)
-      at = {
-        logo: { x: L, y: stack.logoBottom },
-        release: { x: L, y: stack.labelY },
-        info: { x: L, y: stack.infoY },
-        overview: { x: L, y: stack.plotY },
-        buttons: { x: L, y: stack.btnY },
-        dots: makdDotsSpot(barH(), dotsN()),
-        cards: [],
-      }
+    const logoBox = makdLogoBox(labelH, factsH, pH)
+    const L = makdLeft(cfg().left)
+    const stack = makdStack(barH(), labelH, factsH, pH)
+    const at = {
+      logo: { x: L, y: stack.logoBottom },
+      release: { x: L, y: stack.labelY },
+      info: { x: L, y: stack.infoY },
+      overview: { x: L, y: stack.plotY },
+      buttons: { x: L, y: stack.btnY },
+      dots: makdDotsSpot(barH(), dotsN()),
+      cards: [],
     }
     const spot = (id) => at[id] || NOWHERE
     const infoY = spot('info').y
@@ -353,7 +303,7 @@ export default function MakdBar(props) {
     const seps = []
     const marks = []
     const badges = []
-    let ratingsAt = spot(apart ? 'ratings' : 'info')
+    let ratingsAt = spot('info')
     const place = (flow, left, topY, k) =>
       flow.items.forEach((p) => {
         const x = left + p.x
@@ -375,7 +325,6 @@ export default function MakdBar(props) {
       })
     if (info) place(info, spot('info').x, infoY, 'i')
     if (genres) place(genres, spot('info').x, genresY, 'g')
-    if (scores) place(scores, spot('ratings').x, spot('ratings').y, 'r')
 
     const btnY = spot('buttons').y
     const btn = makdButtons(spot('buttons').x, playW(), external())
@@ -388,7 +337,6 @@ export default function MakdBar(props) {
       label: spot('release'),
       plot: spot('overview'),
       dots: spot('dots'),
-      arrows: at.arrows,
       cards: at.cards,
       spots: at,
       ratingsAt,
@@ -411,14 +359,14 @@ export default function MakdBar(props) {
   const dots = createMemo(() => {
     const n = dotsN()
     const l = lay()
-    if (!n || !l.spots.dots || treeBars()) return []
+    if (!n || !l.spots.dots) return []
     const on = activeDotIndex(cur(), count())
     const out = []
     for (let i = 0; i < n; i++) out.push({ k: i, x: l.dots.x + i * 20 + 5, on: i === on })
     return out
   })
-  // The bar's own arrows sit at its right edge halfway down, and a tree's pair where the tree puts it
-  const arrowsAt = () => (pair() && lay().arrows) || { x: MAKD_ARROWS.x, y: Math.round(fullH() / 2) - 35 }
+  // The bar's own arrows sit at its right edge halfway down.
+  const arrowsAt = () => ({ x: MAKD_ARROWS.x, y: Math.round(fullH() / 2) - 35 })
   const arrowsOn = () => count() > 1 && focused() && !active()
 
   // Each slide's text fades in afresh and its logo settles. Play and Favorite go away on a list title,
@@ -479,8 +427,6 @@ export default function MakdBar(props) {
       }}
       width={1920}
       height={fullH()}
-      // A tree's height cuts the art off at the bar's bottom edge
-      clipping={fullH() < 1080}
       alpha={props.alpha === undefined ? 1 : props.alpha}
       // A click on the banner opens its title (app/pointer.js). The bar spans the screen under
       // Home's rows, so hovering it doesn't take focus from them.
@@ -490,8 +436,6 @@ export default function MakdBar(props) {
       }}
       onFocusChanged={onFocusChanged}
       onLeft={() => {
-        // A tree without buttons pages the slides as the Moonfin bar does
-        if (!has('buttons')) return onLeft()
         // Over a full screen trailer the first press ends it and brings the bar back.
         if (active()) {
           trailer.dismiss()
@@ -503,10 +447,6 @@ export default function MakdBar(props) {
         return true
       }}
       onRight={() => {
-        if (!has('buttons')) {
-          go(1)
-          return true
-        }
         if (active()) {
           trailer.dismiss()
           return true
@@ -517,7 +457,6 @@ export default function MakdBar(props) {
         return true
       }}
       onEnter={(e) => {
-        if (!has('buttons')) return onEnter(e)
         // A held OK would press the button again on every repeat.
         if ((e && e.repeat) || held) return true
         held = true
@@ -533,7 +472,6 @@ export default function MakdBar(props) {
       }}
       onEnterRelease={() => {
         held = false
-        if (!has('buttons')) return onEnterRelease()
       }}
     >
       <view width={1920} height={1080} transition={FADE} alpha={active() ? 0 : 1}>
@@ -543,7 +481,6 @@ export default function MakdBar(props) {
       </view>
 
       <view transition={FADE} alpha={active() ? 0 : 1}>
-        <TreeCards cards={lay().cards} />
         <view ref={slide}>
           <view ref={logoFade}>
             <view
@@ -573,14 +510,13 @@ export default function MakdBar(props) {
             maxWidth={883.2}
             maxLines={2}
             color="#ffffffff"
-            onEvent={{ loaded: (_, e) => tree() && e && e.dimensions && e.dimensions.h && setTitleBox({ w: e.dimensions.w, h: e.dimensions.h }) }}
           >
             {breakable(title())}
           </text>
           <NewReleaseLabel
             x={lay().label.x}
             y={lay().label.y}
-            kind={has('release') ? rel().kind : ''}
+            kind={rel().kind}
             season={rel().season}
             episode={rel().episode}
             first={rel().first}
@@ -591,7 +527,7 @@ export default function MakdBar(props) {
             onSize={setReleaseH}
           />
           <view>
-            <Show when={cfg().mdb && item().Id && (has('info') || has('ratings'))}>
+            <Show when={cfg().mdb && item().Id}>
               <RatingsRow
                 x={lay().ratingsAt.x}
                 y={lay().ratingsAt.y}
@@ -649,7 +585,6 @@ export default function MakdBar(props) {
           borderRadius={25}
           color="#00000073"
           border={{ width: 1, color: hex('#ffffff59') }}
-          alpha={has('buttons') ? 1 : 0}
           onPointerClick={() => clickBtn('info')}
         >
           <view x={14} y={14} width={22} height={22} src="icons/infoOutline.webp" color="#ffffffff" />
@@ -661,7 +596,7 @@ export default function MakdBar(props) {
           height={50}
           borderRadius={8}
           color="#ffffffff"
-          alpha={external() || !has('buttons') ? 0 : 1}
+          alpha={external() ? 0 : 1}
           onPointerClick={() => clickBtn('play')}
         >
           <view x={12.6} y={14} width={22} height={22} src="icons/play_arrow.webp" color="#000000ff" />
@@ -677,7 +612,7 @@ export default function MakdBar(props) {
           borderRadius={25}
           color="#00000073"
           border={{ width: 1, color: hex(isFav() ? '#ff4d4d99' : '#ffffff59') }}
-          alpha={external() || !has('buttons') ? 0 : 1}
+          alpha={external() ? 0 : 1}
           onPointerClick={() => clickBtn('favorite')}
         >
           <view
@@ -726,9 +661,6 @@ export default function MakdBar(props) {
             />
           )}
         </Index>
-        <Show when={treeBars()}>
-          <TreeDots bars count={count()} cur={cur()} x={lay().dots.x} y={lay().dots.y} scale={1} alpha={lay().spots.dots ? 1 : 0} />
-        </Show>
       </view>
 
       <view transition={FADE} alpha={arrowsOn() ? 1 : 0}>

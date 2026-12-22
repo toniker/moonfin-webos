@@ -15,7 +15,6 @@ import { shuffled as shuffle } from '../../../utils/shuffled.js'
 import { activeSyncProfile } from '../../../state/settingsSync.js'
 import * as settings from '../../../state/settings.js'
 import { resolveOverlayColor } from '../../../theme/overlayColors.js'
-import { mediaBarTree } from '../../../state/themeTrees.js'
 
 const POOL_SIZE = 40
 const FIELDS = 'PrimaryImageAspectRatio,Overview,Genres,ProviderIds,RemoteTrailers,OfficialRating,ChildCount,Taglines,DateCreated,DateLastMediaAdded,PremiereDate'
@@ -46,7 +45,7 @@ export const featuredKey = () => {
     s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
      s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
-    s.mediaBarFollowedFirst === true, mediaBarTree(s), [],
+    s.mediaBarFollowedFirst === true, [],
   ])
 }
 
@@ -344,11 +343,7 @@ export const loadFeaturedItems = async () => {
   const followed = s.mediaBarFollowedFirst === true
   // The server only says how much of a series was watched when asked for its episode count.
   const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
-  // A theme's tree bar falls back to the thumb, so a title with only a thumb can go on it. A look draws
-  // its bar's own art, so it takes the same titles that bar does.
-  const tree = mediaBarTree(s)
-  const thumbs = Boolean(tree && !tree.look)
-  const hasArt = (item) => !!(item.BackdropImageTags && item.BackdropImageTags.length) || (thumbs && !!(item.ImageTags && item.ImageTags.Thumb))
+  const hasArt = (item) => !!(item.BackdropImageTags && item.BackdropImageTags.length)
 
   const isUsable = (item) =>
     item.Type !== 'BoxSet' &&
