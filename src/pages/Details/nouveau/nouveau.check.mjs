@@ -9,7 +9,7 @@ registerHooks({
     return next(spec, ctx)
   },
 })
-const { footerStep, overviewHeight, pageGeometry, pinFor, railShift, shrinkRow } = await import('./geometry.js')
+const { episodeRailPosition, footerStep, overviewHeight, pageGeometry, pinFor, railShift, shrinkRow } = await import('./geometry.js')
 
 // Beside the docked sidebar the content starts 176px in and a rail gets 1688px, and along the top it's 56 and 1808.
 assert.deepEqual(pageGeometry('rail', 'left'), { left: 176, viewport: 1688, heroTop: 56, inset: 56 })
@@ -27,6 +27,13 @@ assert.equal(railShift(0, { x: 0, w: 280 }, 1688, 3000), 0)
 assert.equal(railShift(0, { x: 1560, w: 280 }, 1688, 3000), 1560 + 280 - 1688 + 50)
 assert.equal(railShift(500, { x: 400, w: 280 }, 1688, 3000), 350)
 assert.equal(railShift(0, { x: 2800, w: 200 }, 1688, 3000), 3000 - 1688)
+const episodeCards = [{ x: 0, w: 400 }, { x: 432, w: 400 }, { x: 864, w: 400 }]
+const episodeStart = episodeRailPosition(episodeCards, 2, 32, 56, 1688, 1234)
+assert.equal(episodeStart.shift, 776)
+assert.equal(episodeCards[2].x - episodeStart.shift, 88)
+assert.equal(episodeCards[1].x + episodeCards[1].w - episodeStart.shift, 56)
+assert.equal(episodeStart.total, episodeStart.shift + 1688)
+assert.deepEqual(episodeRailPosition(episodeCards, 0, 32, 56, 1688, 1234), { shift: 0, total: 1234 })
 
 // A badge row past the column squeezes only what can wrap: Continuing and Seerr's pill keep their
 // width and the next episode's badge takes the rest.
@@ -57,10 +64,19 @@ assert.deepEqual(nouveauMetaPieces({ ...movie, order: ['runtimeAndSeasons', 'yea
 assert.deepEqual(nouveauMetaPieces({ ...movie, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2h', 'Ends at 21:34'])
 assert.deepEqual(nouveauMetaPieces({ ...movie, item: { Type: 'Series' }, seasonCount: 2, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2 Seasons'])
 // A season page opens from the seasons, from an episode before they're read, and never on itself.
-const { groupEpisodesBySeason, seasonPageId, showsSeasonTabs } = await import('./nouveauSeasons.js')
+const { adjacentSeason, groupEpisodesBySeason, seasonPageId, showsSeasonTabs } = await import('./nouveauSeasons.js')
 const ep = (season) => ({ ParentIndexNumber: season, SeasonId: `s${season}` })
 const show = { Id: 'show', Type: 'Series' }
 const lists = { seasons: [{ Id: 's1', IndexNumber: 1 }, { Id: 's2', IndexNumber: 2 }], seriesEpisodes: [ep(1), ep(2)] }
+const adjacentGroups = groupEpisodesBySeason([
+  { ParentIndexNumber: 1, IndexNumber: 1 },
+  { ParentIndexNumber: 1, IndexNumber: 2 },
+  { ParentIndexNumber: 3, IndexNumber: 1 },
+])
+assert.deepEqual(adjacentSeason(adjacentGroups, 3, 'left'), { season: 1, episodeIndex: 1 })
+assert.deepEqual(adjacentSeason(adjacentGroups, 1, 'right'), { season: 3, episodeIndex: 0 })
+assert.equal(adjacentSeason(adjacentGroups, 1, 'left'), null)
+assert.equal(adjacentSeason(adjacentGroups, 3, 'right'), null)
 assert.equal(seasonPageId(show, lists, 2), 's2')
 assert.equal(seasonPageId(show, { ...lists, seasons: [] }, 2), 's2')
 assert.equal(seasonPageId(show, lists, 3), null)
@@ -76,3 +92,11 @@ assert.equal(showsSeasonTabs({ Type: 'Season' }, oneSeason), false)
 assert.equal(showsSeasonTabs(show, groupEpisodesBySeason([{ SeasonId: 's0' }])), false)
 assert.equal(showsSeasonTabs(show, groupEpisodesBySeason([])), false)
 console.log('nouveau ok')
+
+const { seriesOverview } = await import('./seriesOverview.js')
+const watchedEpisode = { Id: '1', UserData: { Played: true }, Overview: 'First' }
+const followingEpisode = { Id: '2', Overview: 'Second' }
+assert.equal(seriesOverview([followingEpisode], followingEpisode, 'Series'), 'Series')
+assert.equal(seriesOverview([watchedEpisode, followingEpisode], { Id: '2' }, 'Series'), 'Second')
+assert.equal(seriesOverview([watchedEpisode], null, 'Series'), 'Series')
+assert.equal(seriesOverview([watchedEpisode, { Id: '2' }], null, 'Series'), 'Series')

@@ -15,8 +15,9 @@ export const homeLook = (s) => {
   const platform = getPlatform()
   const tier = getPerfTier()
   const style = s.homeRowsStyle === 'v1' ? 'classic' : s.homeRowsStyle === 'carousel' ? 'carousel' : 'modern'
-  // A modern card's open speeds. The lower tiers open it at once.
-  const openMs = tier === 'high' ? { extraSlow: 450, slow: 300, medium: 180, fast: 90 }[s.modernCardTransitionSpeed] || 0 : 0
+  const openMs = platform === 'webos' || tier === 'high'
+    ? { extraSlow: 450, slow: 300, medium: 180, fast: 100 }[s.modernCardTransitionSpeed] || 0
+    : 0
   return {
     style,
     platform,

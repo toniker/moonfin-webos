@@ -119,14 +119,16 @@ export default function TabBar(props) {
         return true
       }}
     >
-      <view width={barW()} height={63} borderRadius={square() ? 0 : 31.5} color={t().os(0.08)} />
+      <view width={barW()} height={63} borderRadius={square() ? 0 : 31.5} color={props.floating ? '#00000000' : t().os(0.08)} />
       <view width={barW()} height={63} clipping>
         <view x={-scroll()} width={inner()} height={63}>
           <view width={inner()} height={63}>
             <Index each={pills()}>
               {(p, i) => (
                 <view x={p().x} y={4} width={p().w} height={PILL_H} onPointerOver={() => point(i)}>
-                  <view width={p().w} height={PILL_H} borderRadius={square() ? 0 : 27.5} color={p().on ? t().buttonActive || t().accent : '#00000000'} />
+                  <view width={p().w} height={PILL_H} borderRadius={square() ? 0 : 27.5} color={p().on ? props.floating ? '#ffffff38' : t().buttonActive || t().accent : '#00000000'}
+                    border={props.floating && p().on ? { width: 1, color: hex('#ffffff55') } : undefined}
+                  />
                   <text
                     x={25}
                     y={15.7}
@@ -134,7 +136,7 @@ export default function TabBar(props) {
                     fontSize={19}
                     lineHeight={26.6}
                     letterSpacing={themeSpacing()}
-                    color={p().on ? t().onButtonActive || t().onAccent : t().os(0.75)}
+                    color={p().on ? props.floating ? '#ffffffff' : t().onButtonActive || t().onAccent : t().os(0.75)}
                   >
                     {p().label}
                   </text>
@@ -151,7 +153,7 @@ export default function TabBar(props) {
             height={PILL_H}
             borderRadius={square() ? 0 : 27.5}
             color="#00000001"
-            border={{ width: 3, color: hex(t().focus) }}
+            border={{ width: props.floating ? 2 : 3, color: hex(props.floating ? '#ffffffdf' : t().focus) }}
             alpha={focused() ? 1 : 0}
           />
         </view>

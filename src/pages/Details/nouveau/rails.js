@@ -16,6 +16,7 @@ import { buildDiscoveryRails } from './nouveauDiscovery'
 import { chapterDisplayName, collectionSubtitle, extraSubtitle } from './nouveauLabels'
 import { sortLabel } from './nouveauCollectionSort'
 import { buildNouveauChain } from './nouveauFocusChain'
+import { episodeRailPosition } from './geometry.js'
 import {
   RAIL_GAP, TV_RAIL_GAP, collectionCardHeight, collectionCardWidth, discoveryCardWidth, discoveryPosterHeight, episodeCardWidth,
   episodeImageHeight, mediaRailArtworkHeight, mediaRailCardWidth, peopleAvatarSize, peopleCardWidth,
@@ -29,6 +30,14 @@ import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
 // A heading's 33px line, 3px down, then the cards. A focused card's ring stays inside it.
 const TITLE_H = 3 + 33 + ROW_TITLE_GAP
 const LANDSCAPE_DETAILS = 1 + 14 + 20.7 + 16 + 1
+const EPISODE_THUMBNAIL_SCALE = 0.95
+const EPISODE_PREVIOUS_PEEK = 56
+const EPISODE_EYEBROW_Y = 8
+const EPISODE_EYEBROW_H = 22
+const EPISODE_TITLE_Y = EPISODE_EYEBROW_Y + EPISODE_EYEBROW_H + 6
+const EPISODE_TITLE_LINE_H = 20.7 * 1.2
+const EPISODE_OVERVIEW_Y = EPISODE_TITLE_Y + EPISODE_TITLE_LINE_H + 7
+const EPISODE_OVERVIEW_LINE_H = 20.25 * 1.2
 
 // One card's look and size. `w` and `h` are the card's outer box, border included.
 const posterCard = (entry, i, w, artH, image, title, subtitle) => ({
@@ -46,18 +55,32 @@ const stillCard = (key, i, w, artH, image, title, subtitle, placeholder, extra) 
 })
 
 // The summary keeps the two lines it wraps to in its fixed box and clips the rest, with no ellipsis.
-const landscapeCard = (entry, i, w, artH, image, nextUpId, settings) => {
-  const overview = entry.Overview && !hidesMediaDescription(entry, settings) ? wrapLines(entry.Overview.replace(/\s+/g, ' '), 15, 'regular', w - 34, 2).join('\n') : ''
+const landscapeCard = (entry, i, w, image, nextUpId, settings) => {
+  const episode = entry.Type === 'Episode'
+  const artW = episode ? w * EPISODE_THUMBNAIL_SCALE : w
+  const artH = episodeImageHeight(artW)
+  const overviewSize = episode ? 15 * 1.2 : 15
+  const overviewLineHeight = episode ? EPISODE_OVERVIEW_LINE_H : 20.25
+  const overview = entry.Overview && !hidesMediaDescription(entry, settings) ? wrapLines(entry.Overview.replace(/\s+/g, ' '), overviewSize, 'regular', w - 34, 2).join('\n') : ''
   const played = Boolean(entry.UserData && entry.UserData.Played)
   const n = entry.Type === 'Episode' ? episodeNumberText(entry) : ''
   const num = n === '' ? '' : $L('Episode {number}').replace('{number}', n).toUpperCase()
+  const titleSize = episode ? 18 * 1.2 : 18
+  const titleLineHeight = episode ? EPISODE_TITLE_LINE_H : 20.7
+  const titleY = episode ? EPISODE_TITLE_Y : 15
+  const overviewY = episode ? EPISODE_OVERVIEW_Y : 15 + 20.7 + 7
+  const detailsH = episode
+    ? (overview ? overviewY + 2 * overviewLineHeight + 9 : titleY + titleLineHeight + 9)
+    : LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0)
   return {
-    k: `l${i}-${entry.Id}`, idx: i, kind: 'landscape', item: entry, w, artW: w, artH, image: image || '', title: entry.Name || '',
+    k: `l${i}-${entry.Id}`, idx: i, kind: 'landscape', item: entry, episode, w, artW, artH, image: image || '', title: entry.Name || '',
     titleFont: fontFor(entry.Name || '', 'bold'), overview, overviewFont: fontFor(overview), nextUp: Boolean(nextUpId) && entry.Id === nextUpId && !played,
     nextUpLabel: $L('Up Next'), nextUpW: textWidth($L('Up Next'), 13, 'bold') + 20, played,
-    num, numFont: fontFor(num, 'bold'), numW: num ? textWidth(num, 13, 'bold') + num.length * 0.7 + 20 : 0,
-    progress: progressOf(entry), detailsY: artH + 2 + 10, detailsH: LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0),
-    h: artH + 2 + 10 + LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0),
+    num, numFont: fontFor(num, 'bold'), numW: num ? textWidth(num, episode ? 12 : 13, 'bold') + num.length * 0.7 + 20 : 0,
+    numY: episode ? EPISODE_EYEBROW_Y : 0, numH: episode ? EPISODE_EYEBROW_H : 39,
+    titleSize, titleLineHeight, titleY, overviewSize, overviewLineHeight, overviewY,
+    progress: progressOf(entry), detailsY: artH + 2 + 10, detailsH,
+    h: artH + 2 + 10 + detailsH,
   }
 }
 
@@ -105,7 +128,7 @@ const rail = (id, title, cards, gap, extra) => {
   const trackY = title ? TITLE_H : 0
   return {
     k: `rail:${id}`, id, node: `rail:${id}`, title: title || '', titleFont: fontFor(title || '', 'bold'), cards, gap, trackY,
-    trackH: cardH, h: trackY + cardH, total: x - gap + (cards[0].kind === 'landscape' ? 2 : 0), menu: false, nearEnd: '', startIndex: 0, ...extra,
+    trackH: cardH, h: trackY + cardH, total: x - gap + (cards[0].kind === 'landscape' ? 2 : 0), menu: false, nearEnd: '', startIndex: 0, startShift: 0, ...extra,
   }
 }
 
@@ -144,7 +167,6 @@ export const layoutSections = (d, geo, top) => {
   const collectionW = collectionCardWidth(vp)
   const collectionH = collectionCardHeight(collectionW)
   const episodeW = episodeCardWidth(vp)
-  const episodeH = episodeImageHeight(episodeW)
   const stillW = mediaRailCardWidth(vp)
   const stillH = mediaRailArtworkHeight(stillW)
   const personW = peopleCardWidth(vp)
@@ -153,7 +175,7 @@ export const layoutSections = (d, geo, top) => {
   const posters = (list) => list.map((e, i) => posterCard(e, i, posterW, posterH, spotlightItemImageUrl(server, e), e.Name,
     e.Subtitle || (e.ProductionYear ? String(e.ProductionYear) : null)))
   const collectionCards = (list) => list.map((e, i) => posterCard(e, i, collectionW, collectionH, spotlightItemImageUrl(server, e), e.Name, collectionSubtitle(e)))
-  const landscapes = (list) => list.map((e, i) => landscapeCard(e, i, episodeW, episodeH, nouveauCardImageUrl(server, e, { fallbackUrl: d.backdropUrl }), d.nextUpId, s))
+  const landscapes = (list) => list.map((e, i) => landscapeCard(e, i, episodeW, nouveauCardImageUrl(server, e, { fallbackUrl: d.backdropUrl }), d.nextUpId, s))
 
   const out = { sections: [], rails: [], seasonBar: null, playlistHeader: null, footerY: 0 }
   let y = top
@@ -209,7 +231,20 @@ export const layoutSections = (d, geo, top) => {
         out.seasonBar = { y, tabs: d.seasonTabs, active: String(d.activeSeason) }
         y += 63 + ROW_TITLE_GAP
       }
-      add(rail(id, isSeries ? '' : $L('Episodes'), landscapes(d.seasonEpisodes), TV_RAIL_GAP, { menu: true, playsArtwork: true }))
+      const episodes = landscapes(d.seasonEpisodes)
+      const nextUpIndex = episodes.findIndex((card) => card.nextUp)
+      const startIndex = Math.max(0, nextUpIndex)
+      const episodeRail = rail(id, isSeries ? '' : $L('Episodes'), episodes, TV_RAIL_GAP, { menu: true, playsArtwork: true, startIndex })
+      if (episodeRail && startIndex > 0) {
+        const position = episodeRailPosition(episodes, startIndex, TV_RAIL_GAP, EPISODE_PREVIOUS_PEEK, geo.viewport, episodeRail.total)
+        episodeRail.startShift = position.shift
+        episodeRail.total = position.total
+      }
+      add(episodeRail)
+      if (d.detailsHeight) {
+        out.detailsTop = Math.max(1080, y + ROW_GAP)
+        y = out.detailsTop + d.detailsHeight
+      }
     } else if (id === SECTION_DISCOVERY) {
       add(rail(`${id}-similar`, $L('Similar'), posters(discovery.related), RAIL_GAP, { menu: true }))
       add(rail(`${id}-recommendations`, $L('Recommendations'), posters(discovery.recommendations), RAIL_GAP))
@@ -229,7 +264,7 @@ export const layoutSections = (d, geo, top) => {
   out.bottom = y
   out.hasFooter = sections.indexOf(SECTION_DETAILS) >= 0
   out.chain = buildNouveauChain({
-    hasOverview: d.hasOverview, hasSeasonSelector: d.seasonTabs.length > 0,
+    hasOverview: d.hasOverview, hasSeasonSelector: d.seasonTabs.length > 1,
     rails: out.rails.map((r) => r.id), footerRows: out.hasFooter ? 1 : 0,
   })
   return out

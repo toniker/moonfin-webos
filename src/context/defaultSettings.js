@@ -262,7 +262,7 @@ export const defaultSettings = {
 	homeRowImageTypes: {},
 	homeRowsStyle: 'carousel',
 	modernCardsOnMyMediaRow: false,
-	modernCardTransitionSpeed: 'off',
+	modernCardTransitionSpeed: 'fast',
 	detailScreenStyle: 'v9',
 	// The details and person pages, and the media bar, draw by the picked theme's own trees. These stay out
 	// of SYNCABLE_KEYS, since only apps that read trees know what they mean.

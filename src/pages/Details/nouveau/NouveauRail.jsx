@@ -7,7 +7,7 @@ import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 import StatusDot from '../../../ui/components/seerr/StatusDot.jsx'
 import { railShift } from './geometry.js'
 import { pointerFocus } from '../../../app/pointer.js'
-import { rgba, theme } from '../../../ui/theme.js'
+import { rgba, shadowColor, theme } from '../../../ui/theme.js'
 
 // One Nouveau rail: a heading and a track of cards clipped to the page's width, which slides to keep
 // the focused card 50px clear of either edge.
@@ -17,7 +17,7 @@ import { rgba, theme } from '../../../ui/theme.js'
 // rail with a menu calls onRailLong(rail, card). Every move calls onRailFocus(rail, card). Only the
 // cards near the visible track are built. Its node has current(), half() and reset().
 const WINDOW = 600
-const NO_RAIL = { cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0 }
+const NO_RAIL = { cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0, startShift: 0 }
 const GONE = {
   k: '',
   idx: -1,
@@ -40,14 +40,23 @@ const GONE = {
   nextUp: false,
   nextUpW: 0,
   nextUpLabel: '',
+  episode: false,
   played: false,
   num: '',
   numFont: 'roboto',
   numW: 0,
+  numY: 0,
+  numH: 0,
   item: null,
   detailsY: 0,
   detailsH: 0,
+  titleSize: 18,
+  titleLineHeight: 20.7,
+  titleY: 0,
   overview: '',
+  overviewSize: 15,
+  overviewLineHeight: 20.25,
+  overviewY: 0,
   overviewFont: 'roboto',
   avatar: 0,
   avatarX: 0,
@@ -66,6 +75,9 @@ const GONE = {
 }
 const COVER = { resizeMode: { type: 'cover' } }
 const SLIDE = { x: { duration: 200, easing: 'ease-out' } }
+const ART_SCALE = { scale: { duration: 200, easing: 'ease-out' } }
+const DETAIL_Y = { y: { duration: 200, easing: 'ease-out' } }
+const EPISODE_PANEL_SHADOW = { color: shadowColor('#00000059'), x: 0, y: 8, blur: 18, spread: 0 }
 
 export default function NouveauRail(props) {
   const [cur, setCur] = createSignal(0)
@@ -84,7 +96,11 @@ export default function NouveauRail(props) {
   const [half, setHalf] = createSignal('art')
   const wide = () => r().cards.length > 0 && r().cards[0].kind === 'landscape'
   const trackW = () => Math.max(r().total, w())
-  const cardH = () => r().trackH
+  const growth = () => {
+    const c = current()
+    return focused() && half() === 'art' && c?.episode ? (c.artH + 2) * 0.1 : 0
+  }
+  const cardH = () => Math.max(r().trackH, (current()?.h || 0) + growth())
 
   const shown = createMemo(() => {
     const from = shift() - WINDOW
@@ -120,16 +136,28 @@ export default function NouveauRail(props) {
     if (c.idx !== cur()) go(c.idx)
     return true
   }
-  // A rail starts on its start card, scrolled so it sits 50px in.
-  const reset = () => {
+  // Episode rails may supply a lead-in peek; other rails start with their card 50px in.
+  const reset = (index) => {
+    const useRailStart = index == null
+    const start = useRailStart ? r().startIndex || 0 : index
     setHalf('art')
-    setCur(Math.max(0, Math.min(r().startIndex || 0, r().cards.length - 1)))
-    setShift(0)
+    setCur(Math.max(0, Math.min(start, r().cards.length - 1)))
+    setShift(useRailStart ? r().startShift || 0 : 0)
     reveal()
   }
+  let initialized = false
+  let previousStartIndex = null
   createEffect(
     on(r, (rail) => {
       const n = rail.cards.length
+      if (!n) return
+      if (!initialized || (!focused() && previousStartIndex !== rail.startIndex)) {
+        initialized = true
+        previousStartIndex = rail.startIndex
+        reset()
+        return
+      }
+      previousStartIndex = rail.startIndex
       if (cur() >= n) setCur(Math.max(0, n - 1))
     }),
   )
@@ -177,11 +205,12 @@ export default function NouveauRail(props) {
       }}
       onLeft={() => {
         if (cur() > 0) go(cur() - 1)
-        else if (half() === 'art' && props.onRailEdge) props.onRailEdge('left')
+        else if (half() === 'art' && props.onRailEdge) props.onRailEdge('left', r())
         return true
       }}
       onRight={() => {
         if (cur() < r().cards.length - 1) go(cur() + 1)
+        else if (half() === 'art' && props.onRailEdge) props.onRailEdge('right', r())
         return true
       }}
       onEnter={() => {
@@ -211,7 +240,7 @@ export default function NouveauRail(props) {
       <text y={3} fontFamily={r().titleFont} fontSize={30} lineHeight={33} color={theme().accentTitles ? theme().accent : theme().onSurface} textShadow={theme().titleGlow || undefined}>
         {r().title}
       </text>
-      <view y={r().trackY} width={w()} height={r().trackH} clipping>
+      <view y={r().trackY} width={w()} height={cardH()} clipping>
         <view transition={SLIDE} x={-shift()} width={trackW()} height={cardH()}>
           <view width={trackW()} height={cardH()} pointerChildRing onPointerChildClick={(i) => pick(posters, i)}>
             <For each={posters.keys()}>
@@ -301,63 +330,107 @@ export default function NouveauRail(props) {
             <For each={landscapes.keys()}>
               {(k) => {
                 const c = () => landscapes.at(k)
+                const episode = () => c().episode
+                const selected = () => isFocus(c().idx)
+                const artFocus = () => selected() && half() === 'art'
+                const detailsFocus = () => selected() && half() === 'details'
+                const artX = () => episode() ? (c().w - c().artW) / 2 - 1 : 0
+                const detailPush = () => episode() && artFocus() ? (c().artH + 2) * 0.1 : 0
+                const detailsY = () => c().detailsY + detailPush()
                 return (
-                  <view x={c().x} width={c().w} height={c().h}>
-                    <view width={c().w + 2} height={c().artH + 2} borderRadius={16} color="#00000001" border={{ width: 1, color: hex(theme().os(0.08)) }} />
-                    <view x={1} y={1} width={c().artW} height={c().artH} borderRadius={15} color={theme().os(0.04)} />
-                    <text
-                      alpha={c().image ? 0 : 1}
-                      x={1}
-                      y={1 + c().artH / 2 - 9}
-                      fontFamily={c().titleFont}
-                      fontSize={15}
-                      lineHeight={18}
-                      maxWidth={c().artW}
-                      maxLines={1}
-                      textAlign="center"
-                      contain="width"
-                      color={theme().os(0.35)}
+                  <view x={c().x} width={c().w} height={c().h + detailPush()}>
+                    <view
+                      alpha={episode() && selected() ? 1 : 0}
+                      y={detailsY()}
+                      width={c().w}
+                      height={c().detailsH}
+                      borderRadius={16}
+                      color="#00000000"
+                      shadow={EPISODE_PANEL_SHADOW}
+                      transition={DETAIL_Y}
+                    />
+                    <view
+                      alpha={!episode() || selected() ? 1 : 0}
+                      y={detailsY()}
+                      width={c().w}
+                      height={c().detailsH}
+                      borderRadius={16}
+                      color={episode() ? '#ffffff38' : rgba(theme().page, detailsFocus() ? 0.96 : 0.88)}
+                      border={{
+                        width: 1,
+                        color: episode() ? hex('#ffffff55') : hex(theme().os(0.11)),
+                      }}
+                      transition={DETAIL_Y}
+                    />
+                    <view
+                      alpha={episode() && detailsFocus() ? 1 : 0}
+                      y={detailsY()}
+                      width={c().w}
+                      height={c().detailsH}
+                      borderRadius={16}
+                      color="#ffffff0d"
+                      transition={DETAIL_Y}
+                    />
+                    <view
+                      x={artX()}
+                      width={c().artW + 2}
+                      height={c().artH + 2}
+                      pivotX={0.5}
+                      pivotY={0}
+                      transition={ART_SCALE}
+                      scale={episode() && artFocus() ? 1.1 : 1}
                     >
-                      {c().title}
-                    </text>
-                    <view
-                      alpha={c().image ? 1 : 0}
-                      x={1}
-                      y={1}
-                      width={c().artW}
-                      height={c().artH}
-                      borderRadius={15}
-                      src={c().image || undefined}
-                      textureOptions={COVER}
-                    />
-                    <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color={theme().os(0.25)}>
-                      <view width={c().artW * c().progress} height={4} color={t().accent} />
-                    </view>
-                    <view alpha={c().nextUp ? 1 : 0} x={9} y={9} width={c().nextUpW} height={39} borderRadius={19.5} color={t().accent}>
-                      <text x={10} y={4.5} fontFamily={bold()} fontSize={13} lineHeight={33} color="#000000ff">
-                        {c().nextUpLabel}
+                      <view width={c().artW + 2} height={c().artH + 2} borderRadius={16} color="#00000001" border={{ width: 1, color: hex(theme().os(0.08)) }} />
+                      <view x={1} y={1} width={c().artW} height={c().artH} borderRadius={15} color={theme().os(0.04)} />
+                      <text
+                        alpha={c().image ? 0 : 1}
+                        x={1}
+                        y={1 + c().artH / 2 - 9}
+                        fontFamily={c().titleFont}
+                        fontSize={15}
+                        lineHeight={18}
+                        maxWidth={c().artW}
+                        maxLines={1}
+                        textAlign="center"
+                        contain="width"
+                        color={theme().os(0.35)}
+                      >
+                        {c().title}
                       </text>
+                      <view
+                        alpha={c().image ? 1 : 0}
+                        x={1}
+                        y={1}
+                        width={c().artW}
+                        height={c().artH}
+                        borderRadius={15}
+                        src={c().image || undefined}
+                        textureOptions={COVER}
+                      />
+                      <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color={theme().os(0.25)}>
+                        <view width={c().artW * c().progress} height={4} color={t().accent} />
+                      </view>
+                      <view alpha={c().nextUp ? 1 : 0} x={9} y={9} width={c().nextUpW} height={39} borderRadius={19.5} color={t().accent}>
+                        <text x={10} y={4.5} fontFamily={bold()} fontSize={13} lineHeight={33} color="#000000ff">
+                          {c().nextUpLabel}
+                        </text>
+                      </view>
+                      <view alpha={c().played ? 1 : 0} x={1 + c().artW - 9 - 32} y={9} width={32} height={32} borderRadius={16} color={t().badgeWatched || t().accent}>
+                        <view x={6} y={6} width={20} height={20} src="icons/d/watched.webp" color={t().onBadge || '#ffffffff'} />
+                      </view>
+                      <StillLabels
+                        x={1}
+                        y={1}
+                        w={c().artW}
+                        h={c().artH}
+                        item={c().item}
+                        top={c().nextUp ? 36 : 8}
+                        topRight={c().played ? 46 : 8}
+                        bottom={8}
+                      />
                     </view>
-                    <view alpha={c().num ? 1 : 0} x={10} y={c().artH - 9 - 39} width={c().numW} height={39} borderRadius={19.5} color="#0000004d" border={{ width: 1, color: hex(theme().os(0.16)) }}>
-                      <text x={10} y={4.5} fontFamily={c().numFont} fontSize={13} lineHeight={33} letterSpacing={0.7} color={theme().os(0.88)}>
-                        {c().num}
-                      </text>
-                    </view>
-                    <view alpha={c().played ? 1 : 0} x={1 + c().artW - 9 - 32} y={9} width={32} height={32} borderRadius={16} color={t().badgeWatched || t().accent}>
-                      <view x={6} y={6} width={20} height={20} src="icons/d/watched.webp" color={t().onBadge || '#ffffffff'} />
-                    </view>
-                    <StillLabels
-                      x={1}
-                      y={1}
-                      w={c().artW}
-                      h={c().artH}
-                      item={c().item}
-                      top={c().nextUp ? 36 : 8}
-                      topRight={c().played ? 46 : 8}
-                      bottom={c().num ? 56 : 8}
-                    />
                     <view
-                      alpha={isFocus(c().idx) && half() === 'art' ? 1 : 0}
+                      alpha={!episode() && artFocus() ? 1 : 0}
                       width={c().w + 2}
                       height={c().artH + 2}
                       borderRadius={16}
@@ -365,43 +438,53 @@ export default function NouveauRail(props) {
                       border={{ width: 1, color: ring() }}
                     />
                     <view
-                      y={c().detailsY}
-                      width={c().w}
-                      height={c().detailsH}
-                      borderRadius={16}
-                      color={isFocus(c().idx) && half() === 'details' ? rgba(theme().page, 0.96) : rgba(theme().page, 0.88)}
-                      border={{ width: 1, color: hex(theme().os(0.11)) }}
-                    />
-                    <view
-                      alpha={isFocus(c().idx) && half() === 'details' ? 1 : 0}
-                      y={c().detailsY}
+                      alpha={!episode() && detailsFocus() ? 1 : 0}
+                      y={detailsY()}
                       width={c().w}
                       height={c().detailsH}
                       borderRadius={16}
                       color="#00000001"
                       border={{ width: 1, color: ring() }}
+                      transition={DETAIL_Y}
                     />
+                    <view
+                      alpha={episode() && c().num ? 1 : 0}
+                      x={17}
+                      y={detailsY() + c().numY}
+                      width={c().numW}
+                      height={c().numH}
+                      borderRadius={c().numH / 2}
+                      color="#0000004d"
+                      border={{ width: 1, color: hex(theme().os(0.16)) }}
+                      transition={DETAIL_Y}
+                    >
+                      <text x={8} y={2.5} fontFamily={c().numFont} fontSize={12} lineHeight={17} letterSpacing={0.7} color={theme().os(0.88)}>
+                        {c().num}
+                      </text>
+                    </view>
                     <text
                       x={17}
-                      y={c().detailsY + 15 + 1.5}
+                      y={detailsY() + c().titleY + 1.5}
                       fontFamily={c().titleFont}
-                      fontSize={18}
-                      lineHeight={20.7}
+                      fontSize={c().titleSize}
+                      lineHeight={c().titleLineHeight}
                       maxWidth={c().w - 34}
                       maxLines={1}
                       color={theme().onSurface}
+                      transition={DETAIL_Y}
                     >
                       {c().title}
                     </text>
                     <text
                       x={17}
-                      y={c().detailsY + 15 + 20.7 + 7 + 1.5}
+                      y={detailsY() + c().overviewY + 1.5}
                       fontFamily={c().overviewFont}
-                      fontSize={15}
-                      lineHeight={20.25}
+                      fontSize={c().overviewSize}
+                      lineHeight={c().overviewLineHeight}
                       maxWidth={c().w - 34}
                       maxLines={2}
                       color={theme().os(0.62)}
+                      transition={DETAIL_Y}
                     >
                       {c().overview}
                     </text>

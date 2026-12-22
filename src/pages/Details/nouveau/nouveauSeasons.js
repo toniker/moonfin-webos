@@ -39,8 +39,7 @@ export const seasonOptions = (groups, seasons = []) => {
 	}));
 };
 
-// OK on the open tab goes to that season's page, so a show with one season still gets its tab. A
-// season page's own would only lead back to itself.
+// A lone season still gets a heading. Only a choice of seasons needs a focus stop.
 export const showsSeasonTabs = (item, groups) =>
 	groups.size > (item.Type === 'Season' ? 1 : 0) &&
 	[...groups.values()].some((episodes) => episodes.some((e) => e.ParentIndexNumber != null));
@@ -52,6 +51,19 @@ export const effectiveSeason = (numbers = [], selected, nextUpSeason) => {
 	if (numbers.includes(selected)) return selected;
 	if (numbers.includes(nextUpSeason)) return nextUpSeason;
 	return numbers[0];
+};
+
+export const adjacentSeason = (groups, activeSeason, direction) => {
+	const step = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
+	if (!step) return null;
+	const seasons = [...groups.keys()];
+	const index = seasons.indexOf(Number(activeSeason));
+	if (index < 0) return null;
+	const season = seasons[index + step];
+	if (season == null) return null;
+	const episodes = groups.get(season) || [];
+	if (!episodes.length) return null;
+	return { season, episodeIndex: step < 0 ? episodes.length - 1 : 0 };
 };
 
 // The season's id comes from the seasons once they're read, else from one of its episodes. It's

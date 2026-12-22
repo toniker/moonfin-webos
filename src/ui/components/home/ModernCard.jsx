@@ -68,7 +68,7 @@ export default function ModernCard(props) {
   const [closing, setClosing] = createSignal(false)
   // Only an animated look eases its widths and corner badges.
   const glide = createMemo(() => (L().openMs ? { duration: L().openMs, easing: EASE } : undefined))
-  const slide = createMemo(() => (glide() ? { x: glide() } : undefined))
+  const slide = createMemo(() => (glide() ? { x: glide(), width: glide() } : undefined))
   const grows = createMemo(() => (glide() ? { width: glide() } : undefined))
   const morph = createMemo(() => (glide() ? tx({ x: glide(), y: glide(), width: glide(), height: glide(), scale: glide() }) : undefined))
   // An animated card holds its wide art to the left edge, so growing uncovers more to the right.
@@ -124,86 +124,89 @@ export default function ModernCard(props) {
       onPointerClick={props.onPointerClick}
     >
       <view alpha={props.vid ? 0 : 1} transition={tx({ alpha: { duration: L().tier === 'high' ? 300 : 0 } })}>
-        <Show when={c().tile}>
-          <LibraryTile tile={c().tile} name={c().title} font={c().titleFont} w={props.w} h={c().h} radius={radius()} morph={morph()} />
-        </Show>
-        <Show when={(!c().rest || c().fit) && !c().tile}>
-          <view width={props.w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} />
-          <Show when={c().placeholder === 'name'}>
-            <text
-              x={12}
-              y={c().h / 2}
-              mountY={0.5}
-              fontFamily={c().nameFont}
-              fontSize={20}
-              lineHeight={26}
-              letterSpacing={3}
-              maxWidth={props.w - 24}
-              maxLines={4}
-              contain="width"
-              textAlign="center"
-              color={theme().os(0.5)}
-            >
-              {c().name}
-            </text>
+        {/* Keep all artwork inside the moving card, including the first frame of cached art. */}
+        <view width={props.w} height={c().h} clipping transition={tx(grows())}>
+          <Show when={c().tile}>
+            <LibraryTile tile={c().tile} name={c().title} font={c().titleFont} w={props.w} h={c().h} radius={radius()} morph={morph()} />
           </Show>
-          <Show when={c().placeholder === 'person'}>
-            <view x={props.w * 0.31} y={c().h * 0.31} width={props.w * 0.38} height={props.w * 0.38} src="icons/person.webp" color={theme().os(0.38)} />
+          <Show when={(!c().rest || c().fit) && !c().tile}>
+            <view width={props.w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} transition={tx(grows())} />
+            <Show when={c().placeholder === 'name'}>
+              <text
+                x={12}
+                y={c().h / 2}
+                mountY={0.5}
+                fontFamily={c().nameFont}
+                fontSize={20}
+                lineHeight={26}
+                letterSpacing={3}
+                maxWidth={props.w - 24}
+                maxLines={4}
+                contain="width"
+                textAlign="center"
+                color={theme().os(0.5)}
+              >
+                {c().name}
+              </text>
+            </Show>
+            <Show when={c().placeholder === 'person'}>
+              <view x={props.w * 0.31} y={c().h * 0.31} width={props.w * 0.38} height={props.w * 0.38} src="icons/person.webp" color={theme().os(0.38)} />
+            </Show>
           </Show>
-        </Show>
-        {/* The wide art comes in over the poster's place but under it, and the poster fades away once it opens. */}
-        <view>
-          <Show when={wide()}>
+          {/* Mount the image with its source so cached textures also signal readiness. */}
+          <view>
+            <Show when={wide()}>
+              <view
+                width={props.w}
+                height={c().h}
+                src={wide()}
+                textureOptions={wideFit()}
+                borderRadius={radius()}
+                border={border()}
+                transition={tx(grows())}
+                onEvent={{ loaded: () => (setWideIn(true), artIn()), failed: artIn }}
+              />
+            </Show>
+          </view>
+          <Show when={c().band}>
+            <view alpha={props.open && wideIn() ? 0 : 1} transition={tx(glide() ? { alpha: glide() } : undefined)}>
+              <view width={c().w} height={c().h} src={c().band} textureOptions={COVER} color={DIM} borderRadius={radius()} border={border()} />
+              <view y={(c().h - bandH()) / 2} width={c().w} height={bandH()} color="#000000" shadow={BAND_SHADOW} />
+              <view y={(c().h - bandH()) / 2} width={c().w} height={bandH()} src={c().rest} textureOptions={COVER} />
+            </view>
+          </Show>
+          <Show when={c().rest && !c().band}>
             <view
-              width={props.w}
+              width={c().w}
               height={c().h}
-              src={wide()}
-              textureOptions={wideFit()}
+              src={c().rest}
+              textureOptions={c().fit ? CONTAIN : COVER}
               borderRadius={radius()}
               border={border()}
-              transition={tx(grows())}
-              onEvent={{ loaded: () => (setWideIn(true), artIn()), failed: artIn }}
+              alpha={props.open && wideIn() ? 0 : 1}
+              transition={tx(glide() ? { alpha: glide() } : undefined)}
             />
           </Show>
+          <Show when={c().genre}>
+            <view width={props.w} height={c().h} borderRadius={radius()} color="#00000073">
+              <text
+                x={12}
+                y={c().h / 2}
+                mountY={0.5}
+                fontFamily={c().nameFont}
+                fontSize={26}
+                lineHeight={33}
+                letterSpacing={3.9}
+                maxWidth={props.w - 24}
+                contain="width"
+                textAlign="center"
+                color="#ffffffe6"
+              >
+                {c().genre}
+              </text>
+            </view>
+          </Show>
         </view>
-        <Show when={c().band}>
-          <view alpha={props.open && wideIn() ? 0 : 1} transition={tx(glide() ? { alpha: glide() } : undefined)}>
-            <view width={c().w} height={c().h} src={c().band} textureOptions={COVER} color={DIM} borderRadius={radius()} border={border()} />
-            <view y={(c().h - bandH()) / 2} width={c().w} height={bandH()} color="#000000" shadow={BAND_SHADOW} />
-            <view y={(c().h - bandH()) / 2} width={c().w} height={bandH()} src={c().rest} textureOptions={COVER} />
-          </view>
-        </Show>
-        <Show when={c().rest && !c().band}>
-          <view
-            width={c().w}
-            height={c().h}
-            src={c().rest}
-            textureOptions={c().fit ? CONTAIN : COVER}
-            borderRadius={radius()}
-            border={border()}
-            alpha={props.open && wideIn() ? 0 : 1}
-            transition={tx(glide() ? { alpha: glide() } : undefined)}
-          />
-        </Show>
-        <Show when={c().genre}>
-          <view width={props.w} height={c().h} borderRadius={radius()} color="#00000073">
-            <text
-              x={12}
-              y={c().h / 2}
-              mountY={0.5}
-              fontFamily={c().nameFont}
-              fontSize={26}
-              lineHeight={33}
-              letterSpacing={3.9}
-              maxWidth={props.w - 24}
-              contain="width"
-              textAlign="center"
-              color="#ffffffe6"
-            >
-              {c().genre}
-            </text>
-          </view>
-        </Show>
         <Show when={c().progress > 0}>
           <view x={6} y={c().h - 18} width={props.w - 12} height={12} borderRadius={6} color={L().progressBg} transition={tx(grows())}>
             <view width={(props.w - 12) * c().progress} height={12} borderRadius={6} color={L().accent} transition={tx(grows())} />

@@ -72,6 +72,14 @@ export const railShift = (shift, card, view, total) => {
   return Math.max(0, Math.min(Math.max(0, total - view), next))
 }
 
+// Start with the selected episode fully visible and a slice of its predecessor at the left edge.
+export const episodeRailPosition = (cards, index, gap, peek, view, total) => {
+  const card = cards[index]
+  if (!card || index <= 0) return { shift: 0, total }
+  const shift = Math.max(0, card.x - gap - peek)
+  return { shift, total: Math.max(total, shift + view) }
+}
+
 // The footer stop's own arrow key moves: along a row, or to the nearest piece of the row above or below.
 export const footerStep = (focusables, cur, dRow, dCol) => {
   const f = focusables[cur]

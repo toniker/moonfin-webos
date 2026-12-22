@@ -28,18 +28,19 @@ import { hidesMediaDescription } from '../detailsMedia.js'
 import { fetchDetailPlaybackInfo } from '../detailPlaybackInfo.js'
 import { loadMoreCollectionItems } from '../load.js'
 import { seerrPersonCards } from '../seerrPersonCredits.js'
+import { seriesOverview } from './seriesOverview.js'
 import { nouveauMetaPieces } from './nouveauMetaPieces.js'
 import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { splitNouveauActions } from './nouveauActionSplit.js'
 import { buildPersonRails } from './nouveauPersonRails.js'
-import { effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from './nouveauSeasons.js'
+import { adjacentSeason, effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from './nouveauSeasons.js'
 import { HERO, OVERVIEW, SEASONS, clampNouveauNode, nextNouveauNode } from './nouveauFocusChain.js'
 import { HERO_W, layoutHero, skeletonBoxes } from './layout.js'
 import { OVERVIEW_LH, OVERVIEW_W, overviewHeight, pageGeometry, pinFor } from './geometry.js'
 import { layoutSections } from './rails.js'
 import { layoutFooter } from './footer.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
-import { backdropBlur } from '../stage/page.jsx'
+import { backdropBlur, createBlur } from '../stage/page.jsx'
 
 // The Nouveau details style draws everything on one page over the backdrop: the hero column, a band
 // per section and the details footer last. Up and Down walk one chain of stops (nouveauFocusChain),
@@ -95,8 +96,14 @@ const SCRIM = scrimFor((key) => {
     },
   ]
 })
+// Keep the upper and right portions of the series artwork clear.
+const SERIES_SCRIM = scrimFor((rgb) => [
+  { at: [0.12, 0.72], radius: 0.82, rgb, stops: [[0, 0.68], [0.38, 0.48], [0.78, 0.08], [1, 0]] },
+  { to: 'top', rgb, stops: [[0, 0.54], [0.22, 0.14], [0.43, 0]] },
+])
 const NO_CREDITS = { cast: [], crew: [] }
 const NO_DIMS = { w: 0, h: 0 }
+const SECONDARY = 'secondary'
 const FOOTER = 'footer:0'
 const NO_OV = {
   show: false,
@@ -114,7 +121,7 @@ const NO_OV = {
 }
 const NO_SEASON = { x: 0, y: 0, tabs: [], active: '' }
 const NO_PLH = { show: false, x: 0, y: 0, title: '', label: '', labelFont: 'roboto', labelX: 0, labelW: 0 }
-const NO_RAIL = { k: '', y: 0, cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0 }
+const NO_RAIL = { k: '', y: 0, cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0, startShift: 0 }
 const NO_PIECE = {
   k: '',
   i: -1,
@@ -135,6 +142,9 @@ const NO_PIECE = {
   ring: '#00000000',
 }
 const SCROLL = { y: { duration: 300, easing: 'ease-out' } }
+const LOGO_MOTION = { duration: 250, easing: 'ease-in-out' }
+const LOGO_TRANSITION = { alpha: LOGO_MOTION, y: LOGO_MOTION }
+const HEADER_SPACE = 140
 const COVER = { resizeMode: { type: 'cover' } }
 const OV_EDGE = hex('#ffffff14')
 // Draw's layers have no size of their own and take their parent's when they're made, so the
@@ -143,7 +153,8 @@ const FAR = 100000
 
 // One worded button leads (Resume where there's somewhere to resume from, else Play), then
 // circles, with Restart joining them after a resume. Past three circles only two stay out and the
-// rest go behind More Actions, unless Action Buttons on Screen says otherwise. A person's Display
+// rest go behind More Actions, unless Action Buttons on Screen says otherwise. A series keeps its
+// lead, Mark as Watched and More Actions on one row, with the rest below it. A person's Display
 // sits beside the heart, outside the arranged set, and the catalog's own Display stays too.
 const nouveauButtons = (p) => {
   const s = p.settings
@@ -164,10 +175,13 @@ const nouveauButtons = (p) => {
   if (showsResume) lead = { id: 'resume', icon: 'play', label: $L('Resume'), detail: p.resumeTimeText, primary: true, long }
   else if (showsPlay) lead = { id: 'play', icon: isBook ? 'book' : 'play', label: isBook ? $L('Read') : $L('Play'), primary: true, long }
   const restart = showsResume && showsPlay ? [{ id: 'restart', icon: 'restart', label: $L('Restart'), long }] : []
-  const split = splitNouveauActions(restart.concat(rest), s.detailButtonsMaxVisible != null ? s.detailButtonsMaxVisible : 0)
-  const buttons = (lead ? [lead] : []).concat(split.inline)
-  if (split.overflow.length) buttons.push({ id: 'more', icon: 'moreHoriz', label: $L('More Actions') })
-  return { buttons, overflow: split.overflow }
+  const seriesIntro = t === 'Series' && !p.seerrOnly
+  const watched = rest.find((b) => b.id === 'watched')
+  const extras = seriesIntro ? rest.filter((b) => b !== watched) : rest
+  const split = splitNouveauActions(restart.concat(extras), s.detailButtonsMaxVisible != null ? s.detailButtonsMaxVisible : 0)
+  const more = split.overflow.length ? [{ id: 'more', icon: 'moreHoriz', label: $L('More Actions') }] : []
+  if (seriesIntro) return { buttons: [lead, watched].filter(Boolean).concat(more), secondary: split.inline, overflow: split.overflow }
+  return { buttons: (lead ? [lead] : []).concat(split.inline, more), overflow: split.overflow }
 }
 
 // What a Nouveau button asks the page to run: Restart plays from the start, and the person's own
@@ -223,6 +237,7 @@ const footPiece = (f, i, tok) => {
 export default function Nouveau(props) {
   const p = props.page
   const [backdrop, setBackdrop] = createSignal('')
+  const blurredSeries = createBlur()
   const [wash, setWash] = createSignal('#00000000')
   const [scrim, setScrim] = createSignal('')
   const [hero, setHero] = createSignal(emptyList())
@@ -241,6 +256,11 @@ export default function Nouveau(props) {
   const [contentH, setContentH] = createSignal(1080)
   const [scroll, setScroll] = createSignal(0)
   const [zone, setZone] = createSignal(HERO)
+  const [secondary, setSecondary] = createSignal({ buttons: [], y: 0 })
+  const seriesLogo = createMemo(() => secondary().details && hero().imgs.find((img) => img.k === 'logo'))
+  const showLogo = createMemo(() => Boolean(seriesLogo() && scroll() > 0 && (zone() === SEASONS || zone() === 'rail:episodes')))
+  const logoWidth = () => seriesLogo()?.w || 0
+  const logoHeight = () => seriesLogo()?.h || 0
   const [tokens, setTokens] = createSignal(null)
   const [has, setHas] = createSignal(false)
   const [jump, setJump] = createSignal(false)
@@ -250,11 +270,12 @@ export default function Nouveau(props) {
   const t = () => tokens() || { focus: '#00a4dcff', accent: '#0a84ffff', buttonFocused: '#fffffff2', onButtonFocused: '#0a0a12ff' }
 
   let root = null
+  let secondaryRef = null
   let actionsRef = null
   let seasonsRef = null
   const railRefs = {}
   // The last bag and the page's own state that lives outside the signals.
-  const m = { gen: 0, bag: null, footFocusables: [], chain: [HERO] }
+  const m = { gen: 0, bag: null, footFocusables: [], chain: [HERO], episodeGroups: new Map() }
   // Only the page itself holds focus for the overview, the footer and a held row.
   const self = () => activeElement() === root
   const ovFocused = createMemo(() => zone() === OVERVIEW && self())
@@ -313,6 +334,8 @@ export default function Nouveau(props) {
     const isPerson = ty === 'Person'
     const isSeason = ty === 'Season'
     const isSeries = ty === 'Series'
+    const row = nouveauButtons(d.actionInput)
+    const seriesIntro = Boolean(row.secondary)
     const geo = pageGeometry('rail', 'left')
     m.geo = geo
     setTokens(tok)
@@ -325,12 +348,14 @@ export default function Nouveau(props) {
     // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
     const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(d.server, it)[0] || null
     setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? d.backdropUrl || backdropUrl : '')
+    blurredSeries.show(seriesIntro ? untrack(backdrop) : '', Math.max(20, blur))
     const th = theme()
-    setWash(th.scrimA(factor * (isPerson ? 0.4 : 0.8)))
-    setScrim(scrimSrc(SCRIM(`${th.scrimRgb}|${th.pageRgb}`), 0.3 + 0.7 * factor))
+    setWash(th.scrimA(factor * (seriesIntro ? 0.08 : isPerson ? 0.4 : 0.8)))
+    setScrim(seriesIntro ? scrimSrc(SERIES_SCRIM(th.scrimRgb), 1) : scrimSrc(SCRIM(`${th.scrimRgb}|${th.pageRgb}`), 0.3 + 0.7 * factor))
 
     // A series shows its episodes a season at a time.
     const groups = groupEpisodesBySeason(isSeries ? L.seriesEpisodes : L.episodes)
+    m.episodeGroups = groups
     const numbers = []
     groups.forEach((_, n) => numbers.push(n))
     // The Next Up switch is Classic's and Modern's, so this reads the list it leaves alone.
@@ -344,8 +369,9 @@ export default function Nouveau(props) {
     detailMetaLine({ item: it, order: s.detailMetadataOrderTv, hidden: s.hiddenDetailMetadataTv, genres: it.Genres || [], upcoming: d.upcoming, seerr: d.seerr && d.seerr.statusPills }).forEach((pc) => (shown[pc.id] = pc))
     const genreLine = shown.genres ? shown.genres.text : ''
     const status = shown.status ? shown.status.pill : null
-    const showsOverview = Boolean(it.Overview) && !hidesMediaDescription(it, s) && (!isPerson || d.showsSection('biography'))
-    const prose = showsOverview ? d.overviewText : ''
+    const summary = seriesIntro ? seriesOverview(L.seriesEpisodes, nextUp, d.overviewText) : d.overviewText
+    const showsOverview = Boolean(summary) && !hidesMediaDescription(it, s) && (!isPerson || d.showsSection('biography'))
+    const prose = showsOverview ? summary : ''
     const box = prose ? overviewBox(prose, 18, OVERVIEW_W, 3, m.expanded) : null
     const focusedOv = untrack(ovFocused)
     // Details probes the logo's size. A logo that fails to load leaves its box empty.
@@ -355,6 +381,7 @@ export default function Nouveau(props) {
       {
         left: geo.left,
         top: geo.heroTop,
+        seriesIntro,
         genreLine,
         reserveGenres: !genreLine && (ty === 'Episode' || isSeason),
         logo,
@@ -409,7 +436,6 @@ export default function Nouveau(props) {
       })
     } else setOv(NO_OV)
 
-    const row = nouveauButtons(d.actionInput)
     m.overflow = row.overflow
     setAct({ buttons: row.buttons, x: geo.left, y: laid.actionsY, held: !d.settled })
 
@@ -446,11 +472,13 @@ export default function Nouveau(props) {
         seasonEpisodes: groups.get(activeSeason) || [],
         seerrSeasons: d.seerrSeasons || [],
         hasOverview: showsOverview,
+        detailsHeight: laid.detailsHeight,
         bookSeriesItem: d.bookSeriesItem || null,
       },
       geo,
       laid.bottom,
     )
+    setSecondary({ buttons: row.secondary || [], y: (sec.detailsTop || 0) + (laid.secondaryY || 0), details: laid.details, top: sec.detailsTop })
     m.sec = sec
     setSeason(sec.seasonBar ? { x: geo.left, y: sec.seasonBar.y, tabs: sec.seasonBar.tabs, active: sec.seasonBar.active } : NO_SEASON)
     if (sec.playlistHeader) {
@@ -520,6 +548,7 @@ export default function Nouveau(props) {
     m.contentH = (sec.hasFooter ? sec.footerY + footH : sec.bottom) + 80
     setContentH(Math.max(1080, m.contentH))
     m.chain = sec.chain
+    if (row.secondary?.length) m.chain.splice(Math.max(m.chain.indexOf(HERO), m.chain.indexOf(SEASONS), m.chain.indexOf('rail:episodes')) + 1, 0, SECONDARY)
     const moved = anchor && anchors().find((a) => a.id === anchor.id)
     if (moved && moved.y !== anchor.y) jumpTo(Math.max(0, Math.min(maxScroll(), untrack(scroll) + moved.y - anchor.y)))
 
@@ -545,8 +574,9 @@ export default function Nouveau(props) {
   }
   const focusable = (node) => {
     if (node === OVERVIEW) return untrack(ov).show && untrack(ov).canToggle
+    if (node === SECONDARY) return untrack(secondary).buttons.length > 0 && !untrack(act).held
     if (node === HERO) return untrack(act).buttons.length > 0 && !untrack(act).held
-    if (node === SEASONS) return untrack(season).tabs.length > 0
+    if (node === SEASONS) return untrack(season).tabs.length > 1
     if (node === FOOTER) return m.footFocusables.length > 0 || Boolean(m.footBox)
     return railOf(node) != null
   }
@@ -562,6 +592,8 @@ export default function Nouveau(props) {
       if (root) root.setFocus()
     } else if (node === HERO) {
       if (actionsRef) actionsRef.setFocus()
+    } else if (node === SECONDARY) {
+      if (secondaryRef) secondaryRef.setFocus()
     } else if (node === SEASONS) {
       // The bar puts itself on the open season as it takes focus.
       if (seasonsRef) seasonsRef.setFocus()
@@ -570,7 +602,7 @@ export default function Nouveau(props) {
       const c = r && railRefs[r.k]
       if (c) c.setFocus()
     }
-    if (near) reveal(focusBox(node))
+    if (near && node !== SECONDARY && node !== HERO && node !== SEASONS && node !== 'rail:episodes') reveal(focusBox(node))
     else pin()
   }
   const maxScroll = () => Math.max(0, (m.contentH || 1080) - 1080)
@@ -582,6 +614,7 @@ export default function Nouveau(props) {
     if (!geo || !m.sec) return
     const max = maxScroll()
     if (z === OVERVIEW || z === HERO) setScroll(0)
+    else if (z === SECONDARY) setScroll(Math.min(max, m.sec.detailsTop - geo.inset))
     else if (z === SEASONS) {
       const y = untrack(season).y
       setScroll(pinFor({ sectionTop: y, y, h: 63 }, geo.inset, max))
@@ -603,6 +636,7 @@ export default function Nouveau(props) {
   // Each stop as one box for spatial moves: the action row, the overview, the season selector, each
   // rail (entered where focus last left it) and the footer's focused piece.
   const boxOf = (node) => {
+    if (node === SECONDARY) return { sid: node, x: untrack(act).x, y: untrack(secondary).y, w: HERO_W, h: 75 }
     if (node === HERO) return { sid: node, x: untrack(act).x, y: untrack(act).y, w: HERO_W, h: 75 }
     if (node === OVERVIEW) return { sid: node, x: untrack(ov).x, y: untrack(ov).y, w: OVERVIEW_W, h: untrack(ov).h }
     if (node === SEASONS) return { sid: node, x: untrack(season).x, y: untrack(season).y, w: seasonsRef ? seasonsRef.width : 0, h: 63 }
@@ -659,7 +693,14 @@ export default function Nouveau(props) {
     }
   }
 
-  const onEdge = (dir) => {
+  const onEdge = (dir, rail) => {
+    if (rail && rail.k === 'rail:episodes' && untrack(season).tabs.length) {
+      const next = adjacentSeason(m.episodeGroups, untrack(season).active, dir)
+      if (next) {
+        switchSeason(String(next.season), next.episodeIndex)
+        return
+      }
+    }
     if (dir === 'left') focusNav()
   }
   const onAction = (id) => {
@@ -667,14 +708,14 @@ export default function Nouveau(props) {
     p.runAction(actionOf(id))
   }
 
-  // The season selector switches only on Enter.
-  const onTabEnter = (id) => {
-    if (id === untrack(season).active) return p.openSeason(Number(id))
+  // Focus also fires when returning from the rail. Keep its position on the same season.
+  const switchSeason = (id, episodeIndex) => {
+    if (id === untrack(season).active && episodeIndex == null) return
     m.picked = Number(id)
     layout()
     const r = railOf('rail:episodes')
     const c = r && railRefs[r.k]
-    if (c) c.reset()
+    if (c) c.reset(episodeIndex)
   }
 
   const onRailFocus = (rail, card) => {
@@ -742,7 +783,7 @@ export default function Nouveau(props) {
       // The part the Magic Remote's cursor focuses becomes the focused node (app/pointer.js).
       onPointerFocus={(n) => {
         for (let p = n; p; p = p.parent) {
-          let to = p === actionsRef ? HERO : p === seasonsRef ? SEASONS : ''
+          let to = p === actionsRef ? HERO : p === secondaryRef ? SECONDARY : p === seasonsRef ? SEASONS : ''
           if (!to) to = Object.keys(railRefs).find((k) => railRefs[k] === p) || ''
           if (!to) continue
           if (untrack(zone) !== to || activeElement() === root) focusNode(to)
@@ -809,84 +850,135 @@ export default function Nouveau(props) {
       }}
     >
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={COVER} />
+      <view
+        transition={{ alpha: LOGO_MOTION }}
+        alpha={scroll() > 0 && blurredSeries.backdrop() ? 1 : 0}
+        x={-1920 * 0.03}
+        y={-1080 * 0.03}
+        width={1920 * 1.06}
+        height={1080 * 1.06}
+        src={blurredSeries.backdrop() || undefined}
+        textureOptions={COVER}
+      />
       <view width={1920} height={1080} color={wash()} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
 
-      <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={contentH()}>
-        <Draw list={hero()} />
+      <view alpha={secondary().details && scroll() > 0 ? 0.55 : 0} width={1920} height={1080} color="#000000ff" />
+      <view
+        transition={LOGO_TRANSITION}
+        alpha={showLogo() && !props.held ? 1 : 0}
+        x={(1920 - logoWidth()) / 2}
+        y={92 - logoHeight() / 2 + (showLogo() ? 0 : 38)}
+        width={logoWidth()}
+        height={logoHeight()}
+        src={seriesLogo()?.src || undefined}
+      />
+      <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll() + (showLogo() ? HEADER_SPACE : 0)} alpha={props.held ? 0 : 1} width={1920} height={contentH()}>
 
-        <view alpha={ov().show ? 1 : 0} x={ov().x} y={ov().y} width={590} height={ov().h}>
-          <view
-            alpha={ov().canToggle ? 1 : 0}
-            width={590}
-            height={ov().h}
-            borderRadius={t().isPixel ? 0 : 17}
-            color={ovFocused() ? '#ffffff0a' : '#ffffff05'}
-          />
-          <view
-            alpha={ov().canToggle && !ovFocused() ? 1 : 0}
-            width={590}
-            height={ov().h}
-            borderRadius={t().isPixel ? 0 : 17}
-            color="#00000001"
-            border={{ width: 1, color: OV_EDGE }}
-          />
-          <view
-            alpha={ovFocused() ? 1 : 0}
-            width={590}
-            height={ov().h}
-            borderRadius={t().isPixel ? 0 : 17}
-            color="#00000001"
-            border={{ width: 1, color: hex(t().focus) }}
-          />
-          <view width={590} height={ov().h} clipping={ov().canToggle}>
-            <view x={ov().canToggle ? (ovFocused() ? 17 : 18) : 0} y={(ov().canToggle ? (ovFocused() ? 17 : 18) : 0) - ovScroll()} width={590} height={ov().moreY + 36}>
-              <text
-                y={1.5}
-                fontFamily={ov().font}
-                fontSize={18}
-                lineHeight={24.48}
-                maxWidth={ov().textW}
-                maxLines={ov().maxlines}
-                color={ov().ink || '#e6e6e6de'}
-              >
-                {ov().text}
-              </text>
-              <text
-                alpha={ov().canToggle ? 1 : 0}
-                y={ov().moreY + 1.5}
-                fontFamily={semi()}
-                fontSize={17}
-                lineHeight={33}
-                color={t().accent}
-              >
-                {ov().more}
-              </text>
-            </view>
-          </view>
+        <view y={secondary().top || 0} width={1920} height={1080}>
+          <Draw list={secondary().details || emptyList()} />
         </view>
 
+        <view y={showLogo() ? -HEADER_SPACE : 0} width={1920} height={1080} transition={SCROLL}>
+          <Draw list={hero()} />
+          <view alpha={ov().show ? 1 : 0} x={ov().x} y={ov().y} width={590} height={ov().h}>
+            <view
+              alpha={ov().canToggle ? 1 : 0}
+              width={590}
+              height={ov().h}
+              borderRadius={t().isPixel ? 0 : 17}
+              color={ovFocused() ? '#ffffff0a' : '#ffffff05'}
+            />
+            <view
+              alpha={ov().canToggle && !ovFocused() ? 1 : 0}
+              width={590}
+              height={ov().h}
+              borderRadius={t().isPixel ? 0 : 17}
+              color="#00000001"
+              border={{ width: 1, color: OV_EDGE }}
+            />
+            <view
+              alpha={ovFocused() ? 1 : 0}
+              width={590}
+              height={ov().h}
+              borderRadius={t().isPixel ? 0 : 17}
+              color="#00000001"
+              border={{ width: 1, color: hex(t().focus) }}
+            />
+            <view width={590} height={ov().h} clipping={ov().canToggle}>
+              <view x={ov().canToggle ? (ovFocused() ? 17 : 18) : 0} y={(ov().canToggle ? (ovFocused() ? 17 : 18) : 0) - ovScroll()} width={590} height={ov().moreY + 36}>
+                <text
+                  y={1.5}
+                  fontFamily={ov().font}
+                  fontSize={18}
+                  lineHeight={24.48}
+                  maxWidth={ov().textW}
+                  maxLines={ov().maxlines}
+                  color={ov().ink || '#e6e6e6de'}
+                >
+                  {ov().text}
+                </text>
+                <text
+                  alpha={ov().canToggle ? 1 : 0}
+                  y={ov().moreY + 1.5}
+                  fontFamily={semi()}
+                  fontSize={17}
+                  lineHeight={33}
+                  color={t().accent}
+                >
+                  {ov().more}
+                </text>
+              </view>
+            </view>
+          </view>
+
+          <ActionButtons
+            ref={(n) => (actionsRef = n)}
+            x={act().x}
+            y={act().y}
+            w={680}
+            buttons={act().buttons}
+            held={act().held}
+            tokens={tokens()}
+            onAction={onAction}
+            onActionLong={(id) => p.onActionLong(id)}
+            onActionsEdge={onEdge}
+          />
+        </view>
         <ActionButtons
-          ref={(n) => (actionsRef = n)}
+          ref={(n) => (secondaryRef = n)}
           x={act().x}
-          y={act().y}
+          y={secondary().y}
           w={680}
-          buttons={act().buttons}
+          buttons={secondary().buttons}
           held={act().held}
           tokens={tokens()}
           onAction={onAction}
           onActionLong={(id) => p.onActionLong(id)}
           onActionsEdge={onEdge}
         />
+        <text
+          alpha={season().tabs.length === 1 ? 1 : 0}
+          x={season().x}
+          y={season().y + 15}
+          fontFamily={uiFont('bold')}
+          fontSize={26}
+          lineHeight={33}
+          color="#ffffffff"
+        >
+          {season().tabs.length === 1 ? season().tabs[0].label : ''}
+        </text>
         <TabBar
+          floating
           ref={(n) => (seasonsRef = n)}
           x={season().x}
           y={season().y}
-          tabs={season().tabs}
+          tabs={season().tabs.length > 1 ? season().tabs : NO_SEASON.tabs}
           active={season().active}
           maxW={viewport()}
           tokens={tokens()}
-          onTabEnter={onTabEnter}
+          onTabFocus={switchSeason}
+          onTabEnter={(id) => id === untrack(season).active ? p.openSeason(Number(id)) : switchSeason(id)}
           onTabsEdge={(dir) => dir === 'right' && spot('right')}
         />
 

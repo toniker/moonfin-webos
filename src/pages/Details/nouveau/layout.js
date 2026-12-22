@@ -50,7 +50,7 @@ export const layoutHero = (d, t) => {
   const ink = (a, white) => (t && t.os ? t.os(a) : white)
   const x0 = d.left
   let y = d.top
-  if (d.genreLine) {
+  if (d.genreLine && !d.seriesIntro) {
     text(o, 'genres', x0, y, d.genreLine, 14.5, 'bold', ink(0.64, '#ffffffa3'), { lh: 14.5, ls: 1.7, maxw: HERO_W, ellipsis: true })
     y += 14.5 + 17
   } else if (d.reserveGenres) y += 31.5
@@ -90,6 +90,34 @@ export const layoutHero = (d, t) => {
     y += 6
     text(o, 'origTitle', x0, y, origSub, 20, 'medium', ink(0.72, '#ffffffb8'), { lh: 26, maxw: HERO_W, ellipsis: true })
     y += 26
+  }
+
+  let overview = null
+  const placeOverview = () => {
+    if (!d.overview) return
+    y += 22
+    overview = { x: x0, y, box: d.overview.box }
+    y += overviewHeight(d.overview.box, d.overview.expanded, d.overview.focused)
+  }
+  let introActionsY
+  let intro
+  if (d.seriesIntro) {
+    if (d.genreLine) {
+      y += 28
+      text(o, 'genres', x0, y, d.genreLine, 18, 'bold', ink(0.8, '#ffffffcc'), { ls: 1.7, maxw: HERO_W, ellipsis: true })
+      y += 20
+    }
+    placeOverview()
+    // Anchor the button row above the season tabs regardless of synopsis length.
+    introActionsY = 790
+    const shift = introActionsY - (y + 36)
+    intro = out()
+    for (const key of Object.keys(o)) {
+      intro[key] = o[key].splice(0)
+      for (const part of intro[key]) part.y += shift
+    }
+    if (overview) overview.y += shift
+    y = 0
   }
 
   // The series status, the next episode's date and Seerr's pills, 9px apart, at Nouveau's own 1x.
@@ -160,13 +188,12 @@ export const layoutHero = (d, t) => {
     y += taglineBlock(d.tagline, 19, 27, HERO_W).draw(o, x0, y, ink(0.82, '#ffffffd1'))
   }
 
-  let overview = null
-  if (d.overview) {
-    y += 22
-    overview = { x: x0, y, box: d.overview.box }
-    y += overviewHeight(d.overview.box, d.overview.expanded, d.overview.focused)
-  }
+  if (!d.seriesIntro) placeOverview()
   const actionsY = y + 36
+  if (intro) return {
+    ...finish(intro), overview, actionsY: introActionsY, bottom: introActionsY + 75,
+    details: finish(o), secondaryY: actionsY, detailsHeight: actionsY + 75,
+  }
   return { ...finish(o), overview, actionsY, bottom: actionsY + 75 }
 }
 
