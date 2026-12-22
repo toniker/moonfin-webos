@@ -56,13 +56,14 @@ The release in `out/Moonfin_webOS_v*.ipk` uses `org.moonfin.webos` and includes 
 
 ### TV validation
 
-The TV test requires SSH key access as root on port 22, the TV's developer installer and the webOS debugging endpoint on port 9998. Install FFmpeg with libx264 on the development machine. Replace `TV_IP` with the C5's address.
+The TV test requires SSH key access as root on port 22, the TV's developer installer and the webOS debugging endpoint on port 9998. Install FFmpeg with libx264 on the development machine. Set `TV_IP` in the ignored `.env.local` at the repository root. An exported variable takes precedence, and an explicit host argument overrides both.
 
 ```sh
-npm run test:tv -- TV_IP latest
+npm run test:tv       # install, launch, render and decode a silent local clip
+npm run test:tv:full  # also play a movie from the signed-in Jellyfin account
 ```
 
-This builds and installs or replaces **Moonfin SolidTV** (`org.moonfin.solidtv`), brings it to the foreground and leaves it installed. It keeps release storage separate and omits the release Luna service. The command records the system, IPK size, loaded entry, canvas, focus, texture use, browser APIs, native font loading and playback of a generated silent H.264 clip in `out/probe/latest.json`. A failed assertion exits nonzero. The clip runs in a video element. Authenticated streaming, HDR output and receiver passthrough require separate testing.
+This builds and installs or replaces **Moonfin SolidTV** (`org.moonfin.solidtv`), brings it to the foreground and leaves it installed. It keeps release storage separate and omits the release Luna service. The command records the system, IPK size, loaded entry, canvas, focus, texture use, browser APIs, native font loading and playback of a generated silent H.264 clip in `out/probe/latest.json`. A failed assertion exits nonzero. The clip runs in a video element. The full run requires a saved Jellyfin login in SolidTV. It opens the player directly with a movie near 6 Mbps up to 1080p, longer than 30 minutes and without a resume point. It mutes the video, checks for a playing event, video dimensions, current frame data and three seconds of progress. It also requires 20 non-dropped frames when counters work (the native player can report zero throughout playback). It then verifies playback stops and focus returns to the previous route. This can change watch history. The full report includes a `stream` section. Neither test verifies picture quality, panel HDR output, audio sync or receiver passthrough.
 
 To inspect an already running build without installing anything, use `tools/tv-probe.sh root@TV_IP` and `node tools/browser-probe.js TV_IP org.moonfin.solidtv`. Both print JSON. The browser probe defaults to the release app when the ID is omitted.
 

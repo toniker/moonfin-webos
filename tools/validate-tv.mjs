@@ -1,10 +1,11 @@
 // Run from the repo root. Only installs the side-by-side test ID.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const [host, label = 'latest'] = process.argv.slice(2)
+if (existsSync('.env.local')) process.loadEnvFile('.env.local')
+const [host = process.env.TV_IP, label = 'latest'] = process.argv.slice(2)
 assert(/^[\w.-]+$/.test(host || '') && /^[\w-]+$/.test(label), 'Expected TV host and optional report name')
 const run = (cmd, args, opts) => execFileSync(cmd, args, { timeout: 90000, encoding: 'utf8', ...opts })
 const dir = 'out/probe'
@@ -103,3 +104,10 @@ assert(report.media['video/mp4; codecs="avc1.640028"'].mse)
 assert.deepEqual([report.runtime.width, report.runtime.height], [1920, 1080])
 assert.equal(report.runtime.bitmap, true)
 assert.equal(report.runtime.decode, 'playing')
+
+if (process.env.MOONFIN_STREAM_CHECK === '1') {
+  console.log('Checking Jellyfin playback and return to the focused page')
+  data.stream = JSON.parse(run(process.execPath, ['tools/profile-tv.mjs', host, 'smoke']))
+  writeFileSync(dir + '/' + label + '.json', JSON.stringify(data, null, 2) + '\n')
+  console.log(data.stream)
+}

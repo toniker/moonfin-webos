@@ -11,6 +11,7 @@
     "icons": "node scripts/icons.mjs",
     "check": "node scripts/checks.mjs",
     "dev": "vite",
+    "test:tv:full": "MOONFIN_STREAM_CHECK=1 npm run test:tv",
     "test:tv": "MOONFIN_FLAVOR=test MOONFIN_TV_CHECK=1 npm run package:webos && node tools/validate-tv.mjs"
   },
   "dependencies": {

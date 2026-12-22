@@ -9,11 +9,16 @@ from shared code.
 
 ## Validate changes
 
-- Run `npm run check` after code changes and `npm run build:webos` for bundle
-  changes. Desktop results do not establish TV playback or performance.
-- Follow [TV validation](README.md#tv-validation) on the owner's available
-  TV. Use the local `TV_IP`. `npm run test:tv -- "$TV_IP" next` installs or
-  replaces Moonfin SolidTV (`org.moonfin.solidtv`) and brings it forward.
+- After every change, run `npm run check` and `npm run test:tv:full` before
+  handing back the work. For bundle changes also run `npm run build:webos`.
+  Report failures or unavailable TV checks explicitly. Desktop results do
+  not establish TV playback or performance.
+- Follow [TV validation](README.md#tv-validation). The full suite reads
+  `TV_IP` from `.env.local`, builds and installs Moonfin SolidTV
+  (`org.moonfin.solidtv`), launches it and checks rendering, focus, silent
+  H.264 playback, Jellyfin streaming and focus restoration. The owner
+  authorizes this playback and any resulting watch history changes.
+  Use `npm run test:tv` for quick intermediate checks. It skips Jellyfin.
   Leave production (`org.moonfin.webos`) and its storage untouched. Always
   pass the test app ID to `tools/browser-probe.js`; it defaults to production.
 - The smoke test uses a silent H.264 clip. For authenticated profiling, confirm

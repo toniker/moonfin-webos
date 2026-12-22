@@ -1,5 +1,7 @@
 # LG C5 handover
 
+On 22 December 2026, `npm run test:tv:full` passed on the C5 with the signed-in SolidTV app. It installed and launched the test build, checked the focused 1920×1080 canvas and silent clip, then played a 1920×1080 Jellyfin file stream for 3.01 seconds of measured progress and returned to the previous route with focus. The native player reported zero total frames even during a separate 28.9-second playback sample. A null frame count means the test verified playback through events, readiness and clock progress. It cannot confirm visible picture quality or audio output. See [TV validation](README.md#tv-validation) for setup.
+
 On 22 December 2026, the feature cleanup on top of `b2266a2f` passed all 222 checks with `npm run check`, the webOS build and the silent H.264 smoke test with `npm run test:tv -- "$TV_IP" next`. Moonfin SolidTV (`org.moonfin.solidtv`) was left signed in, focused and idle on Home on the C5 running webOS 26 and Chromium 132. The production app (`org.moonfin.webos`) was unchanged.
 
 The cleanup removed feature IDs 25, 26, 33, 34, 44, 60, 113, 114 and 139. The Jellyfin playback measurements below are from `c2c1805d`. HDR, seeking, track switching and subtitles have not been retested on the cleanup build.

@@ -8,9 +8,9 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const [host, mode] = process.argv.slice(2)
 if (
   !/^[a-zA-Z0-9.-]+$/.test(host || '') ||
-  !['dv', 'ac3', 'detail', 'detail-ac3', 'hdr', 'hdr-stages', 'light', 'browse', 'extended', 'reload', 'launch'].includes(mode)
+  !['smoke', 'dv', 'ac3', 'detail', 'detail-ac3', 'hdr', 'hdr-stages', 'light', 'browse', 'extended', 'reload', 'launch'].includes(mode)
 )
-  throw Error('Usage: node tools/profile-tv.mjs TV_IP dv|ac3|detail|detail-ac3|hdr|hdr-stages|light|browse|extended|reload|launch')
+  throw Error('Usage: node tools/profile-tv.mjs TV_IP smoke|dv|ac3|detail|detail-ac3|hdr|hdr-stages|light|browse|extended|reload|launch')
 const base = new URL('http://' + host + ':9998')
 const ssh = [
   '-o',
@@ -77,7 +77,7 @@ async function playback(mode) {
   const result = await api.getItems({
     Recursive: true,
     IncludeItemTypes: 'Movie',
-    MinWidth: 3000,
+    ...(mode === 'smoke' ? { MaxWidth: 1920, IsResumable: false } : { MinWidth: 3000 }),
     Fields: 'MediaStreams,MediaSources',
     Limit: 100,
   })
@@ -88,9 +88,12 @@ async function playback(mode) {
     })
     .filter(
       ({ v, mbps }) =>
-        mbps > 0 && v?.Width >= 3000 && (mode.startsWith('hdr') ? v.VideoRangeType === 'HDR10' : v.VideoRangeType?.startsWith('DOVI')),
+        mbps > 0 &&
+        (mode === 'smoke'
+          ? v?.Width > 0 && v.Width <= 1920
+          : v?.Width >= 3000 && (mode.startsWith('hdr') ? v.VideoRangeType === 'HDR10' : v.VideoRangeType?.startsWith('DOVI'))),
     )
-  const score = (x) => (mode === 'light' ? Math.abs(x.mbps - 18) : -x.mbps)
+  const score = (x) => (mode === 'smoke' ? Math.abs(x.mbps - 6) : mode === 'light' ? Math.abs(x.mbps - 18) : -x.mbps)
   const pick = options.sort((a, b) => score(a) - score(b))[0]
   if (!pick) return { error: 'No eligible movie' }
   const { i, v, mbps } = pick
@@ -312,6 +315,20 @@ async function playback(mode) {
       output.audioTrackCount = video.audioTracks?.length
       output.transport = video.currentSrc.startsWith('blob:') ? 'blob' : /\.m3u8/i.test(video.currentSrc) ? 'HLS' : 'file stream'
       output.textures = Math.round(app.renderer.stage.txMemManager.memUsed)
+      if (mode === 'smoke') {
+        const first = output.samples[0]
+        const seconds = t - first[1]
+        const frames = q?.totalVideoFrames - first[3] - (q?.droppedVideoFrames - first[4])
+        // The C5 native player can report zero total frames throughout playback.
+        const counters = q?.totalVideoFrames > 0
+        const playing = output.events.some(([type]) => type === 'playing')
+        if (playing && seconds >= 3 && elapsed() - first[0] >= 3000 && video.readyState >= 2 &&
+            !video.error && (!counters || frames >= 20)) {
+          return { seconds: +seconds.toFixed(2), frames: counters ? frames : null, size: output.size, transport: output.transport }
+        }
+        if (elapsed() > 30000) break
+        continue
+      }
       if (output.session?.videoDirect == null && elapsed() - playingAt > 3500 && elapsed() - lastSessionCheck > 5000) {
         lastSessionCheck = elapsed()
         const sessions = await api.getOwnSessions().catch(() => [])
@@ -357,6 +374,7 @@ async function playback(mode) {
         firstSegmentToPlayingMs: ready == null || playingAt == null ? null : playingAt - ready,
       }
     }
+    if (mode === 'smoke') return { error: 'Playback failed (last sample, first frame time, recent events) ' + JSON.stringify([output.samples.at(-1),firstFrame,output.events.slice(-3)]) }
     return output
   } finally {
     if (request) api.getPlaybackInfo = request
@@ -383,6 +401,21 @@ async function profile() {
     }))
   )
     throw Error('Expected idle Jellyfin session in foreground')
+  if (mode === 'smoke') {
+    const focused = () => {
+      const a = window.__moonfin
+      return !document.hidden && a.getStore().authenticated && a.activeElement() && a.getActivePage() &&
+        ![...document.querySelectorAll('video')].some((v) => !v.paused) && a.router.currentRoute?.pattern
+    }
+    const route = await evaluate(focused)
+    if (!route) throw Error('Expected a focused page before playback')
+    const result = await evaluate(playback, mode)
+    for (let n = 0; n < 40; n++) {
+      await sleep(250)
+      if ((await evaluate(focused)) === route) return { ...result, returned: true }
+    }
+    throw Error('Player did not stop and restore focus')
+  }
   if (mode === 'browse' || mode === 'extended') {
     const initial = await evaluate(() => {
       const a = window.__moonfin
@@ -561,9 +594,12 @@ async function profile() {
 try {
   const result = await profile()
   if (result.error) throw Error(result.error)
-  mkdirSync('out/profile', { recursive: true })
-  writeFileSync('out/profile/' + mode + '.json', JSON.stringify(result, null, 2) + '\n')
-  console.log(result.samples ? { ...result, samples: result.samples.length } : result)
+  if (mode === 'smoke') console.log(JSON.stringify(result))
+  else {
+    mkdirSync('out/profile', { recursive: true })
+    writeFileSync('out/profile/' + mode + '.json', JSON.stringify(result, null, 2) + '\n')
+    console.log(result.samples ? { ...result, samples: result.samples.length } : result)
+  }
 } finally {
   ws.close()
 }
