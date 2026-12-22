@@ -24,11 +24,9 @@ import { router } from '../../app/router.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import * as connectionPool from '../../services/connectionPool.js'
-import { getActiveParentalFilter, withoutBlockedItems } from '../../services/parentalControls.js'
 import { getMovie, getTv, getWatchlist } from '../../services/seerrApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import mapBounded from '../../utils/mapBounded.js'
-import { withoutBlockedOrUnrated } from '../../utils/parentalFilter.js'
 import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { hydrateWatchlistItems } from '../../utils/seerrHydration.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
@@ -87,11 +85,9 @@ const readSiloWatchlist = async () => {
   return items
 }
 const unreadRequests = (body) => Math.max(0, ((body && body.totalResults) || 0) - ((body && body.results && body.results.length) || 0))
-// Silo's watchlist lists each title's age rating, so its cards go through the parental filter right
-// away, and one with no rating stays out while any rating is blocked.
-const requestCardsOf = (items) => withoutBlockedOrUnrated(items.map((item) => (
+const requestCardsOf = (items) => items.map((item) => (
   item.contentRating ? { ...normalizeMediaItem(item), OfficialRating: item.contentRating } : normalizeMediaItem(item)
-)), getActiveParentalFilter())
+))
 
 // Multi server mode sorts the pooled favorites itself.
 const clientSideSort = (arr, key) => {
@@ -216,7 +212,7 @@ export default function Favorites(props) {
       await Promise.all(FAVORITE_TABS.map((tab) => favoritesPage(tab.types, 0, FAVORITE_TAB_PAGE_SIZE, FAVORITE_TAB_FIELDS).then((r) => {
         if (gen !== my.gen) return
         const fetched = (r && r.Items) || []
-        my.byKey[tab.key] = withoutBlockedItems(fetched)
+        my.byKey[tab.key] = fetched
         my.fetched[tab.key] = fetched.length
         my.counts[tab.key] = (r && r.TotalRecordCount) || fetched.length
       }).catch((err) => {
@@ -258,7 +254,7 @@ export default function Favorites(props) {
     if (my.wl !== state0) return
     const state = { page: (first && first.page) || 0, totalPages: (first && first.totalPages) || 0, loading: false, ready: requestsReady }
     my.wl = state
-    const cards = watchlistCards(withoutBlockedItems(library), requestCards)
+    const cards = watchlistCards(library, requestCards)
     my.byKey[WATCHLIST_TAB.key] = cards
     my.counts[WATCHLIST_TAB.key] = cards.length + unreadRequests(first)
     if (!st.loading) {
@@ -297,7 +293,7 @@ export default function Favorites(props) {
     const details = await (raw.mediaType === 'tv' ? getTv(raw.mediaId) : getMovie(raw.mediaId)).catch(() => null)
     if (!details || my.wl !== state) return
     const filled = withRequestDetail(card, details, normalizeMediaItem({ ...details, mediaType: raw.mediaType }))
-    const blocked = withoutBlockedItems([filled]).length === 0
+    const blocked = false
     my.byKey[WATCHLIST_TAB.key] = swapRequestCard(my.byKey[WATCHLIST_TAB.key], filled, blocked)
     if (st.tabKey === WATCHLIST_TAB.key) show()
     else if (blocked) tabsChanged()
@@ -315,7 +311,7 @@ export default function Favorites(props) {
       const fetched = (r && r.Items) || []
       if (!fetched.length) return
       my.fetched[key] = (my.fetched[key] || 0) + fetched.length
-      my.byKey[key] = (my.byKey[key] || []).concat(withoutBlockedItems(fetched))
+      my.byKey[key] = (my.byKey[key] || []).concat(fetched)
       show()
     } catch (e) {
       console.error(`Failed to load more ${key} favorites:`, e)
@@ -341,7 +337,7 @@ export default function Favorites(props) {
         if (gen !== my.gen) return
         const fetched = (r && r.Items) || []
         my.listFetched = start + fetched.length
-        my.items = (start ? my.items : []).concat(withoutBlockedItems(fetched))
+        my.items = (start ? my.items : []).concat(fetched)
         my.total = (r && r.TotalRecordCount) || 0
       }
     } catch (e) {

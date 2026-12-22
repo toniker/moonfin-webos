@@ -24,7 +24,7 @@ assert.equal(localToProfile({ detailScreenStyle: 'v10' }, ['detailScreenStyle'])
 assert.equal(profileToLocal({ detailScreenStyle: 'marquee' }).detailScreenStyle, 'v10', 'and comes back as v10')
 
 const kids = resolveFromEnvelope({ global: { kidsModeShowIds: ['a'] } }, { kidsModeShowIds: ['b'], kidsModeMovieIds: ['m'] }, 'tv')
-assert.deepEqual([kids.kidsModeShowIds, kids.kidsModeMovieIds, kids.kidsModeGameIds], [['a'], ['m'], []], 'a per-user pick beats the admin default, and a missing list clears')
+assert.equal(kids.kidsModeShowIds, undefined)
 assert.equal(localToProfile({ kidsModeShowIds: ['a'], kidsModeGrownUps: [{ userId: 'u', title: 'Mom' }] }).kidsModeShowIds, undefined, 'the picks are never pushed')
 assert.equal(profileToLocal({ minimalistEpisodeDetails: true }).minimalistEpisodeDetails, true, 'Minimalist Episode Details comes in from the profile')
 assert.equal(localToProfile({ minimalistEpisodeDetails: true }).minimalistEpisodeDetails, true, 'and goes out to it')

@@ -7,13 +7,11 @@ import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
-import { navClock, friendsTicker, navUser } from './navKit.js'
+import { navClock, navUser } from './navKit.js'
 import { textShadowCopies } from './textShadow.js'
 import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
 import SidebarRow from './SidebarRow.jsx'
-import SidebarMusicCard, { sidebarMusicHeight, CARD_KEYS } from '../music/SidebarMusicCard.jsx'
-import * as audioPlayer from '../../../state/audioPlayer.js'
 
 // The classic sidebar: a 78px rail of icons down the left edge that opens to 280px with labels
 // while it holds focus. Music playing behind the screens adds its card under Settings, one more stop
@@ -45,20 +43,17 @@ export default function Sidebar(props) {
   const store = getStore()
   // The store and router in the shape openEntry and navBack take.
   const nav = { $store: store, $router: router }
-  const friendsTick = friendsTicker()
   const [cur, setCur] = createSignal(1)
   const [open, setOpen] = createSignal(false)
   const [libsOpen, setLibsOpen] = createSignal(false)
   const [scroll, setScroll] = createSignal(0)
-  const [mcur, setMcur] = createSignal(0)
-  const musicOn = () => audioPlayer.audio.active
   const rowNodes = {}
   let userNode
   const slideMs = highMs(250)
   const turnMs = highMs(200)
 
   const t = createMemo(() => theme())
-  const vis = createMemo(() => navVisibility(store, friendsTick()))
+  const vis = createMemo(() => navVisibility(store))
   const entries = createMemo(() => navEntries(vis(), { side: true }))
   // What each row opens, in row order.
   const rowEntries = createMemo(() => {
@@ -114,7 +109,7 @@ export default function Sidebar(props) {
         })
       }
     })
-    const top = navTop(y + (musicOn() ? sidebarMusicHeight(open()) : 0))
+    const top = navTop(y)
     out.forEach((r, i) => {
       r.y += top
       r.i = i + 1
@@ -135,15 +130,8 @@ export default function Sidebar(props) {
   const contentH = () => {
     const list = rows()
     const last = list[list.length - 1]
-    return last ? last.y + last.h + (last.kind === 'item' ? 3 : 0) + (musicOn() ? sidebarMusicHeight(open()) : 0) - (list[0].y - 3) : 0
+    return last ? last.y + last.h + (last.kind === 'item' ? 3 : 0) - (list[0].y - 3) : 0
   }
-  const musicY = () => {
-    const list = rows()
-    const last = list[list.length - 1]
-    return last ? last.y + last.h + (last.kind === 'item' ? 3 : 0) : 0
-  }
-  const onMusic = () => musicOn() && cur() === rows().length + 1
-  const musicFocus = () => (open() && onMusic() ? mcur() : -1)
   const maxScroll = () => Math.max(0, contentH() + NAV_PAD * 2 - navClipH())
   const railW = () => (open() ? SIDEBAR_OPEN_W : SIDEBAR_W)
   const itemW = () => railW() - NAV_PAD * 2
@@ -168,16 +156,15 @@ export default function Sidebar(props) {
 
   // The rail scrolls between the user button and the clock.
   const keepInView = () => {
-    const r = onMusic() ? { y: musicY(), h: sidebarMusicHeight(true) } : rows()[cur() - 1]
+    const r = rows()[cur() - 1]
     if (!r) return setScroll(0)
     const bottom = 1080 - (vis().showClock ? FOOTER_H : 0)
     setScroll(focusScroll(r.y - USER_H, r.h, scroll(), bottom - USER_H, maxScroll()))
   }
   const move = (d) => {
     const next = cur() + d
-    if (next < 0 || next > rows().length + (musicOn() ? 1 : 0)) return true
+    if (next < 0 || next > rows().length) return true
     setCur(next)
-    setMcur(0)
     keepInView()
     return true
   }
@@ -211,12 +198,6 @@ export default function Sidebar(props) {
     }
   }
   const enter = () => {
-    if (onMusic()) {
-      const key = CARD_KEYS[mcur()]
-      if (key === 'open') router.to('/nowplaying')
-      else audioPlayer[key]()
-      return true
-    }
     if (cur() === 0) {
       openEntry(nav, { action: 'account' })
       return true
@@ -244,23 +225,16 @@ export default function Sidebar(props) {
       focusTarget={() => (cur() === 0 ? userNode : rowNodes[(rows()[cur() - 1] || {}).key])}
       onFocusChanged={onFocusChanged}
       onUp={() => {
-        if (!onMusic() || mcur() === 0) return move(-1)
-        setMcur(0)
-        return true
+        return move(-1)
       }}
       onDown={() => {
-        if (!onMusic()) return move(1)
-        if (mcur() === 0) setMcur(2)
-        return true
+        return move(1)
       }}
       onLeft={() => {
-        if (onMusic() && mcur() > 1) setMcur(mcur() - 1)
         return true
       }}
       onRight={() => {
-        // The card walks its own buttons and lets Right through to the page once it runs out.
-        if (onMusic() && mcur() >= 1 && mcur() < CARD_KEYS.length - 1) setMcur(mcur() + 1)
-        else focusActivePage()
+        focusActivePage()
         return true
       }}
       onEnter={enter}
@@ -391,9 +365,6 @@ export default function Sidebar(props) {
               )}
             </For>
             <view>
-              <Show when={musicOn()}>
-                <SidebarMusicCard x={10} y={musicY()} open={open()} w={itemW()} focus={musicFocus()} />
-              </Show>
             </view>
           </view>
         </view>

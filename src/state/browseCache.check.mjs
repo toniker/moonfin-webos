@@ -97,7 +97,7 @@ const rows = [{ id: 'resume', readHead: () => {}, hasMore: true, items: [{ Id: '
 saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }], { serverUrl: 'http://s', userId: 'u' })
 memoryCache.featuredConfigKey = 'later'
 await timers.shift()()
-const saved = store.browse_cache_v7
+const saved = store.browse_cache_v8
 assert.equal(saved.featuredConfigKey, 'bar-key')
 assert.equal(saved.rowConfigKey, 'merged-recent')
 assert.equal(saved.recentAt, 1234)
@@ -134,7 +134,7 @@ assert.ok(hiddenOne.startsWith('per-library:hidden-'))
 assert.notEqual(hiddenOne, rowConfigKey({ hiddenContinueWatchingItems: '{"a":"2026-01-01T00:00:00.000Z","b":"2026-01-02T00:00:00.000Z"}' }))
 assert.notEqual(hiddenOne, rowConfigKey({ hiddenNextUpSeries: '{"a":"2026-01-01T00:00:00.000Z"}' }))
 assert.equal(rowConfigKey({ hiddenContinueWatchingItems: { a: '2026-01-01T00:00:00.000Z' } }), hiddenOne)
-assert.equal(featuredConfigKey({ featuredItemCount: 20 }), JSON.stringify([false, false, 'random', 'default', null, 20, null, null, null, false, [], [], [], [], false, false, null]))
+assert.equal(featuredConfigKey({ featuredItemCount: 20 }), JSON.stringify([false, false, 'random', 'default', null, 20, null, null, null, false, [], [], [], [], false, null]))
 assert.notEqual(featuredConfigKey({ mediaBarSortOrder: 'dateAddedDesc' }), featuredConfigKey({}))
 assert.notEqual(featuredConfigKey({ mediaBarFollowedFirst: true }), featuredConfigKey({}))
 assert.notEqual(featuredConfigKey({ syncProfile: 'global' }), featuredConfigKey({ syncProfile: 'tv' }))

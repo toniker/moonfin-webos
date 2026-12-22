@@ -11,7 +11,6 @@ import { loadStrings } from '../../services/i18n.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { api, getApiKey, getAuthHeader, getServerType, getServerUrl, getUserId } from '../../services/jellyfinApi.js'
 import { findPlexMoonbase, plexMoonbaseBase } from '../../services/plexMoonbase.js'
-import { watchParty } from '../../services/siloWatchParty.js'
 import { fetchWithTimeout } from '../../utils/fetchTimeout.js'
 import { getDeviceCapabilities, getDeviceProfile, clearCapabilitiesCache } from '../../services/deviceProfile.js'
 import { NOTIFICATION_PREF_DEFAULTS, loadNotificationPrefs, setNotificationPref, subscribeNotificationPrefs } from '../../services/notificationPrefs.js'
@@ -117,9 +116,6 @@ const blank = () => ({
   notificationPrefs: NOTIFICATION_PREF_DEFAULTS,
   notificationUnread: 0,
   notificationTest: '',
-  achievements: { available: false, socialAvailable: false },
-  romm: null,
-  watchParties: { moonbase: false, needsMoonbase: false, turnedOff: false },
   ratingsResetArmed: false,
 })
 
@@ -219,22 +215,6 @@ export const loadCtx = (page) => {
       done()
     })
     .catch(() => {})
-  // What hosts parties here, which picks the Watch Parties rows.
-  // Emby and Plex have no SyncPlay to fall back on, so they say what's missing or that it's off.
-  const partyBackend = watchParty.backend()
-  if (partyBackend) {
-    Promise.all([watchParty.available(), watchParty.config()])
-      .then(([available, config]) => {
-        const onMoonbase = partyBackend === 'moonbase'
-        data.watchParties = {
-          moonbase: onMoonbase && !!available,
-          needsMoonbase: onMoonbase && !config && getServerType() !== 'jellyfin',
-          turnedOff: onMoonbase && !!config && config.enabled === false,
-        }
-        done()
-      })
-      .catch(() => {})
-  }
   LOADERS.forEach((load) => {
     try {
       load(page, data, done)
@@ -258,8 +238,6 @@ export const buildCtx = (page, s, version) => {
     settings: s,
     capabilities: data.caps,
     seerr,
-    achievements: data.achievements,
-    romm: data.romm,
     seerrLabel,
     isSeerr: seerr.isEnabled,
     hasLiveTv: data.hasLiveTv,
@@ -279,7 +257,6 @@ export const buildCtx = (page, s, version) => {
     ratingsResetArmed: data.ratingsResetArmed,
     signInPin: signInPinFor(s, getUserId()),
     calendarLibraries: data.calendarLibraries,
-    watchParties: data.watchParties,
     notificationPrefs: data.notificationPrefs,
     notificationUnread: data.notificationUnread,
     notificationTest: data.notificationTest,
@@ -326,10 +303,8 @@ const makeActions = (page, data) => {
       push({ view: 'pinCode', purpose: isSignInPinEnabled(signInPinFor(s(), getUserId())) ? 'disable' : 'enable', returnFocusTo: 'setting-pinCodeProtection' }),
     changeSignInPin: () => push({ view: 'pinCode', purpose: 'change', returnFocusTo: 'setting-pinCode' }),
     removeSignInPin: () => push({ view: 'pinCode', purpose: 'remove', returnFocusTo: 'setting-removePin' }),
-    openKidsMode: () => push({ view: 'kidsModeSet', returnFocusTo: 'setting-kidsMode' }),
     openLibraries: () => push({ view: 'libraries', returnFocusTo: 'setting-hideLibraries' }),
     openLibraryOrder: () => push({ view: 'libraryOrder', returnFocusTo: 'setting-libraryOrder' }),
-    openParentalControls: () => push({ view: 'blockedRatings', returnFocusTo: 'setting-parentalControls' }),
     openImdbLists: () => push({ view: 'imdbLists', returnFocusTo: 'setting-imdbLists' }),
     openSeasonalRow: () => push({ view: 'seasonalRow', returnFocusTo: 'setting-seasonalRow' }),
     openExternalTmdbLists: () => push({ view: 'externalTmdbLists', returnFocusTo: 'setting-externalTmdbLists' }),
@@ -517,12 +492,9 @@ const makeActions = (page, data) => {
       beginRerun()
       page.$router.to('/setup')
     },
-    // Seven presses of the Version row open After Hours.
-    pressVersion: () => import('../AfterHours/trigger.js').then((m) => m.pressVersion()),
     // The Device Probe is a page the Xbox build puts beside the app (xbox/probe.mjs). It's only
     // offered to a signed in user, since its report goes to the server.
     openDeviceProbe: isXbox() && getServerUrl() && getApiKey() ? () => import('../../utils/deviceProbe.js').then((m) => m.openDeviceProbe()) : null,
-    openWatchParties: () => page.$router.to('/party'),
     // The language reaches the server on a debounce, so the reload waits for it.
     changeLanguage: async (locale) => {
       await saveToStorage('settings', settings.all())

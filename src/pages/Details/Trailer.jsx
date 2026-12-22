@@ -3,7 +3,6 @@ import { createSignal, onCleanup, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
 import { fontFor, uiFont } from '../../ui/text.js'
 import * as engine from '../../state/videoEngine.js'
-import { stop as stopAudio } from '../../state/audioPlayer.js'
 import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { router } from '../../app/router.js'
@@ -115,7 +114,6 @@ export default function Trailer(props) {
   }
   onMount(async () => {
     store.navVisible = false
-    stopAudio()
     claimSharedVideo('trailer', detach)
     const [sources] = await Promise.all([import('../../ui/components/home/trailerSources.js'), engine.stop().catch(() => {})])
     if (gone) return

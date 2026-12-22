@@ -2,7 +2,6 @@
 // of rows those settings sort and the Display switch over each.
 import $L from '../../services/i18n.js'
 import { FAVORITE_ROW_IDS } from '../../utils/homeRowGates.js'
-import { isKidsMode, kidsModeRows } from '../../utils/kidsMode.js'
 import { isPickedRow } from '../../utils/pickedRows.js'
 import {
   AUDIO_ROW_OPTION_KEYS,
@@ -24,8 +23,7 @@ export const GROUPS = {
 
 export const groupOf = (key) => Object.keys(GROUPS).find((id) => GROUPS[id].keys.indexOf(key) >= 0) || null
 
-// Home's rows in Home's order, without the ones Kids Mode keeps off.
-const homeRowsOf = (settings) => kidsModeRows([...(settings.homeRows || [])].sort((a, b) => a.order - b.order), isKidsMode(settings))
+const homeRowsOf = (settings) => [...(settings.homeRows || [])].sort((a, b) => a.order - b.order)
 
 // A single collection added as its own row in Rows, which the Collections sort settings sort too.
 const isPickedCollection = (row) => row.enabled && isPickedRow(row) && row.source === 'collections'
@@ -33,7 +31,6 @@ const isPickedCollection = (row) => row.enabled && isPickedRow(row) && row.sourc
 // Why none of [group]'s rows can be on Home, or null when one can.
 export const offReason = (group, settings, hasMultipleServers) => {
   if (settings.unifiedLibraryMode && hasMultipleServers) return 'unified'
-  if (isKidsMode(settings)) return 'kids'
   const rows = homeRowsOf(settings)
   if (rows.some((row) => row.enabled && GROUPS[group].rowIds.indexOf(row.id) >= 0)) return null
   if (group === 'collections' && rows.some(isPickedCollection)) return null
@@ -47,8 +44,6 @@ export const rowOptionsBlockedReason = (key, settings, hasMultipleServers) => {
   switch (offReason(group, settings, hasMultipleServers)) {
     case 'unified':
       return $L('Multi-Server Libraries keeps this off Home')
-    case 'kids':
-      return $L('Kids Mode keeps this off Home')
     case 'rows':
       return settings[GROUPS[group].display]
         ? $L('Turn on a row in Rows, under {disabled}').replace('{disabled}', $L('Disabled'))

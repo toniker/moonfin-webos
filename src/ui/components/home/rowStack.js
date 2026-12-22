@@ -12,7 +12,6 @@ import { mediaPreviewMode } from '../../../utils/mediaPreviewMode.js'
 import { api, getServerUrl } from '../../../services/jellyfinApi.js'
 import { mediaPreviewAllowedOnDevice } from '../../../services/mediaPreviewSource.js'
 import { getDeviceCapabilities } from '../../../services/deviceProfile.js'
-import * as gamesApi from '../../../services/gamesApi.js'
 import * as cache from '../../../state/browseCache.js'
 import * as settings from '../../../state/settings.js'
 import { holdScreensaver } from '../../../state/shell/idle.js'
@@ -23,7 +22,6 @@ import { getPlatform, isLegacyTizen } from '../../../platform.js'
 export const backdropFor = (it) => {
   if (!it || settings.all().showHomeBackdrop === false) return ''
   if (it._externalBackdropUrl) return it._externalBackdropUrl
-  if (it.isGame) return gamesApi.gameThumbUrl(it._library && it._library.Id, it.id, 'snap') || ''
   const target = it.Type === 'Genre' && it._representative ? it._representative : it
   const id = getBackdropId(target)
   return id ? getImageUrl(target._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80, tag: getBackdropTag(target) }) : ''

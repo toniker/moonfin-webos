@@ -67,7 +67,6 @@ const expected = {
   sidebarStyle: 'mosaic',
   detailScreenStyle: 'v6',
   libraryStyle: 'docked',
-  bookLibraryStyle: 'readingRoom',
   calendarStyle: 'countdown',
   featuredBarStyle: 'makd',
   backdropBlurDetail: 25,
@@ -76,7 +75,7 @@ const expected = {
   homeRowsPosterSize: 'xlarge',
 }
 assert.deepEqual(layout.themeLayoutChanges(maximal.layout, defaultSettings), expected)
-const LOCAL_KEYS = Object.keys(expected).concat('homeRowsStyle', 'musicLibraryStyle', 'homeBackdropStyle', 'showHomeBackdrop', 'detailsBackdropEnabled')
+const LOCAL_KEYS = Object.keys(expected).concat('homeRowsStyle', 'homeBackdropStyle', 'showHomeBackdrop', 'detailsBackdropEnabled')
 const layoutOf = (s) => Object.fromEntries(LOCAL_KEYS.map((k) => [k, s[k]]))
 assert.deepEqual(layout.themeLayoutChanges({ tv: { someFutureSetting: 'x', bottomNavbarStyle: 'dock', foo: 1 } }, defaultSettings), null)
 assert.deepEqual(layout.themeLayoutChanges({ global: { mediaBarRowPeek: true } }, defaultSettings), { mediaBarRowPeek: true })
@@ -145,7 +144,6 @@ assert.deepEqual(globalThis.__server.pushes[0], {
     detailExpandedTabs: false,
     posterSize: 'extraLarge',
     libraryStyle: 'docked',
-    bookLibraryStyle: 'readingRoom',
   },
 })
 

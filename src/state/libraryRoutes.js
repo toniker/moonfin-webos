@@ -1,5 +1,4 @@
-import { isGameLibrary, resolveGameLibraryId } from '../utils/gameLibrary.js'
-import { gamePath } from '../pages/Games/gameModels.js'
+import {videoResults} from '../services/videoResults.js'
 
 const SERVER_KEYS = ['_serverId', '_serverName', '_serverUrl', '_serverUserId', '_serverAccessToken', '_serverType']
 
@@ -40,20 +39,10 @@ export const findLibrary = (libraries, id, opened) => {
   return (libraries || []).find((l) => l.Id === id && (!serverId || l._serverId === serverId)) || null
 }
 
-// Where a library opens, by its collection type. A game library is whichever the Moonfin plugin
-// lists, and opens under the plugin's own id for it.
 export const routeForLibrary = (lib) => {
-  if (lib && isGameLibrary(lib.Id, lib.CollectionType, lib.Name)) return `/games/${encodeURIComponent(resolveGameLibraryId(lib))}`
   switch (lib && lib.CollectionType) {
-    case 'music':
-      return `/music/${lib.Id}`
     case 'livetv':
       return '/livetv'
-    case 'photos':
-    case 'homevideos':
-      return `/photos/${lib.Id}`
-    case 'books':
-      return `/books/${lib.Id}`
     default:
       return `/library/${lib.Id}`
   }
@@ -61,15 +50,8 @@ export const routeForLibrary = (lib) => {
 
 // Where a card opens, by item type. Returns [path, data].
 export const routeForItem = (item) => {
-  if (!item) return ['/home', {}]
-  // A Moonbase game from a Home row, which carries its library.
-  if (item.isGame && item._library) return [gamePath(item._library.Id, item.id), { game: item }]
+  if (!item || !videoResults([item]).length) return ['/home', {}]
   switch (item.Type) {
-    case 'MusicAlbum':
-    case 'Audio':
-      return [`/album/${item.Id}`, {}]
-    case 'MusicArtist':
-      return [`/artist/${item.Id}`, {}]
     case 'Person':
       return [`/person/${item.Id}`, {}]
     case 'TvChannel':
@@ -77,14 +59,10 @@ export const routeForItem = (item) => {
     case 'CollectionFolder':
     case 'UserView':
       return [routeForLibrary(item), { library: item }]
+    case 'Playlist':
+      return [`/details/${item.Id}`, detailsData(item)]
     case 'Folder':
       return [`/library/${item.Id}`, {}]
-    case 'PhotoAlbum':
-      return [`/photos/${item.Id}`, {}]
-    case 'Book':
-      return [`/read/${item.Id}`, {}]
-    case 'Playlist':
-      return item.MediaType === 'Audio' ? [`/album/${item.Id}`, {}] : [`/details/${item.Id}`, detailsData(item)]
     // Details draws the card's backdrop while the full item loads.
     default:
       return [`/details/${item.Id}`, { ...detailsData(item), card: item }]
@@ -96,7 +74,6 @@ export const routeForItem = (item) => {
 // The menu's Restart passes `fromStart`, so the song or the title starts at the top.
 export const playRoute = (item, fromStart = false) => {
   const restart = fromStart ? { resume: false } : null
-  if (item && item.Type === 'Audio') return [`/player/${item.Id}`, { ...detailsData(item), ...restart }]
   const [path, data] = routeForItem(item)
-  return /^\/(details|album)\//.test(path) ? [path, { ...data, autoPlay: true, ...restart }] : [path, data]
+  return /^\/details\//.test(path) ? [path, { ...data, autoPlay: true, ...restart }] : [path, data]
 }

@@ -35,7 +35,6 @@ import { browseRefresh } from '../../../state/browseCache.js'
 import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptions, getImageTypeOptions, getLabel, getRatingSourceOptions } from '../settingsOptions.js'
 import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
-import { mergesContinueWatchingNextUp } from '../../../utils/kidsMode.js'
 import { mergesLibraries } from '../../../utils/mergedCopies.js'
 import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
 import { detailsTree } from '../../../state/themeTrees.js'
@@ -282,8 +281,8 @@ const detailsDescription = (kind) => {
 }
 
 // Next Up merged into Continue Watching is drawn under Continue Watching's id, so it has no look of
-// its own while the merge is on (the setting, or Kids Mode).
-const mergedNextUp = (id) => id === 'nextup' && mergesContinueWatchingNextUp(settings.all())
+// its own while the merge is on.
+const mergedNextUp = (id) => id === 'nextup' && settings.get('mergeContinueWatchingNextUp')
 
 // The line under a row in the Rows list, such as "Follow All rows (Carousel)" or "Classic · Poster · Details on".
 const rowTypeLine = (rt, id) => {
@@ -484,7 +483,7 @@ SCREENS.homeRows = {
 const LAYOUT_ICONS = {
   detail: {
     seerrRequest: 'add', seerrRequest4k: 'add', shuffle: 'shuffle_rounded', version: 'video_file', audio: 'audiotrack', subtitles: 'subtitles',
-    trailer: 'movie_outlined', watchWithGroup: 'groups_rounded', watched: 'check_circle_outline', favorite: 'favorite_border',
+    trailer: 'movie_outlined', watched: 'check_circle_outline', favorite: 'favorite_border',
     personalRating: 'star_outline', goToSeries: 'tv', playlist: 'playlist_add', collection: 'library_add', deleteFiles: 'delete_outline',
     artwork: 'image', seerrWatchlist: 'bookmark_border', seerrReportIssue: 'report_problem_outlined', seerrManage: 'rule',
     keepAsComplete: 'task_alt', addToMyRecordings: 'bookmark_border', admin: 'settings',

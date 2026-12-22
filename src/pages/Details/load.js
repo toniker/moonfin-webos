@@ -3,8 +3,6 @@
 // the page still wants this item.
 import $L from '../../services/i18n.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
-import { isBlocked as isContentBlocked, isBlockedNow, observeItem } from '../../services/blockedContentGate.js'
-import { getActiveParentalFilter, loadParentalControls, withoutBlockedItems } from '../../services/parentalControls.js'
 import { canScoreSeedLocally, getOnlineRecommendations, getRecommendations, mergeRecommendations } from '../../services/homeRecommendations.js'
 import { fetchTmdbSeasonRatings, isRatingSourceAllowed, resolveSeriesTmdbId } from '../../services/mdblistApi.js'
 import { getItemAudioPref, getSeriesAudioPref, syncSeriesTrackChoices } from '../../services/subtitlePrefs.js'
@@ -16,7 +14,6 @@ import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
 import * as playback from '../../services/playback.js'
 import { all } from '../../state/settings.js'
-import { kidsModeSettings } from '../../utils/kidsMode.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { detailsSubtitlePosition } from '../Player/initialSubtitle.js'
@@ -67,20 +64,12 @@ export const fetchItem = async (id, server) => {
   return withProbedSources(withServer(server, await (api.getItemForDetail ? api.getItemForDetail(id) : api.getItem(id))))
 }
 
-// The card whose backdrop the page draws while the record loads, or null. While any rating is blocked
-// only a card with a rating of its own is drawn, since an unrated one may be blocked by its series or
-// by the full record.
 export const cardToShow = async (card, id) => {
   if (!card || card.Id !== id) return null
-  await loadParentalControls()
-  if (getActiveParentalFilter().isActive && !String(card.OfficialRating || '').trim()) return null
-  return isBlockedNow(card) ? null : card
+  return card
 }
 
-// The record, or {blocked: true} when parental controls refuse it, or null when it can't load.
 export const loadRecord = async (id, seed, server) => {
-  // An unrated episode is judged by its series, so that lookup starts alongside the record's.
-  if (seed && seed.Id === id) isContentBlocked(withServer(server, seed)).catch(() => {})
   let data
   try {
     data = await fetchItem(id, server)
@@ -88,8 +77,6 @@ export const loadRecord = async (id, seed, server) => {
     return null
   }
   if (!data) return null
-  if (await isContentBlocked(data)) return { blocked: true }
-  observeItem(data)
   return { item: data }
 }
 
@@ -117,7 +104,7 @@ export const peopleOf = (data) =>
     ? data.Type === 'Episode' ? mergeEpisodePeople({ episodePeople: data.People, parentActors: [] }) : data.People
     : []
 
-const keep = (res, fallbackRating) => withoutBlockedItems((res && res.Items) || [], fallbackRating)
+const keep = (res, fallbackRating) => ((res && res.Items) || [])
 
 const fetchSimilar = async (data) => {
   const api = apiFor(data)
@@ -166,7 +153,7 @@ export const readCollectionTitles = async (titles, id, item) => {
   if (!data) return []
   titles.fetched += page.length
   titles.more = typeof data.TotalRecordCount === 'number' ? titles.fetched < data.TotalRecordCount : page.length === COLLECTION_PAGE_SIZE
-  return withoutBlockedItems(page)
+  return page
 }
 
 // A book opened on its own finds its series: under its SeriesId when the server names one, else
@@ -187,8 +174,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
-  // Kids Mode swaps in its own details style, so what to fetch follows the style the page draws.
-  const s = kidsModeSettings(all())
+  const s = all()
   const fallbackRating = data.OfficialRating
   let boxSetMembers = []
 
@@ -211,7 +197,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
 
   if ((t === 'Book' || t === 'AudioBook') && wantsBookSeries) {
     loadSeriesBooks(api, data).then((books) => {
-      const shown = withoutBlockedItems(books, fallbackRating)
+      const shown = books
       if (alive() && shown.length > 1) set({ seriesBooks: readingOrder(shown) })
     })
   }
@@ -258,7 +244,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     const patch = { collectionItems: firstPage, cast: boxSetPeople(firstPage) }
     boxSetMembers = (collectionData && collectionData.Items) || []
     if (collectionData) {
-      const members = withoutBlockedItems(boxSetMembers)
+      const members = boxSetMembers
       patch.collectionMembers = members
       const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
       if (members.length && seerr && seerr.available) {
@@ -285,7 +271,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   if (t === 'Playlist') {
     const entries = await fetchAllPlaylistItems(api, id).catch(() => null)
     if (!alive()) return
-    if (entries) set({ playlistItems: withoutBlockedItems(entries) })
+    if (entries) set({ playlistItems: entries })
   }
 
   set({ playListsLoaded: true })
@@ -309,7 +295,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   const parts = ((partsData && partsData.Items) || []).map((part) => ({ ...part, _additionalPart: true }))
   if (extrasData || parts.length) {
     const features = (Array.isArray(extrasData) ? extrasData : []).filter((e) => e.Id !== id).sort(compareFeatures)
-    patch.extras = withoutBlockedItems([...parts, ...features])
+    patch.extras = [...parts, ...features]
   }
   set(patch)
 
@@ -369,7 +355,7 @@ const startCollectionPlaylist = async (collection, index, { set, alive }) => {
     if (!alive() || generation !== collection.generation) return
     collection.fetched = page.fetchedCount
     collection.hasMore = page.hasMore
-    set({ playlistItems: withoutBlockedItems(page.items) })
+    set({ playlistItems: page.items })
   } finally {
     if (alive() && generation === collection.generation) set({ collectionPlaylistLoading: false })
   }
@@ -385,7 +371,7 @@ export const loadMoreCollectionItems = async (collection, { set, get, alive }) =
     if (!alive() || generation !== collection.generation) return
     collection.fetched = page.fetchedCount
     collection.hasMore = page.hasMore
-    const visible = withoutBlockedItems(page.items)
+    const visible = page.items
     if (visible.length) set({ playlistItems: get().playlistItems.concat(visible) })
   } catch (e) {
     collection.hasMore = false

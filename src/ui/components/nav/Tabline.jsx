@@ -7,15 +7,13 @@ import { focusNav } from '../../../app/focus.js'
 import * as settings from '../../../state/settings.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { previewPalette } from '../previews/palette.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
-import { navClock, friendsTicker, fontsReady, sameFields, userOpacity } from './navKit.js'
+import { navClock, fontsReady, sameFields, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
 import NavAvatar from './NavAvatar.jsx'
 import TablineTab from './TablineTab.jsx'
-import MiniPlayer from '../music/MiniPlayer.jsx'
 
 // The Tabline bar: text tabs along the top over a dark scrim, the current page underlined in the
 // accent, then Search, the clock and the avatar at the right. Settings' live preview draws it
@@ -39,7 +37,6 @@ const GONE = {
 export default function Tabline(props) {
   const store = getStore()
   const nav = { $store: store, $router: router }
-  const friendsTick = friendsTicker()
   const measured = fontsReady()
   const [cur, setCur] = createSignal(0)
   const [open, setOpen] = createSignal(false)
@@ -49,13 +46,12 @@ export default function Tabline(props) {
   const timers = []
   const later = (fn, ms) => timers.push(setTimeout(fn, ms))
   onCleanup(() => timers.forEach(clearTimeout))
-  let mini
   const nodes = {}
 
   const tried = () => (props.preview && typeof props.preview === 'object' ? props.preview : null)
   const lineAccent = () => (tried() ? previewPalette(tried()).accent : '')
   const vis = createMemo(() => {
-    const v = navVisibility(store, friendsTick(), tried())
+    const v = navVisibility(store, tried())
     // The preview shows Messages whenever its switch is on, even on a server without any.
     if (props.preview) v.showMessages = (tried() || settings.all()).showServerMessagesButton === true
     return v
@@ -229,14 +225,6 @@ export default function Tabline(props) {
     return true
   }
   const down = () => {
-    // Music playing behind the screens puts its pill between the bar and the page. The pill sits
-    // inside the bar, so the bar doesn't hear its own focus leave and closes itself.
-    if (audio.active && mini) {
-      setOpen(false)
-      closeLibs()
-      mini.focusPill()
-      return true
-    }
     focusActivePage()
     return true
   }
@@ -343,7 +331,6 @@ export default function Tabline(props) {
       <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(userIndex())))} x={1738} y={33} focused={isOn(userIndex())} opacity={userOpacity(tried())} />
       <view>
         <Show when={!props.preview}>
-          <MiniPlayer ref={(m) => (mini = m)} barBottom={105} ink={theme().onSurface} />
         </Show>
       </view>
     </view>

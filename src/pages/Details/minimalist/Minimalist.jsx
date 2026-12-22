@@ -5,7 +5,6 @@ import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
-import { isKidsMode } from '../../../utils/kidsMode.js'
 import { actionRow } from '../modern/actions.js'
 import { ratingRowStyle, ratingsRow } from '../modern/hero.js'
 import { detailTokens } from '../modern/tokens.js'
@@ -78,7 +77,7 @@ export default function Minimalist(props) {
     }
     m.v = v
     setTokens(v.tokens)
-    const kids = isKidsMode(s)
+
     const left = minimalistLeft(sideNavRoom(s))
 
     setBackdrop(s.detailsBackdropEnabled !== false && v.backdropUrl ? v.backdropUrl : '')
@@ -87,12 +86,12 @@ export default function Minimalist(props) {
     const groups = collectionGroups(it, v.collectionItems || [])
     m.groups = groups
     // Any other title gets a Collections button for the collections it's in, outside Kids Mode.
-    const parents = it.Type === 'BoxSet' || kids ? [] : v.collectionSections || []
+    const parents = it.Type === 'BoxSet' ? [] : v.collectionSections || []
     m.parents = parents
     const extras = v.extras || []
     const row = actionRow(v.actionInput, {
-      maxVisibleButtons: kids ? KIDS_VISIBLE : VISIBLE, overflowAsMenu: !kids,
-      extras: showsExtrasButton(extras, kids), collectionItems: groups.length ? collectionLabel(groups) : parents.length ? $L('Collections') : null,
+      maxVisibleButtons: VISIBLE, overflowAsMenu: true,
+      extras: showsExtrasButton(extras), collectionItems: groups.length ? collectionLabel(groups) : parents.length ? $L('Collections') : null,
     })
     page.setBehind(row.behind)
 

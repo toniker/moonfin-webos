@@ -6,17 +6,15 @@ import { focusNav } from '../../../app/focus.js'
 import * as settings from '../../../state/settings.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { previewPalette } from '../previews/palette.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
-import { navClock, friendsTicker, fontsReady, userOpacity } from './navKit.js'
+import { navClock, fontsReady, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
 import { atlasPanelKind, atlasLinks, loadAtlasPanel, atlasTiles } from './atlasModel.js'
 import NavAvatar from './NavAvatar.jsx'
 import AtlasTab from './AtlasTab.jsx'
 import AtlasPanel from './AtlasPanel.jsx'
-import MiniPlayer from '../music/MiniPlayer.jsx'
 
 // The Atlas bar: the avatar, icon tabs, the clock and a Settings button. Live TV, Seerr, the
 // libraries and each library carry a chevron and drop a panel of links, cards and posters.
@@ -39,7 +37,6 @@ const GONE = {
 export default function Atlas(props) {
   const store = getStore()
   const nav = { $store: store, $router: router }
-  const friendsTick = friendsTicker()
   const measured = fontsReady()
   const [cur, setCur] = createSignal(1)
   const [open, setOpen] = createSignal(false)
@@ -49,13 +46,12 @@ export default function Atlas(props) {
   const [tileCur, setTileCur] = createSignal(0)
   const [panelData, setPanelData] = createSignal(null)
   const [scroll, setScroll] = createSignal(0)
-  let mini
   const nodes = {}
 
   const tried = () => (props.preview && typeof props.preview === 'object' ? props.preview : null)
   const t = createMemo(() => theme())
   const vis = createMemo(() => {
-    const v = navVisibility(store, friendsTick(), tried())
+    const v = navVisibility(store, tried())
     // The preview shows Messages whenever its switch is on, even on a server without any.
     if (props.preview) v.showMessages = (tried() || settings.all()).showServerMessagesButton === true
     return v
@@ -269,13 +265,6 @@ export default function Atlas(props) {
       return true
     }
     closePanel()
-    // Music playing behind the screens puts its pill between the bar and the page. The pill sits
-    // inside the bar, so the bar doesn't hear its own focus leave and closes itself.
-    if (audio.active && mini) {
-      setOpen(false)
-      mini.focusPill()
-      return true
-    }
     focusActivePage()
     return true
   }
@@ -377,7 +366,6 @@ export default function Atlas(props) {
       </view>
       <view alpha={openKey() ? 0 : 1}>
         <Show when={!props.preview}>
-          <MiniPlayer ref={(m) => (mini = m)} barBottom={96} />
         </Show>
       </view>
     </view>

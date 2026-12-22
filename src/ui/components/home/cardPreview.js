@@ -19,7 +19,6 @@ import {
 } from '../../../services/mediaPreviewSource.js'
 import { mediaPreviewMode } from '../../../utils/mediaPreviewMode.js'
 import { claimSharedVideo, releaseSharedVideo } from '../../../utils/sharedVideoOwner.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { resetVideoBox } from '../../../utils/videoCover.js'
 import { isStreamlessStaticSource } from '../../../utils/placeholderSource.js'
 import { coverRect } from './trailerPreview.js'
@@ -257,7 +256,7 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
     if (key) focused = { key, item, rect }
     if (current && current.key === key) return
     const trailer = isOutsideTitle(item) || mediaPreviewMode(getSettings()) === 'trailer'
-    const qualifies = enabled && !!key && supportsMediaPreview(item, trailer ? 'trailer' : 'media') && !audio.playing
+    const qualifies = enabled && !!key && supportsMediaPreview(item, trailer ? 'trailer' : 'media')
     if (current) stop(qualifies ? 'replaced' : 'blur')
     if (!qualifies) return
     requestId += 1

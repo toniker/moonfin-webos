@@ -1,4 +1,3 @@
-import {isGameLibrary} from '../../utils/gameLibrary.js'
 
 const ICON_BY_COLLECTION_TYPE = {
   movies: 'movie_rounded',
@@ -14,7 +13,6 @@ const ICON_BY_COLLECTION_TYPE = {
 }
 
 export const libraryOrderIcon = (library) => {
-  if (isGameLibrary(library.Id, library.CollectionType, library.Name)) return 'sports_esports'
   return ICON_BY_COLLECTION_TYPE[(library.CollectionType || '').toLowerCase()] || 'video_library_rounded'
 }
 

@@ -1,15 +1,5 @@
 // Self-check for carrying another server's items to Details: node src/state/libraryRoutes.check.mjs
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
-
-const stub = (src) => `data:text/javascript,${encodeURIComponent(src)}`
-registerHooks({
-  resolve(spec, ctx, next) {
-    if (/utils\/gameLibrary(\.js)?$/.test(spec)) return { url: stub('export const isGameLibrary = () => false; export const resolveGameLibraryId = (l) => l.Id'), shortCircuit: true }
-    if (/Games\/gameModels(\.js)?$/.test(spec)) return { url: stub("export const gamePath = (l, g) => `/games/item/${l}/${g}`"), shortCircuit: true }
-    return next(spec, ctx)
-  },
-})
 const { serverOf, detailsData, withServer, routeForItem, playRoute, findLibrary } = await import('./libraryRoutes.js')
 
 const tags = { _serverId: 's2', _serverName: 'Den', _serverUrl: 'http://den:8096', _serverUserId: 'u2', _serverAccessToken: 't2', _serverType: 'jellyfin' }
@@ -43,12 +33,12 @@ assert.deepEqual(routeForItem(folder), ['/library/f137', { library: folder }])
 assert.deepEqual(playRoute({ Id: 'e1', Type: 'Episode' }), ['/details/e1', { card: { Id: 'e1', Type: 'Episode' }, autoPlay: true }])
 const series = { Id: 's1', Type: 'Series', ...tags }
 assert.deepEqual(playRoute(series), ['/details/s1', { server: tags, card: series, autoPlay: true }])
-assert.deepEqual(playRoute({ Id: 'a1', Type: 'MusicAlbum' }), ['/album/a1', { autoPlay: true }])
-assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }), ['/player/t1', {}])
+assert.deepEqual(playRoute({ Id: 'a1', Type: 'MusicAlbum' }), ['/home', {}])
+assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }), ['/home', {}])
 assert.deepEqual(playRoute({ Id: 'c1', Type: 'TvChannel' }), ['/player/c1', { live: true }])
-assert.deepEqual(playRoute({ Id: 'b1', Type: 'Book' }), ['/read/b1', {}])
+assert.deepEqual(playRoute({ Id: 'b1', Type: 'Book' }), ['/home', {}])
 assert.deepEqual(playRoute({ Id: 'e1', Type: 'Episode' }, true), ['/details/e1', { card: { Id: 'e1', Type: 'Episode' }, autoPlay: true, resume: false }])
-assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }, true), ['/player/t1', { resume: false }])
+assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }, true), ['/home', {}])
 
 // Lists are tagged one level down, entries holding items too, and anything else is left alone.
 const out = withServer(tags, [{ Id: 'e1' }, { id: 'col', items: [{ Id: 'm2' }] }, 'x', null])

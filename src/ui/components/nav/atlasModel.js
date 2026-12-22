@@ -5,7 +5,6 @@ import { fontFor } from '../../text.js'
 import { api } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { seerrState } from '../../../state/seerr.js'
-import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { isLiveTvLibrary } from '../../../utils/liveTvLibrary.js'
 import { modernCardImageUrl } from '../home/cardArtwork.js'
 
@@ -39,7 +38,6 @@ export const atlasLinks = (kind, entry, allLibraries) => {
   }
   const library = entry.library
   const links = [go($L('Browse all'), entry)]
-  if (isGameLibrary(library.Id, library.CollectionType, library.Name)) return links
   const type = collectionOf(library)
   const collections = type === 'movies' && (allLibraries || []).find((other) => collectionOf(other) === 'boxsets')
   if (collections) links.push(go($L('Collections'), { library: collections }))
@@ -76,7 +74,6 @@ export const loadAtlasPanel = async (kind, entry, serverUrl) => {
     }
   } else if (kind === 'library') {
     const library = entry.library
-    if (!isGameLibrary(library.Id, library.CollectionType, library.Name)) {
       const music = collectionOf(library) === 'music'
       const [resume, latest] = await Promise.all([
         music ? null : soft(api.getResumeItems(2, library.Id)),
@@ -89,7 +86,6 @@ export const loadAtlasPanel = async (kind, entry, serverUrl) => {
         postersTitle: $L('Recently Added'),
         square: music,
       }
-    }
   }
   if (!failed) cache[key] = out
   return out

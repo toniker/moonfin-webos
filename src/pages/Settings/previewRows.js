@@ -18,8 +18,7 @@ const FOCUSED_CARD_KEYS = ratingRows('homeRows');
 
 const NAV_BUTTON_KEYS = [
 	'showShuffleButton', 'showGenresButton', 'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar',
-	'showLibrariesIndividually', 'syncplayEnabled', 'showSyncPlayButton', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
-	'showFriendsButton'
+	'showLibrariesIndividually', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
 ];
 
 // The settings that change how the loading animation, the scrub thumbnails and the
@@ -44,9 +43,8 @@ const CALENDAR_KEYS = [
 // The seasonal effect's settings, which draw the effect over home with the follower on the card
 // the preview holds in focus.
 export const SEASONAL_KEYS = ['seasonalTheme', 'seasonalDensity', 'seasonalFollower'];
-// The library settings. The music and book ones draw their own libraries and the rest the video library.
 const LIBRARY_KEYS = [
-	'libraryStyle', 'musicLibraryStyle', 'bookLibraryStyle', 'showBookDiscoverTab', 'groupItemsIntoCollections', 'showMediaDetailsOnLibraryPage',
+	'libraryStyle', 'groupItemsIntoCollections', 'showMediaDetailsOnLibraryPage',
 	'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'useDetailedSubHeadings'
 ];
 

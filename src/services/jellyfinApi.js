@@ -1,3 +1,4 @@
+import {videoResults} from './videoResults.js';
 import packageJson from '../../package.json';
 import {buildQueryString} from '../utils/urlCompat';
 import {normalizeServerUrl} from '../utils/serverUrl';
@@ -8,11 +9,6 @@ import {getPlatform} from '../platform';
 import {makeUserRoutes, trimQuerySeparator, legacyAuthHeader, buildUserImageUrl} from '../utils/serverRoutes';
 import * as userDataSync from './userDataSync';
 import {SUPPORTED_COMMANDS} from './remoteControl';
-import {createPlexApi, withEveryMethod} from './plexApi';
-import {createSiloApi, withEverySiloMethod} from './siloApi';
-import {onSiloTokensRotated, refreshSiloAvatars, siloServerKey, siloSessionFor, siloSessionOfAccount} from './siloSession';
-import {isPlexServer, registerPlexServer} from '../utils/plexUrls';
-import {registerSiloServer} from '../utils/siloUrls';
 import {readStudioRow} from '../utils/studioRowSort';
 const APP_VERSION = packageJson.version;
 
@@ -29,7 +25,7 @@ let deviceId = null;
 let currentServer = null;
 let currentUser = null;
 let accessToken = null;
-let serverType = 'jellyfin';
+const serverType = 'jellyfin';
 
 // Parent ids that came back 401 or 403 this session. They're skipped after that so a
 // restricted user doesn't keep hitting the server with 401s, which can trip a reverse
@@ -47,9 +43,7 @@ export const setServer = (serverUrl) => {
 };
 
 export const setServerType = (type) => {
-	serverType = type === 'emby' || type === 'plex' || type === 'silo' ? type : 'jellyfin';
-	// eslint-disable-next-line no-use-before-define
-	applyServerType();
+	if (type && type !== 'jellyfin') throw new Error('Only Jellyfin servers are supported');
 };
 
 export const getServerType = () => serverType;
@@ -93,7 +87,6 @@ export const setAuth = (userId, token) => {
 	accessToken = token;
 	accessDeniedParentIds.clear();
 	libraryIndex = null;
-	if (serverType === 'plex') registerPlexServer(currentServer, token);
 	if (token) reportCapabilities();
 };
 
@@ -143,7 +136,6 @@ export const getServerUrl = () => currentServer;
 export const getUserId = () => currentUser;
 export const getApiKey = () => accessToken;
 export const getDeviceInfo = () => ({appName: APP_NAME, appVersion: APP_VERSION, deviceName: DEVICE_NAME, deviceId});
-export const refreshSavedSiloAvatars = (accounts) => refreshSiloAvatars(accounts, {deviceInfo: getDeviceInfo(), platform: platformTag});
 export const buildEmbyAuthHeader = (token) => buildAuthHeader('emby', token);
 
 // Past roughly this much of a query string, servers and the proxies in front of them start
@@ -163,7 +155,7 @@ const PEOPLE_SEARCH_TIMEOUT_MS = 10000;
 const OWN_SESSION_TIMEOUT_MS = 1500;
 const LOGOUT_TIMEOUT_MS = 3000;
 // Emby's search has never asked for audiobooks, so only Jellyfin's does.
-const searchTypes = (kind) => `Book,${kind === 'jellyfin' ? 'AudioBook,' : ''}Movie,Series,Season,Episode,Video,MusicVideo,Trailer,Program,Playlist,MusicArtist,MusicAlbum,Audio,PhotoAlbum,Photo,BoxSet,Folder`;
+const searchTypes = () => 'Movie,Series,Season,Episode,Video,MusicVideo,Trailer,Program,Playlist,BoxSet,Folder';
 export const HOME_ROW_ITEM_FIELDS = 'DateCreated,PremiereDate,PrimaryImageAspectRatio,OfficialRating,Overview,Genres,GenreItems,ProductionYear,RunTimeTicks,CommunityRating,CriticRating,ProviderIds,ImageTags,BackdropImageTags,ParentBackdropImageTags,ParentBackdropItemId,ParentThumbItemId,ParentLogoItemId,ParentLogoImageTag,SeriesPrimaryImageTag,ParentPrimaryImageTag,SeriesName,SeriesId,ParentIndexNumber,IndexNumber,UserData,AlbumArtist,AlbumId,AlbumPrimaryImageTag';
 
 // Home Next Up asks for a window instead of the whole watch history, which keeps it fast on a
@@ -293,7 +285,7 @@ const request = async (endpoint, options = {}) => {
 
 	const text = await response.text();
 	if (!text) return null;
-	return JSON.parse(text);
+	return videoResults(JSON.parse(text));
 };
 
 let userRead = null;
@@ -1091,69 +1083,9 @@ export const api = {
 	})
 };
 
-// The name a Plex account was saved under, since a Plex server has no route that says who's signed in.
-const savedUserName = async (serverUrl, userId) => {
-	const {getAllServersArray} = await import('./multiServerManager');
-	const wanted = normalizeServerUrl(serverUrl);
-	const entry = (await getAllServersArray()).find((s) => s.userId === userId && normalizeServerUrl(s.url) === wanted);
-	return entry?.username || null;
-};
-
-const jellyfinMethods = {...api};
-const methodNames = Object.keys(jellyfinMethods);
-
-const plexApiFor = (readUrl, readToken, readUserId) => withEveryMethod(createPlexApi({
-	getBaseUrl: readUrl,
-	getToken: readToken,
-	getUserId: readUserId,
-	getDeviceInfo,
-	getUserName: () => savedUserName(readUrl(), readUserId())
-}), methodNames);
-
-const siloApiFor = (readUrl, readToken, readUserId) => withEverySiloMethod(createSiloApi({
-	getBaseUrl: readUrl,
-	getToken: readToken,
-	getUserId: readUserId,
-	getDeviceInfo,
-	platform: platformTag
-}), methodNames);
-
-// The Silo apis built for other servers (and profiles), oldest first.
-const siloApis = new Map();
-const MAX_SILO_APIS = 8;
-
-// Silo rotates the account's tokens on every refresh. The signed-in session follows, so the api keeps finding it.
-onSiloTokensRotated((session, previousToken) => {
-	if (accessToken === previousToken && siloServerKey(currentServer) === session.server) accessToken = session.tokens.accessToken;
-});
-
-// Built on the first sign-in to a server of that type, so launch doesn't build the ones it won't use.
-const API_BUILDERS = {plex: plexApiFor, silo: siloApiFor};
-const methodsByType = {};
-const methodsFor = (type) => {
-	const build = API_BUILDERS[type];
-	if (!build) return jellyfinMethods;
-	if (!methodsByType[type]) methodsByType[type] = build(() => currentServer, () => accessToken, () => currentUser);
-	return methodsByType[type];
-};
-let activeMethods = jellyfinMethods;
-
-// The api object everything imports stays the same object, with its methods swapped for the kind of server signed in.
-const applyServerType = () => {
-	if (serverType === 'plex') registerPlexServer(currentServer, accessToken);
-	if (serverType === 'silo') registerSiloServer(currentServer);
-	const wanted = methodsFor(serverType);
-	if (wanted === activeMethods) return;
-	activeMethods = wanted;
-	// Plex and Silo add methods Jellyfin doesn't have, and those have to go again.
-	Object.keys(api).forEach((name) => {
-		if (!Object.prototype.hasOwnProperty.call(wanted, name)) delete api[name];
-	});
-	Object.assign(api, wanted);
-};
-
 // An api bound to one server, for reading across several servers at once.
 export const createApiForServer = (serverUrl, token, userId, serverTypeOverride = 'jellyfin') => {
+	setServerType(serverTypeOverride);
 	let url = serverUrl?.trim();
 	if (url) {
 		url = url.replace(/\/+$/, '');
@@ -1162,30 +1094,6 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		}
 	}
 
-	if (serverTypeOverride === 'plex' || isPlexServer(url)) {
-		registerPlexServer(url, token);
-		return plexApiFor(() => url, () => token, () => userId);
-	}
-
-	// The token may have rotated since it was saved, and the session it belonged to still knows it. One api per server,
-	// login and profile, since it holds the playback sessions it started: a stop or progress report for another
-	// server's title has to reach the one that started it.
-	if (serverTypeOverride === 'silo') {
-		registerSiloServer(url);
-		// Keyed by the account, not the token, which Silo rotates on every refresh. The account found now is kept, since its
-		// session only remembers a handful of the tokens it replaced.
-		const accountId = siloSessionFor(url, token)?.accountId;
-		const key = `${url}|${accountId ? `account:${accountId}` : token}|${userId}`;
-		let silo = siloApis.get(key);
-		if (!silo) {
-			// The account's session as it is now: a sign-in again after the last one ended opens a new one.
-			const session = () => (accountId ? siloSessionOfAccount(url, accountId) : siloSessionFor(url, token));
-			silo = siloApiFor(() => url, () => session()?.tokens?.accessToken || token, () => userId);
-			siloApis.set(key, silo);
-			if (siloApis.size > MAX_SILO_APIS) siloApis.delete(siloApis.keys().next().value);
-		}
-		return silo;
-	}
 
 	const getServerAuthHeader = () => buildAuthHeader(serverTypeOverride, token);
 	const serverUserRoutes = makeUserRoutes(() => serverTypeOverride, () => userId);
@@ -1235,7 +1143,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 
 		const text = await response.text();
 		if (!text) return null;
-		return JSON.parse(text);
+		return videoResults(JSON.parse(text));
 	};
 
 	return {

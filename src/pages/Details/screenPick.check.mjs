@@ -56,16 +56,15 @@ assert.equal(pick('Movie', 'v4', { personTree: true }), 'v4')
 assert.equal(pick('', 'v4', DETAILS), 'layout')
 assert.equal(pick('', 'v4'), 'v4')
 // A route that names its type picks the screen that type gets before the record loads, so a person
-// tree or a style's album page draws from the start rather than after a swap.
+// tree draws from the start.
 assert.equal(routeType('/person/:id'), 'Person')
 assert.equal(routeType('/seerr/item/:mediatype/:id', 'person'), 'Person')
 assert.equal(routeType('/seerr/item/:mediatype/:id', 'collection'), 'BoxSet')
 assert.equal(routeType('/details/:id'), '')
+assert.equal(routeType('/album/:id'), '')
+assert.equal(routeType('/artist/:id'), '')
 assert.equal(pick(routeType('/person/:id'), 'v4', { personTree: true }), 'personLayout')
 assert.equal(pick(routeType('/seerr/item/:mediatype/:id', 'person'), 'v6', { personTree: true }), 'personLayout')
-assert.equal(pick(routeType('/album/:id'), 'v1', DETAILS), 'v1')
-assert.equal(pick(routeType('/album/:id'), 'v4', DETAILS), 'v2')
-assert.equal(pick(routeType('/artist/:id'), 'v4'), 'v2')
 assert.equal(pick(routeType('/details/:id'), 'v4', DETAILS), 'layout')
 // Quick Look's drawer stays its own whatever the trees say.
 assert.equal(pick('Movie', 'v8', { ...BOTH, quickLook: true }), 'v8')

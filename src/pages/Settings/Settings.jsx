@@ -145,7 +145,6 @@ export default function Settings(props) {
   const top = createMemo(() => {
     fontsIn()
     store.settingsVersion
-    const kids = !!s().kidsModeEnabled
     const width = (text, size) => uiWidth(text, size, 'bold')
     const titleW = width(heading, dp(24))
     const items = categories().map((c) => ({ ...c, w: width(c.label, PILL_FS) + 2 * PILL_PAD_X }))
@@ -154,7 +153,7 @@ export default function Settings(props) {
     const wrapX = PANEL_X + titleW + dp(24)
     let searchW = 0
     let wrapW = rowW - titleW - dp(24)
-    if (!kids) {
+    {
       const room = wrapW - dp(16)
       const over = pillW + SEARCH_W - room
       searchW = over > 0 ? Math.max(SEARCH_MIN, SEARCH_W - (over * 100 * SEARCH_W) / (pillW + 100 * SEARCH_W)) : SEARCH_W
@@ -167,7 +166,7 @@ export default function Settings(props) {
       x += it.w + PILL_GAP
       return out
     })
-    return { titleW, pill, pillX, pillW, wrapX, wrapW, searchX: wrapX + wrapW + dp(16), searchW, kids }
+    return { titleW, pill, pillX, pillW, wrapX, wrapW, searchX: wrapX + wrapW + dp(16), searchW }
   })
   // The pill is clipped to its room, and a focused category scrolls it just far enough into view,
   // which a pill set in a wide face needs.
@@ -245,9 +244,8 @@ export default function Settings(props) {
   // shortcut: the field scrolls with the list instead of staying under the title. Only a long
   // list of results scrolls, so pin it if that shows up on TVs.
   const categoriesScreen = () => {
-    const kids = !!s().kidsModeEnabled
-    const head = kids ? [] : [searchBlock('settings-search', { sid: 'settings-search-input', value: query(), live: (text) => setQueryText(text) })]
-    if (!kids && query().trim()) {
+    const head = [searchBlock('settings-search', { sid: 'settings-search-input', value: query(), live: (text) => setQueryText(text) })]
+    if (query().trim()) {
       const found = searchScreen()
       return { ...found, entries: head.concat(found.entries) }
     }
@@ -628,7 +626,7 @@ export default function Settings(props) {
   }
 
   const toChips = () => {
-    if (!previewRef || top().kids) return
+    if (!previewRef) return
     setZone('chips')
     setTrying(null)
     previewRef.setFocus()
@@ -639,7 +637,7 @@ export default function Settings(props) {
   const onChipsUp = (chip) => {
     const tp = top()
     const stops = [{ sid: 'pill', x: tp.pillX, y: 41.9, w: tp.pillW, h: 76.43 }]
-    if (!tp.kids) stops.push({ sid: 'search', x: tp.searchX + 26.71, y: 40.07, w: tp.searchW - 53.43, h: 80.14 })
+    stops.push({ sid: 'search', x: tp.searchX + 26.71, y: 40.07, w: tp.searchW - 53.43, h: 80.14 })
     const from = chip ? { sid: 'chip', x: PREVIEW_X + chip.x, y: 156.06, w: chip.w, h: 48.36 } : null
     const next = from ? nextStop(stops, from, 'up') : stops[0]
     if (next && next.sid === 'search') toSearch()
@@ -790,7 +788,6 @@ export default function Settings(props) {
     showToast,
   })
 
-  // Kids Mode coming or going swaps the categories out from under the one that was open.
   createEffect(
     on(
       categories,
@@ -858,7 +855,7 @@ export default function Settings(props) {
       if (pillCur() < categories().length - 1) {
         setCategory(categories()[pillCur() + 1].id)
         setRowSid('cat-' + category())
-      } else if (!top().kids) toSearch()
+      } else toSearch()
     }
     return true
   }
@@ -1152,7 +1149,6 @@ export default function Settings(props) {
           y={40.07}
           width={Math.max(0, top().searchW - 53.43)}
           height={80.14}
-          alpha={top().kids ? 0 : 1}
           onPointerOver={() => pointable() && zone() !== 'search' && toSearch()}
         >
           <view
@@ -1180,8 +1176,7 @@ export default function Settings(props) {
 
       {column(COL_X, COL_Y, 33.39)}
       <view>
-        {/* Kids Mode has no preview, so the full app's rows don't show through. */}
-        <Show when={seen() && !top().kids}>
+        <Show when={seen()}>
           <LivePreview
             ref={(n) => (previewRef = n)}
             x={PREVIEW_X}

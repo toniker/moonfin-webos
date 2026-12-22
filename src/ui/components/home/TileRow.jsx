@@ -1,5 +1,4 @@
 import { For, Show, createMemo, createSelector, createSignal, onCleanup } from 'solid-js'
-import GameCard from '../games/GameCard.jsx'
 import { showsGameDescription } from './tileCards.js'
 import { laneWindow } from './rowLayout.js'
 import * as settings from '../../../state/settings.js'
@@ -164,7 +163,6 @@ export default function TileRow(props) {
             when={props.row.isGameRow}
             fallback={<For each={shown()}>{(c) => <TileCard card={c} look={L()} focused={isCur(c.idx) && focused()} />}</For>}
           >
-            <For each={shown()}>{(c) => <GameCard x={c.x} y={c.y} card={c.game} ring={L().accent} focused={isCur(c.idx) && focused()} />}</For>
           </Show>
         </view>
       </view>

@@ -7,11 +7,10 @@ import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { getFeaturedBackdropUrl } from '../../../utils/helpers.js'
 import { modernCardImageUrl } from '../home/cardArtwork.js'
 import { navVisibility, navEntries, openEntry, currentEntryIndex, navFeatured } from './navEntries.js'
-import { navClock, friendsTicker, fontsReady, navUser } from './navKit.js'
+import { navClock, fontsReady, navUser } from './navKit.js'
 import { AVATAR_RECT, mosaicPlaces, mosaicMove, mosaicScroll } from './mosaicLayout.js'
 import MosaicTile from './MosaicTile.jsx'
 
@@ -24,7 +23,6 @@ const GONE = { key: '', kind: 'small', x: 0, y: 0, w: 0, h: 0, label: '', boldFo
 export default function Mosaic(props) {
   const store = getStore()
   const nav = { $store: store, $router: router }
-  const friendsTick = friendsTicker()
   const measured = fontsReady()
   const [open, setOpen] = createSignal(false)
   const [cur, setCur] = createSignal('home')
@@ -32,8 +30,8 @@ export default function Mosaic(props) {
   const fx = highMs(150)
   const nodes = {}
 
-  const vis = createMemo(() => navVisibility(store, friendsTick()))
-  const entries = createMemo(() => navEntries(vis(), { side: true, splitLibraries: true, nowPlaying: !!audio.active }))
+  const vis = createMemo(() => navVisibility(store))
+  const entries = createMemo(() => navEntries(vis(), { side: true, splitLibraries: true }))
   const current = () => {
     const e = entries()[currentEntryIndex(entries(), props.preview ? 'home' : store.navSection)]
     return e ? e.key : 'home'

@@ -11,7 +11,6 @@ import { createSignal } from 'solid-js'
 import { createTrailerPreview, mayPlay } from './trailerPreview.js'
 import { mountTrailerCaption } from './TrailerCaption.jsx'
 import * as settings from '../../../state/settings.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { shell } from '../../../state/shell/shellState.js'
 import { holdScreensaver } from '../../../state/shell/idle.js'
 import { getStore } from '../../../state/store.js'
@@ -58,7 +57,6 @@ export const trailerHost = (bar, { current, hidesChrome = false, rect = () => FU
         item,
         saver: shell.saver,
         timesUp: shell.timesUp,
-        music: audio.playing,
         hidden: document.hidden,
       })
       if (!preview) {

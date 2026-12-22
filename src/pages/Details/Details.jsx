@@ -16,7 +16,6 @@ import { hex } from '../../ui/color.js'
 import { textWidth, whenReady, wrapLines } from '../../ui/components/details/measure.js'
 import { getServerType, getServerUrl, getApiKey } from '../../services/jellyfinApi.js'
 import * as userDataSync from '../../services/userDataSync.js'
-import { withoutBlockedItems } from '../../services/parentalControls.js'
 import { startServerShuffle } from '../../services/serverShuffle.js'
 import { buildDisplayRatings, fetchEpisodeRatings, fetchRatings, getContentType, getTmdbId, isMdblistEnabled, isRatingSourceEnabled } from '../../services/mdblistApi.js'
 import { searchesForTrailer } from '../../services/youtubeTrailer.js'
@@ -26,7 +25,6 @@ import { formatFileSize } from '../../utils/formatFileSize.js'
 import { fetchUpcomingEpisode, formatUpcomingEpisode } from '../../utils/upcomingEpisode.js'
 import { personDateLines, splitFilmography } from '../../utils/personCredits.js'
 import { isRatableItemType, normalizeRatingStyle, ratingIntervalsOn } from '../../utils/personalRating.js'
-import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { cleanOverview, detailTagline } from '../../utils/overviewText.js'
 import { scrimFor, scrimSrc } from '../../utils/scrimImage.js'
@@ -36,7 +34,6 @@ import { fetchPrerolls } from '../../utils/cinemaMode.js'
 import { all } from '../../state/settings.js'
 import { getActivePage } from '../../state/pages.js'
 import { getStore, toast } from '../../state/store.js'
-import * as party from '../../state/watchParty.js'
 import { shellApp } from '../../state/shell/shellState.js'
 import { browseRefresh, onBrowseRefresh } from '../../state/browseCache.js'
 import { playThemeMusic, releaseThemeMusic } from '../../state/themeMusic.js'
@@ -74,12 +71,10 @@ import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
 import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
-import { bookReader } from '../../utils/books.js'
 import { incompleteLineFor, loadAnimeMarks } from './detailMarks.js'
 import { canKeepAsComplete, keepAsComplete, onIncompleteRecordings } from '../../services/incompleteRecordings.js'
 import { canClaimItem, claimRecording, lookupOwners, onRecordingOwners, ownersCoverServer } from '../../services/recordingOwners.js'
 import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
-import { loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { loadSeerrOnlyRecord, seerrOnlyOverlay } from '../Seerr/seerrOnly.js'
 import { layoutHero, contentLeft, overviewHeight, PAD_BOTTOM, SCREEN_W, PAD_RIGHT, ratingEntries, ratingRowStyle } from './modern/hero.js'
 import { metaPieces, ratingValues } from './modern/meta.js'
@@ -190,7 +185,7 @@ export default function Details(props) {
   // The record is asked for before the page builds, which takes a TV a few hundred ms of its own.
   let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, props.card, props.server) }
   const modal = (name, ...args) => (modals && modals[name] ? modals[name](...args) : undefined)
-  const settings = () => kidsModeSettings(all())
+  const settings = () => all()
 
   // Which style draws this item (screenPick.js). Before the record loads, the route's type picks it,
   // so a person or an album doesn't open on one screen and then swap to another.
@@ -200,7 +195,7 @@ export default function Details(props) {
       type: it ? it.Type : knownType,
       style: settings().detailScreenStyle,
       quickLook: Boolean(props.quickLook),
-      kids: isKidsMode(all()),
+
       detailsTree: Boolean(detailsTree(all())),
       personTree: Boolean(personTree(all())),
       has: (st) => Boolean(STYLES[st]),
@@ -371,7 +366,7 @@ export default function Details(props) {
     // only outside Kids Mode, so the scan for them is skipped there.
     const sty = styleOf(item)
     ctx.screen = sty
-    ctx.wantsCollections = !props.quickLook && showsSection('collections') && sty !== 'kids' && !(sty === 'v5' && isKidsMode(s))
+    ctx.wantsCollections = !props.quickLook && showsSection('collections')
     // Marquee finds a book's series itself when the page wasn't opened from it.
     ctx.wantsBookSeries = sty === 'v10' && !m.bookSeries
     // The ratings line, and a show's next episode badge, come in with the rest rather than a moment after.
@@ -724,7 +719,6 @@ export default function Details(props) {
       .trim()
     const tagline = detailTagline(it, showsSection)
     m.claimable = canClaimItem(it, m.srv)
-    const partyRoom = party.watchParty.state().room
     const actionInput = {
       item: it,
       settings: s,
@@ -736,9 +730,6 @@ export default function Details(props) {
       hasMultipleAudio: supportsSelection && audioStreams.length > 1,
       supportsMediaSourceSelection: supportsSelection,
       hasTrailer,
-      // Silo and Moonbase rooms go under the same Watch Parties switch as SyncPlay, and only a room's host picks for it.
-      // A group or room lives on the active server, so an item opened from another server isn't offered to it.
-      inSyncPlayGroup: s.syncplayEnabled !== false && !!store.watchPartyActive && (!partyRoom || !!partyRoom.isHost) && server === getServerUrl(),
       showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
       ratingStyle,
       ratingIntervals: ratingIntervalsOn(getServerType(), s.personalRatingIntervals),
@@ -748,8 +739,8 @@ export default function Details(props) {
       canKeepAsComplete: Boolean(incomplete) && canKeepAsComplete(),
       canClaimRecording: m.claimable && canManageLiveTv(),
       resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
-      isReadableBook: t === 'Book' && !!bookReader(it),
-      offersStreamOptions: supportsSelection && !isKidsMode(s),
+      isReadableBook: false,
+      offersStreamOptions: supportsSelection,
       bookSeriesItem: m.bookSeries,
       serverName: m.copies ? m.copies.self._serverName || $L('Server') : '',
     }
@@ -1049,7 +1040,7 @@ export default function Details(props) {
     if (m.lists.seriesEpisodesFailed) ctx.set({ seriesEpisodesFailed: false })
     const res = await m.api.getEpisodes(seriesId).catch(() => null)
     if (!ctx.alive()) return
-    if (res) ctx.set({ seriesEpisodes: withoutBlockedItems(res.Items || [], it.OfficialRating) })
+    if (res) ctx.set({ seriesEpisodes: (res.Items || []) })
     else {
       m.seriesEpisodesRead = false
       ctx.set({ seriesEpisodesFailed: true })
@@ -1075,7 +1066,7 @@ export default function Details(props) {
       if (!m.seasonExtras[id]) {
         m.seasonExtras[id] = m.api
           .getSpecialFeatures(id)
-          .then((res) => withoutBlockedItems((Array.isArray(res) ? res : []).slice().sort(compareFeatures)))
+          .then((res) => (Array.isArray(res) ? res : []).slice().sort(compareFeatures))
           .catch(() => {
             delete m.seasonExtras[id]
             return []
@@ -1117,45 +1108,6 @@ export default function Details(props) {
     if (it) open(it)
   }
 
-  // In a SyncPlay group, Play already queues the title for the group. A Silo or Moonbase room shows up as a group too,
-  // so with a room, or with neither, the title is picked for the room, opening one when there's none. A room plays
-  // files, so a series or season stands for the episode Play would start.
-  let picking = false
-  const watchWithGroup = async (pick) => {
-    const it = pick || m.item
-    const room = party.watchParty.state().room
-    if (party.isInGroup() && !room) {
-      if (pick) playPick(pick, false)
-      else play()
-      const g = party.state().group
-      toast($L('Syncing playback to {groupName}').replace('{groupName}', (g && g.GroupName) || $L('SyncPlay Group')))
-      return
-    }
-    // A second press while the room is still being made would make another.
-    if (picking) return
-    picking = true
-    try {
-      const suggested = !!(room && room.isVoting) && it.Type === 'Movie'
-      const target = it.Type === 'Series' || it.Type === 'Season' ? await (pick ? seasonTarget(pick) : episodeTarget()) : it
-      if (!target) {
-        toast($L('No episodes found'))
-        return
-      }
-      // The room plays the version picked on this page when the title is the page's own and has more than one.
-      const version = target === it && (it.MediaSources || []).length > 1 ? streamPicks(pick).mediaSourceId : null
-      const picked = await party.watchParty.pick(target, version)
-      if (!picked) {
-        toast(party.watchParty.state().error || $L('Unable to pick this for the Watch Party'))
-        return
-      }
-      toast(suggested ? $L('Added to the Watch Party vote') : $L('Picked for the Watch Party'))
-      const app = shellApp()
-      if (app && app.openParty) app.openParty()
-    } finally {
-      picking = false
-    }
-  }
-
   // The picked server's copy opens in this page's place, or in a Quick Look drawer's.
   const switchServer = async () => {
     const c = m.copies
@@ -1173,14 +1125,9 @@ export default function Details(props) {
     const tg = m.actTarget
     const it = tg || m.item
     if (id === 'resume') playOwn(true, tg)
-    else if (id === 'watchWithGroup') watchWithGroup(tg)
     else if (id === 'play') tg ? playPick(tg, false) : play()
     else if (id === 'shuffle') shuffle(tg)
-    else if (id === 'goToSeries' && it.Type === 'Book') {
-      loadBookSeries(m.api, it)
-        .then((series) => series && openBookSeries(router, series))
-        .catch(() => {})
-    } else if (id === 'goToSeries') router.to(`/details/${it.SeriesId}`, detailsData(props.server))
+    else if (id === 'goToSeries') router.to(`/details/${it.SeriesId}`, detailsData(props.server))
     else if (id === 'version' || id === 'audio' || id === 'subtitles')
       modal('openTracks', id, { item: it, tracks: holderOf(tg).tracks, preferExternal: settings().preferExternalSubtitles === true })
     else if (id === 'server') switchServer()
@@ -1452,7 +1399,7 @@ export default function Details(props) {
     if (turn !== m.reloads) return
     const read = [seasons, episodes, seriesEpisodes, nextUp].filter(Boolean)
     userDataSync.recordFromServer(read.reduce((items, r) => items.concat(r.Items || []), []))
-    const keep = (r) => withoutBlockedItems(r.Items || [], it.OfficialRating)
+    const keep = (r) => (r.Items || [])
     const patch = {}
     if (seasons) patch.seasons = keep(seasons)
     if (episodes) patch.episodes = keep(episodes)
@@ -1619,7 +1566,7 @@ export default function Details(props) {
         canClaimRecording: false,
         resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
         isReadableBook: false,
-        offersStreamOptions: supportsSelection && !isKidsMode(settings()),
+        offersStreamOptions: supportsSelection,
         bookSeriesItem: null,
         serverName: '',
       },
@@ -1639,11 +1586,6 @@ export default function Details(props) {
       if (target) playItem(target, shouldResumeTarget(target), { queue: queue.map((x) => x.Id) })
     } else if (t === 'Playlist') {
       playFromList(m.shownTracks, m.shownTracks[0])
-    } else if (t === 'MusicAlbum') {
-      playFromList(L.albumTracks, L.albumTracks[0])
-    } else if (t === 'Book' && bookReader(it)) {
-      // shortcut: a newer format the TV can't open still goes to the reader, without the Books page's explanation dialog.
-      router.to(`/read/${it.Id}`)
     } else {
       playOwn(false)
     }
@@ -1768,7 +1710,6 @@ export default function Details(props) {
   // differently: lay the page out again.
   createEffect(on(() => store.settingsVersion, () => m.item && paint(), { defer: true }))
   // Joining or leaving a group or a room shows or hides Watch with group.
-  createEffect(on(() => store.watchPartyActive, () => m.item && paintSoon(), { defer: true }))
   // The nav comes back each time this page is on top again, hidden only over a playlist.
   if (page) {
     createEffect(

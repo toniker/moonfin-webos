@@ -1,7 +1,6 @@
 import $L from '../../../services/i18n.js'
 import { For, createMemo, createSelector, createSignal } from 'solid-js'
 import { hidesMediaDescription } from '../../../pages/Details/detailsMedia.js'
-import { kidsModeSettings } from '../../../utils/kidsMode.js'
 import * as settings from '../../../state/settings.js'
 import { thumbUrl } from '../../images.js'
 import { fontFor, textWidth, uiFont } from '../../text.js'
@@ -74,7 +73,7 @@ export default function QueueBrowser(props) {
 
   const open = (list, at) => {
     entries = list
-    const st = kidsModeSettings(settings.all())
+    const st = settings.all()
     const laid = episodeRows(
       list.map((it) => (hidesMediaDescription(it, st) ? { ...it, Overview: '' } : it)),
       null,

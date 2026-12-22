@@ -7,7 +7,6 @@ import { rowFont, rowUiFont } from './rowFont.js'
 import { reDy } from './faces.js'
 import AccountBlock from './AccountBlock.jsx'
 import EditorBlock from './EditorBlock.jsx'
-import SocialBlock from './SocialBlock.jsx'
 import { fx } from './fx.js'
 import { COLUMN_W } from './layoutRows.js'
 import { fontScale, themeSpacing, uiFont } from '../../text.js'
@@ -129,9 +128,6 @@ export default function SettingsBlock(props) {
         </Match>
         <Match when={area() === 'edit'}>
           <EditorBlock m={m()} focusSid={props.focusSid} p={p()} fade={props.fade} slide={props.slide} />
-        </Match>
-        <Match when={area() === 'social'}>
-          <SocialBlock m={m()} focusSid={props.focusSid} p={p()} fade={props.fade} slide={props.slide} />
         </Match>
       </Switch>
     </view>

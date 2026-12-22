@@ -1,6 +1,5 @@
 import * as multiServerManager from './multiServerManager';
 import {createApiForServer} from './jellyfinApi';
-import {withoutBlockedItems} from './parentalControls';
 import {profileProof, siloSessionOfAccount} from './siloSession';
 import {deduplicateMediaItems} from '../utils/mediaDedup';
 import {foldCopies} from '../utils/mergedCopies';
@@ -115,7 +114,7 @@ export const executeAll = async (apiFn, options = {}) => {
 	});
 
 	// Libraries and the like carry no rating, so they pass through untouched.
-	let processedResults = withoutBlockedItems(results);
+	let processedResults = results;
 
 	if (dedupe === 'provider') {
 		processedResults = deduplicateMediaItems(processedResults);
@@ -174,7 +173,7 @@ export const readLibrariesFromAllServers = async () => {
 			return [];
 		}
 	}));
-	return {libraries: groupLibrariesByServer(withoutBlockedItems(perServer.flat())), complete};
+	return {libraries: groupLibrariesByServer(perServer.flat()), complete};
 };
 
 export const getLibrariesFromAllServers = async () => (await readLibrariesFromAllServers()).libraries;
@@ -361,7 +360,7 @@ export const getGenreItemsFromAllServers = async (params) => {
 		})
 	);
 
-	const allItems = withoutBlockedItems(results.flatMap(r => r.items));
+	const allItems = results.flatMap(r => r.items);
 	const totalCount = results.reduce((sum, r) => sum + r.count, 0);
 
 	return {

@@ -3,7 +3,6 @@
 import { activeThemeId } from '../ui/theme.js'
 import { resolveThemeById } from '../theme/themeRegistry.js'
 import { CATALOGS, screenTree, themeTree } from '../theme/screenLayout.js'
-import { isKidsMode } from '../utils/kidsMode.js'
 
 export const SWITCH = 'themeScreenLayouts'
 export const MEDIA_BAR_SWITCH = 'themeMediaBarLayout'
@@ -38,7 +37,7 @@ export const themeTreeChanges = (from, to, screen) => {
   return !!next && !sameTree(treeOf(from.screens, screen), next)
 }
 
-const treesTaken = (s, key) => s[key] === true && !isKidsMode(s)
+const treesTaken = (s, key) => s[key] === true
 
 // The details tree, or null for the picked Details Screen Style
 export const detailsTree = (s) => (treesTaken(s, SWITCH) ? treeOf(screensOf(s), 'details') : null)

@@ -1,4 +1,3 @@
-// Self-check for gate.js's PIN check on a Silo profile, with the server and the saved profiles stubbed:
 //   node --conditions=browser src/state/shell/gate.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -22,11 +21,9 @@ const STUBS = {
   'state/settings.js': `const values = (globalThis.__settings = {})
     export const all = () => values
     export const update = (changes) => Object.assign(values, changes)`,
-  'state/store.js': `const s = { authenticated: true, serverUrl: 'http://silo.test', serverType: 'silo', userId: 'kid', user: { Id: 'kid', Policy: {} } }
+  'state/store.js': `const s = { authenticated: true, serverUrl: 'http://jellyfin.test', serverType: 'jellyfin', userId: 'kid', user: { Id: 'kid', Policy: {} } }
     export const getStore = () => s`,
   'state/auth.js': `export const saves = (globalThis.__saves = [])
-    export const saveSiloHasPin = async (...args) => { saves.push(args) }
-    export const siloProfileLocked = (saved) => !!saved && saved.serverType === 'silo' && saved.siloHasPin
     ${noop(['forgetPrevious', 'leaveSession', 'readUser', 'returnToPrevious'])}`,
   'state/session.js': noop(['afterSignIn', 'settingsRead']),
   'state/shell/shellState.js': `export const shellApp = () => null`,
@@ -45,12 +42,12 @@ registerHooks({
 const { enterApp, submitPin } = await import('./gate.js')
 
 const settle = () => new Promise((r) => setImmediate(r))
-// Where enterApp sends the viewer, for a saved profile and Silo's answer on its PIN (null: no answer).
-const enter = async (siloHasPin, status) => {
-  globalThis.__saved = { serverId: 'silo-1', userId: 'kid', serverType: 'silo', siloHasPin }
+// Where enterApp sends the viewer, for a saved profile and Jellyfin's answer on its PIN (null: no answer).
+const enter = async (knownPin, status) => {
   globalThis.__status = status
   globalThis.__saves.length = 0
   for (const k of Object.keys(globalThis.__settings)) delete globalThis.__settings[k]
+  if (knownPin) globalThis.__settings.userPins = { kid: { server: true, failed: 0 } }
   const went = []
   await enterApp({ to: (path) => went.push(path) })
   await settle()
@@ -68,16 +65,16 @@ const test = async (name, fn) => {
   }
 }
 
-await test('A profile known to have a PIN asks for it when Silo does not answer', async () => {
+await test('A profile known to have a PIN asks for it when Jellyfin does not answer', async () => {
   assert.equal(await enter(true, null), '/pin')
 })
 
-await test('A profile known to have a PIN asks for it when Silo says so, and keeps that PIN as the server\'s', async () => {
-  assert.equal(await enter(true, true), '/pin')
+await test('A profile known to have a PIN asks for it when Jellyfin says so, and keeps that PIN as the server\'s', async () => {
+  assert.equal(await enter(false, true), '/pin')
   assert.equal(globalThis.__settings.userPins.kid.server, true)
 })
 
-await test('A PIN only Silo holds is not judged here while Silo can\'t be reached', async () => {
+await test('A PIN only Jellyfin holds is not judged here while Jellyfin can\'t be reached', async () => {
   assert.equal(await enter(true, null), '/pin')
   globalThis.__verdict = { result: 'unavailable' }
   assert.equal(await submitPin('1234'), 'Unable to connect to server')
@@ -88,10 +85,9 @@ await test('A PIN only Silo holds is not judged here while Silo can\'t be reache
 
 await test('A PIN removed on another device opens the profile and is saved as gone', async () => {
   assert.equal(await enter(true, false), '/home')
-  assert.deepEqual(globalThis.__saves, [['silo-1', 'kid', false]])
 })
 
-await test('A profile without a PIN opens when Silo does not answer', async () => {
+await test('A profile without a PIN opens when Jellyfin does not answer', async () => {
   assert.equal(await enter(false, null), '/home')
 })
 

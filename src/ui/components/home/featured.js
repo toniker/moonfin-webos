@@ -6,10 +6,7 @@ import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
 import { tmdbDetailFields } from '../../../utils/tmdbDetails.js'
 import { retainPermitted } from '../../../services/libraryScope.js'
 import { bareId } from '../../../utils/libraryScopeRules.js'
-import { getActiveParentalFilter, getBlockedRatings } from '../../../services/parentalControls.js'
 import { IMDB_PRESETS, fetchCustomHomeRow, fetchExternalPresetRow } from '../../../utils/externalHomeRows.js'
-import { withoutBlockedOrUnrated } from '../../../utils/parentalFilter.js'
-import { isKidsMode } from '../../../utils/kidsMode.js'
 import { DATED_SOURCES, newMovieOf, recentEpisodes } from '../../../utils/mediaBarNewRelease.js'
 import { isWatchedForRecentRow } from '../../../utils/latestMediaRowNormalizer.js'
 import { parseServerDate } from '../../../utils/serverDate.js'
@@ -38,7 +35,7 @@ export const panelColor = () => {
 }
 
 // Kids Mode has no media bar, so Home leads with the My Shows, My Movies and My Games buttons.
-export const barEnabled = () => settings.get('featuredBarStyle') !== 'off' && !isKidsMode(settings.all())
+export const barEnabled = () => settings.get('featuredBarStyle') !== 'off'
 
 // The settings and blocked ratings that decide what the bar holds or how it draws. Home reloads the bar when one changes.
 export const featuredKey = () => {
@@ -48,8 +45,8 @@ export const featuredKey = () => {
     s.featuredContentType, s.featuredItemCount,
     s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
-    isKidsMode(s), s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
-    s.mediaBarFollowedFirst === true, mediaBarTree(s), getBlockedRatings(),
+     s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
+    s.mediaBarFollowedFirst === true, mediaBarTree(s), [],
   ])
 }
 
@@ -309,15 +306,12 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
   ])
   const detailsSupported = !!(ping && ping.tmdbDetailsSupported === true)
   const seen = {}
-  const pool = withoutBlockedOrUnrated(
-    [].concat(...lists).filter((item) => {
+  const pool = [].concat(...lists).filter((item) => {
       const key = titleKey(item)
       if (!key || seen[key]) return false
       seen[key] = true
       return matchesContentType(item, s.featuredContentType) && !!(item._externalBackdropUrl || detailsSupported)
-    }),
-    getActiveParentalFilter()
-  )
+    })
   const picks = shuffle(pool).slice(0, count)
   // A dated source's titles keep their newest first order, with the list titles taking every other place.
   const mixed = dated
@@ -338,7 +332,6 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
 export const loadFeaturedItems = async () => {
   const s = settings.all()
   const count = s.featuredItemCount || 10
-  const parental = getActiveParentalFilter()
   const sourceType = s.mediaBarSourceType || 'random'
   // The saved picks sync across servers, so only what this server still offers and allows is trusted.
   const picked = s.mediaBarLibraryIds || []
@@ -347,7 +340,7 @@ export const loadFeaturedItems = async () => {
   const collectionIds = s.mediaBarCollectionIds || []
   const sourceIds = libraryIds.concat(collectionIds)
   const hasSourceFilter = sourceIds.length > 0
-  const externalIds = s.useMoonfinPlugin && !isKidsMode(s) ? s.mediaBarExternalLists || [] : []
+  const externalIds = s.useMoonfinPlugin ? s.mediaBarExternalLists || [] : []
   const followed = s.mediaBarFollowedFirst === true
   // The server only says how much of a series was watched when asked for its episode count.
   const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
@@ -361,8 +354,7 @@ export const loadFeaturedItems = async () => {
     item.Type !== 'BoxSet' &&
     hasArt(item) &&
     matchesContentType(item, s.featuredContentType) &&
-    withoutExcludedGenres([item], s.excludedGenres).length > 0 &&
-    withoutBlockedOrUnrated([item], parental).length > 0
+    withoutExcludedGenres([item], s.excludedGenres).length > 0
   const pickFrom = (pool) => followedFirst(shuffle(pool.filter(isUsable)), followed).slice(0, count)
 
   let items = []
@@ -374,7 +366,7 @@ export const loadFeaturedItems = async () => {
     // The plugin answers from the synced picks of the profile this TV syncs with. It takes no count, so
     // a set the blocked ratings leave empty falls back to the draws below.
     const res = await seerrApi.getMoonfinMediaBar(getServerUrl(), getApiKey(), activeSyncProfile(s.syncProfile)).catch(() => null)
-    const allowed = withoutBlockedOrUnrated(itemsOf(res), parental)
+    const allowed = itemsOf(res)
     if (allowed.length) items = await withBarFields(allowed)
   }
 

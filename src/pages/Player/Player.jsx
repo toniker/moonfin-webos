@@ -25,7 +25,6 @@ import ChannelCarousel from '../../ui/components/player/ChannelCarousel.jsx'
 import LiveFailedCard from '../../ui/components/player/LiveFailedCard.jsx'
 import LiveRecordingDialog from '../../ui/components/player/LiveRecordingDialog.jsx'
 import PlayerOsd from '../../ui/components/player/PlayerOsd.jsx'
-import KidsPlayerOsd from '../../ui/components/player/KidsPlayerOsd.jsx'
 import SubtitleSearch from '../../ui/components/modals/SubtitleSearch.jsx'
 import {
   mapSubtitleStreamsFromMediaSource,
@@ -53,9 +52,6 @@ import {
 import { getH264FallbackProfile } from '../../services/deviceProfile.js'
 import { setLiveTvLastChannelId } from '../../services/liveTvLastChannel.js'
 import * as engine from '../../state/videoEngine.js'
-import * as party from '../../state/watchParty.js'
-import { openPartyChat, openPartyPanel } from '../../ui/components/party/PartyLayer.jsx'
-import { stop as stopAudio } from '../../state/audioPlayer.js'
 import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
@@ -65,8 +61,7 @@ import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
 import { formatClockTime } from '../../utils/clock.js'
 import { episodeLine, programAiringAt } from '../../utils/liveTvGuide.js'
-import { directPlayAudio, kidsAudioChoices, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
-import { isKidsMode } from '../../utils/kidsMode.js'
+import { directPlayAudio, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
 import { languageOwnName } from '../Settings/settingsOptions.js'
 import { shouldAskStillWatching } from '../../utils/stillWatching.js'
 import { buildPlaybackInfo } from '../../utils/playbackInfo.js'
@@ -74,7 +69,7 @@ import { isHdrOutput } from '../../utils/videoRange.js'
 import { canBrowseEpisodes } from '../../utils/episodeBrowser.js'
 import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrackDetail } from '../../utils/trackLabels.js'
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
-import { kidsSubtitle, resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
+import { resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
 import { resolveSeriesAudio } from './initialAudio.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
@@ -189,8 +184,6 @@ const pick = (v) => (v == null || v === '' ? undefined : Number(v))
 // subtitleStreamIndex, mediaSourceId, queue, slideshow and server. `s` holds what draws and `my` the rest.
 export default function Player(props) {
   const store = getStore()
-  // Kids Mode swaps the controls for its own big ones and leaves out the paused description.
-  const kids = isKidsMode(settings.all())
   const s = reactive({
     position: 0,
     dur: 0,
@@ -236,7 +229,6 @@ export default function Player(props) {
     isFavorite: false,
     zoomMode: 'fit',
     qualityOn: pick(props.forceBitrate) != null,
-    inParty: false,
     seeking: false,
     scrubPos: -1,
     stepSec: 10,
@@ -365,33 +357,6 @@ export default function Player(props) {
     const dim = s.hdr ? Number(settings.get('hdrControlsDimming')) || 0 : 0
     return dim > 0 ? 1 - dim / 100 : 1
   }
-  // What Kids Mode's controls show besides the bar and the buttons, and the tracks behind them.
-  const kidsView = createMemo(() => {
-    const head = s.osdHead
-    if (!kids || !head) return null
-    const item = my.item || {}
-    const info = my.info || {}
-    const audio = s.audioCount ? info.audioStreams || [] : []
-    const spoken = (audio.find((x) => x.index === s.audioAt) || {}).language || ''
-    const choices = kidsAudioChoices(audio)
-    const target = kidsSubtitle(s.subCount ? info.subtitleStreams || [] : [], spoken, currentLocale(), settings.all(), my.secIndex)
-    const n = s.nextId && my.next
-    return {
-      head: { logo: head.logo, name: item.SeriesName || item.Name || '', episode: item.SeriesName ? item.Name || '' : '' },
-      spoken,
-      choices,
-      target,
-      language: choices.length && spoken ? languageOwnName(spoken) : null,
-      words: s.subOn || target ? { on: s.subOn } : null,
-      next: n
-        ? {
-            title: n.Name || '',
-            number: n.IndexNumber,
-            image: getImageUrl(item._serverUrl || getServerUrl(), n.Id, 'Primary', { maxWidth: 400, quality: 80 }),
-          }
-        : null,
-    }
-  })
   const osdBtns = createMemo(() =>
     osdButtons(
       {
@@ -413,7 +378,6 @@ export default function Player(props) {
         canQueue: s.canQueue,
         isFavorite: s.isFavorite,
         canFavorite: !!s.osdHead && !s.preroll,
-        inParty: s.inParty,
         recordable: s.recordable,
         recordMark: s.recordMark,
       },
@@ -479,7 +443,6 @@ export default function Player(props) {
   // the item was left, unless the route said not to resume.
   async function start(itemId, startTicks, picks = {}) {
     // playback.js holds one session, so music playing behind has to report its stop first.
-    stopAudio()
     const mine = ++my.startGen
     my.audioAsk = null
     my.pinVersion = !!picks.pinVersion
@@ -548,7 +511,7 @@ export default function Player(props) {
       if (startTicks == null) {
         const saved = !s.isLive && props.resume !== false ? (item.UserData && item.UserData.PlaybackPositionTicks) || 0 : 0
         // A group position is exact, and rewinding it only gets the set seeked forward again.
-        startTicks = party.isInGroup() ? saved : applyResumeRewind(saved, st)
+        startTicks = applyResumeRewind(saved, st)
         s.position = startTicks / TICKS
         my.pos = s.position
       }
@@ -690,7 +653,7 @@ export default function Player(props) {
       }
       const title = item.SeriesName || item.Name || ''
       s.pauseInfo =
-        !kids && settings.get('showDescriptionOnPause') && item.Overview
+        settings.get('showDescriptionOnPause') && item.Overview
           ? {
               label: $L('Paused').toUpperCase(),
               labelFont: uiFont('bold'),
@@ -700,23 +663,6 @@ export default function Player(props) {
               textFont: fontFor(item.Overview, 'medium'),
             }
           : null
-      party.attach({
-        itemId,
-        // The first item of this player is a fresh play, which a Jellyfin group takes up for everyone.
-        fresh: mine === 1,
-        play: () => engine.play(),
-        pause: () => engine.pause(),
-        seek: (sec) => engine.seek(sec),
-        currentTime: () => engine.currentTime(),
-        duration: () => engine.duration(),
-        isPaused: () => engine.isPaused(),
-        stop: () => exit(),
-        open: async (id, ticks, groupPicks) => {
-          await stopSession()
-          await start(id, ticks, groupPicks || {})
-          showOsd()
-        },
-      })
       if (my.offMedia) my.offMedia()
       my.offMedia = engine.setMediaSession(
         {
@@ -872,7 +818,7 @@ export default function Player(props) {
       startDelayMs: Math.max(0, Number(settings.get('videoStartDelay') || 0) * 1000),
       forceHlsJs: my.forceHlsJs,
       // A group that hasn't started has the stream wait on its first frame.
-      hold: party.holdsStart(),
+      hold: false,
       ...(tracks || {}),
     })
     if (gone) return
@@ -1110,7 +1056,7 @@ export default function Player(props) {
       s: settings.all(),
     })
     // Skipping inside a group skips the segment for everyone.
-    if (r.skipTo != null && !party.notifyLocal('seek', r.skipTo / TICKS)) engine.seek(r.skipTo / TICKS)
+    if (r.skipTo != null) engine.seek(r.skipTo / TICKS)
     if (r.playNext) {
       autoAdvance(true)
       return
@@ -1252,7 +1198,7 @@ export default function Player(props) {
     if (p.cinema) return skipTrailer()
     my.consecutive = 0
     // Skipping inside a group skips the segment for everyone.
-    if (!party.notifyLocal('seek', p.end / TICKS)) engine.seek(p.end / TICKS)
+    engine.seek(p.end / TICKS)
     dropScrub()
     my.popups.dismissPrompt()
     setPrompt(null)
@@ -1352,7 +1298,7 @@ export default function Player(props) {
       noteSeek()
       noteRewind(my.seekFrom, at)
       aimSeek(at)
-      if (!party.notifyLocal('seek', at)) await engine.seek(at)
+      await engine.seek(at)
       my.popups.seeked()
       bumpOsd()
     }, 600)
@@ -1410,7 +1356,7 @@ export default function Player(props) {
   }
   // With a preview to look at, a scrub pauses playback so the preview holds still, and only play commits it.
   function beginScrub() {
-    if (my.held || !my.tp || settings.get('trickPlayPauseWhileScrubbing') === false || settings.get('trickPlayMode') === 'disabled' || party.isInGroup()) return
+    if (my.held || !my.tp || settings.get('trickPlayPauseWhileScrubbing') === false || settings.get('trickPlayMode') === 'disabled') return
     const wasPlaying = !engine.isPaused()
     my.held = { wasPlaying }
     if (wasPlaying) engine.pause()
@@ -1447,7 +1393,7 @@ export default function Player(props) {
     s.position = at
     my.pos = at
     aimSeek(at)
-    if (!party.notifyLocal('seek', at)) engine.seek(at)
+    engine.seek(at)
   }
   // Play during a held scrub commits it, landing on the scrubbed spot and playing on from there.
   function resumeHeldScrub() {
@@ -1523,10 +1469,6 @@ export default function Player(props) {
       return
     }
     my.consecutive = 0
-    if (party.notifyLocal(engine.isPaused() ? 'play' : 'pause')) {
-      showOsd()
-      return
-    }
     if (engine.isPaused()) unpause()
     else engine.pause()
     s.paused = engine.isPaused()
@@ -1544,7 +1486,6 @@ export default function Player(props) {
   function arrow(dir) {
     const z = my.zone
     if (z === 'skip') {
-      if (dir < 0 && kids) showOsd()
       if (dir < 0 && s.osd) focusSeekbar()
       else if (dir > 0) showOsd()
       return
@@ -1559,7 +1500,7 @@ export default function Player(props) {
     }
     showOsd()
     // The kid controls have no seek bar, so they only come up.
-    if (kids || (s.isLive && !s.liveWindow)) return
+    if ((s.isLive && !s.liveWindow)) return
     focusSeekbar()
     onScrub(dir)
   }
@@ -2457,26 +2398,6 @@ export default function Player(props) {
     }
   }
 
-  async function onKidsAction(action) {
-    const k = kidsView()
-    if (action === 'home') return exit()
-    if (action !== 'words' && action !== 'language') return onOsdAction(action)
-    bumpOsd()
-    if (!k) return
-    if (action === 'words') {
-      if (s.subOn) selectSubtitle(-1)
-      else if (k.target) selectSubtitle(k.target.index)
-      return
-    }
-    const at = k.choices.findIndex((c) => languageMatches(c.language, k.spoken))
-    const next = k.choices[(at + 1) % k.choices.length]
-    if (!next) return
-    await selectAudio(next.index)
-    // Words that are on follow the new voices.
-    if (gone || my.audioIndex !== next.index || !s.subOn) return
-    const words = kidsSubtitle((my.info && my.info.subtitleStreams) || [], next.language, currentLocale(), settings.all(), my.secIndex)
-    if (words && words.index !== my.subIndex) selectSubtitle(words.index)
-  }
   function onOsdAction(action) {
     bumpOsd()
     if (action === 'playPause') togglePlay()
@@ -2500,17 +2421,7 @@ export default function Player(props) {
     else if (action === 'zoom') toggleZoom()
     else if (action === 'jumpToLive') jumpToLive()
     else if (action === 'favorite') toggleFavorite()
-    // The party's chat bar and people panel are the layer's, and the controls hide under them as under any modal.
-    else if (action === 'partyChat' || action === 'party') {
-      if (action === 'party' ? openPartyPanel(closePanel) : openPartyChat(closePanel)) s.panel = action
-    }
     else if (MODALS[action]) openPanel(action)
-  }
-  // A Moonbase party that's playing adds Chat and the party's people to the controls.
-  function syncParty() {
-    const p = party.state().party || {}
-    const onNow = p.backend === 'moonbase' && !!p.room && p.room.phase === 'playing'
-    if (onNow !== s.inParty) s.inParty = onNow
   }
   // A slideshow's own video steps to the item before or after it, which stops this one and hands over.
   async function stepSlideshow(dir) {
@@ -3151,9 +3062,7 @@ export default function Player(props) {
     }),
     engine.on('ended', () => onEnded()),
     engine.on('error', (e) => onError(e)),
-    party.subscribe(() => syncParty()),
   ]
-  syncParty()
   store.navVisible = false
   // What another client's remote reaches while this plays, through the same handlers as the buttons.
   offs.push(
@@ -3241,22 +3150,13 @@ export default function Player(props) {
     // A route without a start position starts where the item was left.
     const given = props.startPositionTicks != null && props.startPositionTicks !== ''
     const ticks = props.resume === false ? 0 : given ? Number(props.startPositionTicks) || 0 : null
-    // A group plays the feature, not Cinema Mode's trailers, which would go to everyone.
-    if (party.isInGroup() && my.prerolls > 0 && my.list[my.prerolls]) {
-      my.listPos = my.prerolls
-      my.prerolls = 0
-      await start(my.list[my.listPos], 0, featureStart(my.list[my.listPos]))
-      if (!gone) focusDefault()
-      return
-    }
-    await start(props.id, ticks == null || party.isInGroup() ? ticks : applyResumeRewind(ticks, settings.all()), featureStart(props.id))
+    await start(props.id, ticks == null ? ticks : applyResumeRewind(ticks, settings.all()), featureStart(props.id))
     // The controls stay away until a key asks for them.
     if (!gone) focusDefault()
   })
   onCleanup(() => {
     gone = true
     my.syncs.forEach((sync) => sync.dispose())
-    party.detach()
     timers.forEach((id) => {
       clearTimeout(id)
       clearInterval(id)
@@ -3277,13 +3177,6 @@ export default function Player(props) {
     // Home and the rows refresh what was watched, and a viewer in a room or a group goes back to its dialog over
     // the page, where they can rejoin. Another player taking this one's place doesn't.
     browseRefresh({ played: true })
-    if (party.inPartyOrGroup()) {
-      setTimeout(() => {
-        const route = router.currentRoute
-        const app = shellApp()
-        if (app && app.openParty && !(route && route.path && route.path.indexOf('/player') === 0)) app.openParty(false)
-      }, 0)
-    }
   })
 
   const pageIs = (kind) => s.panel === kind
@@ -3302,8 +3195,7 @@ export default function Player(props) {
         if (errorScreen()) return exit()
         // Not on a panel or a dialog over it, whose own controls take their clicks.
         if (props.slideshow || my.zone === 'skip' || s.panel !== 'none' || s.dialog) return
-        if (kids) showOsd()
-        else togglePlay()
+        togglePlay()
       }}
       onEnter={() => {
         // The error screen's one control is Go Back.
@@ -3312,7 +3204,7 @@ export default function Player(props) {
           return true
         }
         if (my.zone !== 'page') return true
-        if (props.slideshow || kids) showOsd()
+        if (props.slideshow) showOsd()
         else togglePlay()
         return true
       }}
@@ -3351,7 +3243,7 @@ export default function Player(props) {
           my.consecutive = 0
           showOsd()
           if (resumeHeldScrub()) return
-          if (engine.isPaused() && !party.notifyLocal('play')) unpause()
+          if (engine.isPaused()) unpause()
         })
         return true
       }}
@@ -3359,7 +3251,7 @@ export default function Player(props) {
         whenFree(() => {
           my.consecutive = 0
           showOsd()
-          if (!engine.isPaused() && !party.notifyLocal('pause')) engine.pause()
+          if (!engine.isPaused()) engine.pause()
         })
         return true
       }}
@@ -3449,22 +3341,6 @@ export default function Player(props) {
         height={s.subH}
       />
 
-      {kids ? (
-        <KidsPlayerOsd
-          ref={(n) => (refs.controls = n)}
-          shown={osdShown()}
-          dim={osdDim()}
-          head={kidsView() && kidsView().head}
-          progress={progress()}
-          paused={s.paused}
-          words={kidsView() && kidsView().words}
-          language={kidsView() && kidsView().language}
-          next={kidsView() && kidsView().next}
-          onKidsAction={onKidsAction}
-          onKidsKey={bumpOsd}
-          onKidsPointer={pointOsd}
-        />
-      ) : (
         <PlayerOsd
           ref={(n) => (refs.controls = n)}
           fetching={s.fetching}
@@ -3493,7 +3369,6 @@ export default function Player(props) {
           onOsdAction={onOsdAction}
           onOsdEdge={onOsdEdge}
         />
-      )}
 
       <view width={1920} height={1080} transition={tx({ alpha: { duration: pauseShown() ? 300 : 0, easing: 'ease' } })} alpha={pauseShown() ? 1 : 0}>
         <view width={1920} height={1080} colorLeft="#000000d9" colorRight="#0000004d" />
@@ -3544,7 +3419,7 @@ export default function Player(props) {
 
       <SubtitleFetchIndicator standalone show={s.fetching && !osdShown() && !s.loading && !s.error} />
 
-      <SkipPrompt ref={(n) => (refs.skip = n)} show={skipShown()} prompt={s.skip} skipSegment={skipSegment} bottom={kids ? 660 : undefined} />
+      <SkipPrompt ref={(n) => (refs.skip = n)} show={skipShown()} prompt={s.skip} skipSegment={skipSegment} />
 
       <NextUpCard ref={(n) => (refs.nextup = n)} show={nextUpShown()} card={s.nextCard} countdown={s.nextCount} onNextUp={onNextUp} />
 
@@ -3555,7 +3430,7 @@ export default function Player(props) {
       </view>
       <view>
         <Show when={pageIs('queue')}>
-          <QueueBrowser ref={(n) => (refs.queue = n)} canPick={() => !party.inPartyOrGroup()} onPick={onEpisode} />
+          <QueueBrowser ref={(n) => (refs.queue = n)} canPick={() => true} onPick={onEpisode} />
         </Show>
       </view>
       <view>

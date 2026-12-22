@@ -13,15 +13,12 @@ import NotificationToast from './ui/components/shell/NotificationToast.jsx'
 import SeasonalTheme from './ui/components/shell/SeasonalTheme.jsx'
 import MergedCopyPicker from './ui/components/modals/MergedCopyPicker.jsx'
 import ItemMenuHost, { DetailModals } from './ui/components/modals/ItemMenuHost.jsx'
-import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notifications.js'
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
 import { current, entries, router, setRouterHooks } from './app/router.js'
 import { focusNav, focusNavEntry } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
-import { Details, WatchParty } from './routes.js'
-import { achievements, clearUnlocks, onAchievementsChange, shownIncomingMessage, syncAchievements } from './state/achievements.js'
-import * as audioPlayer from './state/audioPlayer.js'
+import { Details } from './routes.js'
 import { stopThemeMusic } from './state/themeMusic.js'
 import * as auth from './state/auth.js'
 import * as settings from './state/settings.js'
@@ -42,14 +39,10 @@ import { activateApp, exitApp } from './utils/appLifecycle.js'
 import { setupPlatformLifecycle } from './services/video.js'
 import { recheckAccess } from './state/shell/access.js'
 import { afterHomeReady } from './utils/homeReady.js'
-import { isKidsMode } from './utils/kidsMode.js'
 import { copiesOf, hasMergedCopies, mergesLibraries, rememberOpenedCopies } from './utils/mergedCopies.js'
 import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
-import { endSessionByServer, playsSiloSession } from './services/playback.js'
-import { roomBlocksTransport } from './services/syncPlay.js'
-import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.js'
 import { offerRemoteSearch } from './pages/Search/remoteSearch.js'
 import { startPointer } from './app/pointer.js'
 import PointerRing from './ui/components/PointerRing.jsx'
@@ -57,14 +50,13 @@ import { detailSettingsStyle } from './state/themeTrees.js'
 
 // Home's first frame needs none of these, and they were a quarter of the code a TV compiled before it.
 // Each loads when it's first opened, or in the background once Home has shown (preloadNext).
-const PartyLayer = lazy(() => import('./ui/components/party/PartyLayer.jsx'))
 const ShuffleOverlay = lazy(() => import('./ui/components/library/ShuffleOverlay.jsx'))
 const AccountMenu = lazy(() => import('./ui/components/shell/AccountMenu.jsx'))
 const AvatarPicker = lazy(() => import('./ui/components/shell/AvatarPicker.jsx'))
 const ServerMessages = lazy(() => import('./ui/components/shell/ServerMessages.jsx'))
 const UpdateNotification = lazy(() => import('./ui/components/shell/UpdateNotification.jsx'))
 const Screensaver = lazy(() => import('./ui/components/shell/Screensaver.jsx'))
-const PRELOADS = [Details, DetailModals, AccountMenu, ShuffleOverlay, PartyLayer, ServerMessages, AvatarPicker, UpdateNotification, Screensaver]
+const PRELOADS = [Details, DetailModals, AccountMenu, ShuffleOverlay, ServerMessages, AvatarPicker, UpdateNotification, Screensaver]
 
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
@@ -82,9 +74,7 @@ const paintPage = (css) => {
 // The screens before Home, which draw no nav bar and never get the screensaver.
 const GATE_ROUTES = ['/', '/login', '/pin', '/setup']
 const NO_NAV =
-  /^\/(library|genre|genres|favorites|livetv|recordings|games|music|books|photos|album|artist|player|trailer|read|nowplaying|seerr\/browse)(\/|$)/
-// Kids Mode refuses these however they're reached, from a home row or a search result too.
-const KIDS_BLOCKED = /^\/(livetv|recordings|seerr|calendar)/
+  /^\/(library|genre|genres|favorites|livetv|recordings|player|trailer|seerr\/browse)(\/|$)/
 // While Time's up shows, Back and the arrows reach nothing behind it.
 const SWALLOW = { 8: 1, 27: 1, 461: 1, 10009: 1, 37: 1, 38: 1, 39: 1, 40: 1 }
 // The screensaver stays built through its 1s fade out.
@@ -101,8 +91,7 @@ const Shell = (props) => {
   const atPlayer = createMemo(() => routePath().indexOf('/player') === 0)
   const [overlay, setOverlay] = createSignal('')
   const [saverBuilt, setSaverBuilt] = createSignal(false)
-  const [partyLayer, setPartyLayer] = createSignal(false)
-  const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null, badgeNote: null, chatNote: null })
+  const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null })
   const refs = {}
   let toNav = false
   // The nav entry an overlay was opened from, which focus goes back to when the nav style can, and
@@ -110,9 +99,8 @@ const Shell = (props) => {
   let navEntry = null
   let navPage = null
   let fresh = false
-  let badges = []
 
-  // No nav over the sign-in gates, the player, the game screens or the pages that bring their own
+  // No nav over the sign-in gates, the player, the pages that bring their own
   // header. A trailer only fades it, through store.navVisible.
   const chrome = createMemo(() => store.authenticated && GATE_ROUTES.indexOf(routePath()) < 0 && !NO_NAV.test(routePath()))
   const pageBackground = createMemo(() => {
@@ -192,11 +180,6 @@ const Shell = (props) => {
     openMessages(nav = true) {
       openOverlay('messages', nav)
     },
-    openParty(nav = true) {
-      if (!store.authenticated) return
-      setPartyLayer(true)
-      openOverlay('party', nav)
-    },
     openShuffle() {
       if (store.authenticated) openOverlay('shuffle', 'shuffle')
     },
@@ -238,11 +221,9 @@ const Shell = (props) => {
       router.to('/login', {}, { inHistory: false })
     },
     onTimesUp() {
-      if (audioPlayer.audio.active) audioPlayer.stop()
       stopThemeMusic()
       setOverlay('')
-      // A trailer, a game or a book plays in its own page, and only leaving the page stops it.
-      if (/^\/(player|trailer|games\/play|read|nowplaying)(\/|$)/.test(routePath())) router.to('/home')
+      if (/^\/(player|trailer)(\/|$)/.test(routePath())) router.to('/home')
     },
     // The account stays saved, so it can be picked again once its hours are back.
     onTimesUpSwitch() {
@@ -254,8 +235,6 @@ const Shell = (props) => {
       auth.leaveSession()
       router.to('/login', {}, { inHistory: false })
     },
-    // The notification banners: one each for Seerr's stream, a message sent from another client,
-    // the unlocked badges in turn and the chats in turn, all at the top right.
     showRemoteMessage(text, header) {
       setNote('remoteNote', { key: Date.now(), title: (header && header.trim()) || $L('Remote message'), body: text })
     },
@@ -271,38 +250,11 @@ const Shell = (props) => {
       if (title || body) setNote('streamNote', { key: Date.now(), title, body })
     },
     onNoteDone(slot) {
-      if (slot === 'badgeNote') {
-        badges.shift()
-        setNote('badgeNote', badges[0] || null)
-      } else if (slot === 'chatNote') shownIncomingMessage()
-      else setNote(slot, null)
+      setNote(slot, null)
     },
   }
   setShellApp(app)
 
-  const onAchievements = () => {
-    const found = achievements().unlocks
-    if (found) {
-      clearUnlocks()
-      const list = badgeNotes(found, routePath().indexOf('/player') === 0)
-      const idle = !badges.length
-      list.forEach((note) => badges.push(note))
-      if (idle && list.length) setNote('badgeNote', list[0])
-    }
-    syncChat()
-  }
-  // The first chat waiting gets the banner, unless the viewer is watching something with chat
-  // banners muted, which drops it.
-  const syncChat = () => {
-    const thread = achievements().incomingMessages[0] || null
-    if (thread && muteChat(settings.get('muteChatBannersDuringPlayback'), routePath().indexOf('/player') === 0)) {
-      shownIncomingMessage()
-      return
-    }
-    const note = thread ? chatNote(thread) : null
-    const shown = untrack(notes).chatNote
-    if (!note || !shown || shown.key !== note.key) setNote('chatNote', note)
-  }
 
   // A title several servers hold, from a merged library, first asks which server's copy to open,
   // and with Merge Libraries by Type on every title is looked up on the other servers first. Only
@@ -365,7 +317,7 @@ const Shell = (props) => {
     // A title only in Seerr (/seerr/item/:mediatype/:id) opens in the drawer too. A book opened from
     // its series is never drawn there, and keeps the series for its page.
     const seerr = /^\/seerr\/item\/(tv|movie)\/(\d+)/.exec(path)
-    if ((!seerr && path.indexOf('/details/') !== 0) || detailSettingsStyle(s) !== 'v8' || isKidsMode(s) || (to.data && to.data.bookSeries)) return false
+    if ((!seerr && path.indexOf('/details/') !== 0) || detailSettingsStyle(s) !== 'v8') return false
     if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
     const id = seerr ? seerr[2] : to.params && to.params.id
     if (!id) return false
@@ -412,22 +364,11 @@ const Shell = (props) => {
       const copy = await copyFor(to)
       if (copy !== true) return copy
       if (quickLookFor(to)) return false
-      // /party opens the Watch Parties dialog over the page instead of replacing it.
-      if (to.path === '/party') {
-        app.openParty(false)
-        return false
-      }
-      if (KIDS_BLOCKED.test(to.path) && isKidsMode(settings.all())) return '/home'
-      // In Kids Mode the nav's Search opens My Shows. A query or Say it still means search.
-      if (to.path === '/search' && !(to.data && Object.keys(to.data).length) && isKidsMode(settings.all())) return { path: '/kids/shows', data: { fromSearch: true } }
       // Silo with requests off has nothing to discover, only its issues.
       if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
     afterEach(to) {
-      syncChat()
       quickLookAfter()
-      // A party that starts playing leaves its dialog for the player.
-      if (untrack(overlay) === 'party' && to.path.indexOf('/player') === 0) setOverlay('')
       if (to.path === '/home') {
         // The previous account's pages, kept alive in the back history, go once Home shows for the next.
         if (fresh) {
@@ -439,9 +380,6 @@ const Shell = (props) => {
     },
   })
 
-  // Achievements start over on every sign-in, user switch and sign-out.
-  const achievementsKey = createMemo(() => (store.authenticated ? `${store.serverUrl}|${store.userId}` : ''))
-  createEffect(on(achievementsKey, (key) => syncAchievements(key)))
   // The incomplete recordings service keeps in step with the plugin's ping, the Moonfin plugin
   // setting and the signed in user.
   createEffect(
@@ -474,7 +412,7 @@ const Shell = (props) => {
   // two, which a key press would wait out.
   let keyAt = 0
   const preloadNext = (i = 0) => {
-    if (i >= PRELOADS.length) return setPartyLayer(true)
+    if (i >= PRELOADS.length) return
     if (GATE_ROUTES.indexOf(routePath()) < 0 && Date.now() - keyAt > 1500) {
       PRELOADS[i]
         .preload()
@@ -495,7 +433,6 @@ const Shell = (props) => {
     }
   }
   onMount(() => {
-    onAchievementsChange(onAchievements)
     window.addEventListener('keydown', onKey, true)
     onCleanup(startPointer())
     afterHomeReady().then(() => preloadNext())
@@ -528,17 +465,6 @@ const Shell = (props) => {
         queueItems() {},
       },
     })
-    // Silo's playback control lane runs its commands the way a Jellyfin remote's are run.
-    onCleanup(
-      setSiloPlaybackControlHandlers({
-        run: remoteControl.handleMessage,
-        plays: playsSiloSession,
-        terminate: endSessionByServer,
-        // An admin stopped playback from Silo's dashboard and said why.
-        stopped: (reason) => app.showRemoteMessage(reason, $L('Playback was stopped on the Silo server.')),
-        transportHeld: roomBlocksTransport,
-      }),
-    )
     router.to('/')
   })
   onCleanup(() => window.removeEventListener('keydown', onKey, true))
@@ -556,7 +482,6 @@ const Shell = (props) => {
   )
 
   // What no page or nav handled. Back goes back, and asks to exit where there's nowhere to go.
-  // Media keys left unhandled control the music from anywhere.
   const onBack = () => {
     if (routePath() === '/home' || !router.back()) requestExit()
     return true
@@ -567,21 +492,12 @@ const Shell = (props) => {
       width={1920}
       height={1080}
       onBack={onBack}
-      onPlay={() => audioPlayer.audio.active && !audioPlayer.audio.playing && audioPlayer.toggle()}
-      onPause={() => audioPlayer.audio.playing && audioPlayer.toggle()}
-      onPlayPause={() => audioPlayer.toggle()}
-      onStop={() => audioPlayer.audio.active && audioPlayer.stop()}
     >
       {props.children}
       <SeasonalTheme layer="particles" on={seasonalOn()} />
       <NavBar show={chrome()} hidden={!store.navVisible} />
       <SeasonalTheme layer="follower" on={seasonalOn()} />
       <view id="overNav" width={1920} height={1080} />
-      <view>
-        <Show when={partyLayer() || atPlayer()}>
-          <PartyLayer atPlayer={atPlayer()} />
-        </Show>
-      </view>
       {/* Quick Look's drawer. It holds focus while its title loads, so presses that land under the
           drawer stay in it, and Back closes it. */}
       <view>
@@ -694,15 +610,8 @@ const Shell = (props) => {
       <ItemMenuHost />
       <MergedCopyPicker ref={(n) => (pickerRef = n)} />
       <Toast />
-      <view>
-        <Show when={overlay() === 'party'}>
-          <WatchParty ref={keep('party')} />
-        </Show>
-      </view>
       <NotificationToast lane="streamNote" note={notes().streamNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="remoteNote" note={notes().remoteNote} onNoteDone={app.onNoteDone} />
-      <NotificationToast lane="badgeNote" note={notes().badgeNote} onNoteDone={app.onNoteDone} />
-      <NotificationToast lane="chatNote" note={notes().chatNote} onNoteDone={app.onNoteDone} />
       <PointerRing />
       <view>
         <Show when={shell.saver || saverBuilt()}>

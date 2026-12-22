@@ -13,7 +13,6 @@ import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
 import {notificationChoicesKept} from '../../services/notificationPrefs.js';
 import {browseRefresh} from '../../state/browseCache.js';
-import {kidsGrownUpNames, kidsGrownUpTitles} from '../../utils/kidsMode.js';
 
 // Merging changes which libraries exist, so every screen listing them reloads them.
 const toggleMergeLibraries = (settings, setSetting) => {
@@ -42,13 +41,11 @@ import {
 	getGenresRowItemFilterOptions,
 	getHomeRowSortOptions, getPlaylistCollectionSortOptions, getStudioSortOptions,
 	getHomeBackdropStyleOptions,
-	getBookLibraryStyleOptions,
 	getLibraryStyleOptions,
 	getDateFormatOptions,
 	getMediaBarSortOrderOptions,
 	getMediaBarSourceOptions,
 	getMediaPreviewModeOptions,
-	getMusicLibraryStyleOptions,
 	getModernCardTransitionSpeedOptions,
 	getImageTypeOptions,
 	getLoadingAnimationImageOptions,
@@ -63,7 +60,6 @@ import {
 	topNavbarStyleHint,
 	getSidebarStyleOptions,
 	sidebarStyleHint,
-	getWatchPartyServiceOptions,
 	getNewReleaseDaysOptions,
 	getNewMovieDaysOptions,
 	getNewReleaseKindOptions,
@@ -273,14 +269,7 @@ const xboxPassesThrough = (ctx) => whenXboxPassthrough(ctx) && !!ctx.settings.xb
 const whenCertificateChoice = (ctx) => ctx.isWebOS || ctx.isVega || ctx.isXbox;
 // Samsung sets decode AC3 and E-AC3 themselves, so these two toggles only do anything on webOS
 const whenWebOSPassthrough = (ctx) => whenPassthrough(ctx) && ctx.isWebOS;
-const whenWatchParties = (ctx) => ctx.settings.syncplayEnabled !== false;
-// Plex has one backdrop per item, so a details page there has none to move through.
 const whenBackdropCycling = (ctx) => ctx.settings.detailsBackdropEnabled !== false && ctx.serverType !== 'plex';
-// The drift correction rows are for SyncPlay groups and Moonbase's rooms. Silo's own rooms correct drift themselves.
-const whenDriftCorrection = (ctx) => whenWatchParties(ctx) && ctx.serverType !== 'silo';
-const whenSyncCorrection = (ctx) => whenDriftCorrection(ctx) && ctx.settings.syncPlayAdvancedCorrectionEnabled !== false;
-// Chat, alerts and the choice of what Start makes come with Moonbase's parties.
-const whenMoonbaseParties = (ctx) => whenWatchParties(ctx) && ctx.watchParties?.moonbase === true;
 // TrueHD only reaches a receiver while something may bitstream, in auto and manual mode alike
 const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled' && !ctx.settings.downmixToStereo;
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
@@ -303,40 +292,22 @@ const pickedLabels = (picked, options, emptyLabel) => {
 export const SETTINGS_SCHEMA = [
 	{
 		id: 'account',
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('Account'),
-		description: () => $L('Sign-in, PIN code, Kids Mode, parental controls, and settings sync'),
+		description: () => $L('Sign-in, PIN code, and settings sync'),
 		icon: 'lock',
 		subcategories: [
 			{
 				id: 'account',
 				icon: 'lock',
 				label: () => $L('Account'),
-				description: () => $L('Sign-in, PIN code, Kids Mode, parental controls, and settings sync'),
+				description: () => $L('Sign-in, PIN code, and settings sync'),
 				rows: [
 					{kind: KIND.SECTION, id: 'signIn', label: () => $L('Sign-in')},
 					{kind: KIND.OPTION, key: 'autoLoginBehavior', label: () => $L('Auto Login'), options: getAutoLoginOptions, fallback: () => $L('Last User'), icon: 'person'},
 					{kind: KIND.TOGGLE, key: 'alwaysAuthenticate', label: () => $L('Always Authenticate'), desc: () => $L('Require password even with stored token'), icon: 'lock'},
 					{kind: KIND.NAV, id: 'pinCodeSettings', label: () => $L('PIN Code'), desc: () => $L('Require a PIN to access your account'), icon: 'pin', action: (ctx) => ctx.actions.openScreen('account', 'pinCode', 'setting-pinCodeSettings')},
 					{kind: KIND.SECTION, id: 'family', label: () => $L('Family')},
-					{
-						kind: KIND.NAV,
-						id: 'kidsMode',
-						label: () => $L('Kids Mode'),
-						desc: () => $L('Simplify the app and lock the way out with a PIN'),
-						icon: 'child_care',
-						keywords: () => ['kids', 'child', 'children', 'simple', 'lock', 'pin'],
-						when: (ctx) => !ctx.settings.kidsModeEnabled,
-						action: (ctx) => ctx.actions.openKidsMode()
-					},
-					{
-						kind: KIND.NAV,
-						id: 'parentalControls',
-						label: () => $L('Parental Controls'),
-						desc: () => $L('Content rating restrictions'),
-						icon: 'family_restroom',
-						action: (ctx) => ctx.actions.openParentalControls()
-					},
+
 					{kind: KIND.SECTION, id: 'servers', label: () => $L('Servers')},
 					{kind: KIND.OPTION, key: 'serverSortBy', label: () => $L('Sort Servers By'), options: getServerSortOptions, fallback: () => $L('Server name'), icon: 'swap_horiz'},
 					{
@@ -411,7 +382,6 @@ export const SETTINGS_SCHEMA = [
 				menu: false,
 				label: () => $L('Settings Sync'),
 				rows: [
-					// Plex can't run plugins, so Moonbase for Plex is a companion service with an address of its own.
 					{kind: KIND.CUSTOM, id: 'moonbaseAddress', render: 'moonbaseAddress', when: (ctx) => ctx.serverType === 'plex'},
 					// The status card, the profile picker and the sync actions draw as one block.
 					// It keeps the plugin switch's key, so a search for the switch lands on the
@@ -432,7 +402,6 @@ export const SETTINGS_SCHEMA = [
 	},
 	{
 		id: 'general',
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('General'),
 		description: () => $L('Language, clock, input, and performance'),
 		icon: 'tune',
@@ -480,7 +449,6 @@ export const SETTINGS_SCHEMA = [
 	},
 	{
 		id: 'appearance',
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('Appearance'),
 		description: () => $L('Navigation, home screen, libraries, details page, and themes'),
 		icon: 'palette',
@@ -551,11 +519,11 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'showLiveTvButton', label: () => $L('Show Live TV Button'), desc: () => $L('Show the Live TV button in the navigation bar when the server has a Live TV library'), icon: 'live_tv', when: (ctx) => ctx.hasLiveTv},
 					{kind: KIND.TOGGLE, key: 'showLibrariesInToolbar', label: () => $L('Show Libraries in Toolbar'), desc: () => $L('Show the libraries button in the navigation bar'), icon: 'video_library'},
 					{kind: KIND.TOGGLE, key: 'showLibrariesIndividually', label: () => $L('Show Libraries Individually'), desc: () => $L('Show each library as its own button in the navigation bar instead of in the Libraries menu'), icon: 'video_library', when: (ctx) => ctx.settings.showLibrariesInToolbar !== false},
-					{kind: KIND.TOGGLE, key: 'showSyncPlayButton', label: () => $L('Watch Parties Button'), desc: () => $L('Show the Watch Parties button on the navigation bar'), icon: 'groups', when: (ctx) => ctx.settings.syncplayEnabled !== false},
+
 					{kind: KIND.TOGGLE, key: 'showSeerrButton', label: (ctx) => $L('Show {seerrLabel} Button').replace('{seerrLabel}', ctx.seerrLabel), desc: () => $L('Show the Seerr button in the navigation bar'), when: (ctx) => whenSeerr(ctx) || ctx.seerr.issuesOnly, icon: 'seerr'},
 					{kind: KIND.TOGGLE, key: 'showCalendarButton', label: () => $L('Show Calendar Button'), desc: () => $L('Show the calendar of upcoming episodes and movies in the navigation bar'), when: whenCalendar, icon: 'calendar_month_rounded'},
 					{kind: KIND.TOGGLE, key: 'showServerMessagesButton', label: () => $L('Show Messages Button'), desc: () => $L('Adds a button to the menu for messages sent by your server admin'), icon: 'info_outline_rounded'},
-					{kind: KIND.TOGGLE, key: 'showFriendsButton', label: () => $L('Show Friends Button'), desc: () => $L('Friends and chat from the Achievement Badges plugin'), icon: 'people_alt_rounded', when: (ctx) => ctx.achievements.socialAvailable}
+
 				]
 			},
 			{
@@ -640,9 +608,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'mergeRecentRowsByType', label: () => $L('Merge Recent Rows by Type'), desc: () => $L('Combine separate libraries of the same type for Recently Added and Recently Released home rows.'), icon: 'library_books'},
 					{kind: KIND.OPTION, key: 'recentlyReleasedSeriesType', label: () => $L('Recently Released Series Sort By'), desc: () => $L('Sort Recently Released Series home rows by series, latest season, or latest episode air date'), options: getRecentlyReleasedSeriesTypeOptions, fallback: () => $L('Series'), icon: 'ondemand_video'},
 					{kind: KIND.SECTION, id: 'audio', label: () => $L('AUDIO')},
-					{kind: KIND.TOGGLE, key: 'displayAudioRows', label: () => $L('Display Audio Rows'), desc: () => $L('Show Audio rows in Home Sections.'), icon: 'music_note'},
-					{kind: KIND.OPTION, key: 'audioRowsSortBy', label: () => $L('Audio Rows sorting'), desc: () => $L('Sort Audio rows by date added, release date, alphabetically, and more.'), options: getHomeRowSortOptions, fallback: () => $L('Name'), icon: 'sort', when: (ctx) => ctx.settings.displayAudioRows},
-					{kind: KIND.OPTION, key: 'audioRowsSortOrder', label: () => $L('Sort Order'), desc: () => $L('Sort Audio rows in ascending or descending order.'), options: getSortOrderOptions, fallback: () => $L('Auto'), icon: 'swap_vert', when: (ctx) => ctx.settings.displayAudioRows},
+
 					{kind: KIND.SECTION, id: 'collections', label: () => $L('COLLECTIONS')},
 					{kind: KIND.TOGGLE, key: 'displayCollectionsRows', label: () => $L('Display Collections Rows'), desc: () => $L('Show Collections rows in Home Sections.'), icon: 'collections'},
 					{kind: KIND.OPTION, key: 'collectionsRowSortBy', label: () => $L('Collections Row Sorting'), desc: () => $L('Sort Collections rows by date added, release date, alphabetically, and more.'), options: getPlaylistCollectionSortOptions, fallback: () => $L('Playlist Order'), icon: 'sort', when: (ctx) => ctx.settings.displayCollectionsRows},
@@ -783,12 +749,10 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.NAV, id: 'libraryOrder', label: () => $L('Library Order'), desc: () => $L('Choose the order of your libraries'), icon: 'swap_vert', keywords: () => ['reorder libraries', 'sort libraries', 'my media', 'navbar'], action: (ctx) => ctx.actions.openLibraryOrder()},
 					{kind: KIND.TOGGLE, key: 'unifiedLibraryMode', label: () => $L('Multi-Server Libraries'), desc: () => $L('Show libraries from all connected servers'), icon: 'dns'},
 					{kind: KIND.TOGGLE, key: 'mergeLibrariesByType', label: () => $L('Merge Libraries by Type'), desc: () => $L('Show every server\'s movie libraries as one Movies library and their show libraries as one TV Shows library, with a title several servers hold listed once'), icon: 'merge_type', keywords: () => ['multi server', 'all movies', 'all series', 'tv shows', 'unified', 'duplicates'], when: (ctx) => Boolean(ctx.settings.unifiedLibraryMode), onToggle: (ctx) => toggleMergeLibraries(ctx.settings, ctx.actions.setSetting)},
-					{kind: KIND.TOGGLE, key: 'showBookDiscoverTab', label: () => $L('Show Book Library Discovery'), desc: () => $L('Browse titles from Open Library and LibriVox in your book and audiobook libraries'), icon: 'explore'},
-					{kind: KIND.TOGGLE, key: 'bookFoldersAsSeries', label: () => $L('Treat Book Folders as Series'), desc: () => $L('Treat folders containing books as series instead of relying on the individual books\' metadata'), icon: 'auto_stories_outlined'},
+
 					{kind: KIND.SECTION, id: 'libraryView', label: () => $L('Library View')},
 					{kind: KIND.OPTION, key: 'libraryStyle', label: () => $L('Video Library Style'), desc: () => $L('Classic is the original header with a row of icons. Modern puts search, sort, group and filters in one labeled bar. Docked moves them into a panel down the left side.'), options: getLibraryStyleOptions, fallback: () => $L('Classic'), icon: 'view_sidebar'},
-					{kind: KIND.OPTION, key: 'bookLibraryStyle', label: () => $L('Book Library Style'), desc: () => $L("Classic is the original shelves under a featured title. Reading Room leads with what you're reading on large cards. Bookstore browses the whole library in a grid."), options: getBookLibraryStyleOptions, fallback: () => $L('Bookstore'), icon: 'auto_stories_outlined'},
-					{kind: KIND.OPTION, key: 'musicLibraryStyle', label: () => $L('Music Library Style'), desc: () => $L("Classic is the original rows under a Jump Back In card. Quick Access starts with a grid of your recent albums and playlists. Immersive leads with the album you're listening to."), options: getMusicLibraryStyleOptions, fallback: () => $L('Immersive'), icon: 'queue_music'},
+
 					{kind: KIND.TOGGLE, key: 'groupItemsIntoCollections', label: () => $L('Group Items into Collections'), desc: () => $L('Hide Collection associated library items when browsing libraries'), icon: 'collections_bookmark'},
 					{kind: KIND.TOGGLE, key: 'showMediaDetailsOnLibraryPage', label: () => $L('Show Media Details'), desc: () => $L('Show details of the selected item at the top of Library pages.'), icon: 'info_outline'},
 					{kind: KIND.TOGGLE, key: 'libraryCardTitles', label: () => $L('Titles Under Posters'), desc: () => $L("Show each item's title and details below its artwork in library grids."), icon: 'text_fields'},
@@ -797,10 +761,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'useDetailedSubHeadings', label: () => $L('Use Detailed Sub-Headings'), desc: () => $L('Show detailed or minimal subrow on Library pages.'), icon: 'subtitles'},
 					{kind: KIND.TOGGLE, key: 'hideLibraryWatchProgress', label: () => $L('Hide Watch Progress'), desc: () => $L("Hide the progress bar on posters you've started watching."), icon: 'linear_scale', keywords: () => ['resume', 'played']},
 					{kind: KIND.TOGGLE, key: 'hideLibraryUnwatchedCount', label: () => $L('Hide Unwatched Count'), desc: () => $L('Hide the badge showing how many episodes are left to watch.'), icon: 'filter_2', keywords: () => ['unplayed']},
-					{kind: KIND.SECTION, id: 'librariesPhotos', label: () => $L('Photos')},
-					{kind: KIND.SLIDER, key: 'photoSlideshowInterval', label: () => $L('Slideshow Interval'), desc: () => $L('How long each photo stays on screen'), min: 3, max: 30, step: 1, format: seconds, icon: 'timer'},
-					{kind: KIND.TOGGLE, key: 'photoSlideshowVideos', label: () => $L('Play Videos in Slideshow'), desc: () => $L('Play the videos in a folder in full. When off, the slideshow skips them.'), icon: 'movie'},
-					{kind: KIND.TOGGLE, key: 'photoSlideshowVideoSound', label: () => $L('Video Sound in Slideshow'), desc: () => $L('When off, slideshow videos start muted'), icon: 'volume_up', when: (ctx) => ctx.settings.photoSlideshowVideos}
+
 				]
 			},
 			{
@@ -959,7 +920,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'screensaverEnabled', label: () => $L('In-App Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper'},
 					{kind: KIND.OPTION, key: 'screensaverTimeout', label: () => $L('Timeout'), options: getScreensaverTimeoutOptions, fallback: (ctx) => $L('{minutes} min').replace('{minutes}', ctx.settings.screensaverTimeout / 60), icon: 'timer', when: whenScreensaver},
 					{kind: KIND.OPTION, key: 'screensaverDimmingLevel', label: () => $L('Dimming Level'), options: getScreensaverDimmingOptions, fallback: (ctx) => `${ctx.settings.screensaverDimmingLevel}%`, icon: 'brightness_6', when: whenScreensaver},
-					{kind: KIND.TOGGLE, key: 'screensaverDuringAudio', label: () => $L('Show During Music and Audiobooks'), desc: () => $L("Let the screensaver start while audio plays, so cover art doesn't sit on screen for hours."), icon: 'music_note', when: whenScreensaver},
+
 					{kind: KIND.OPTION, key: 'sleepAfterIdle', label: () => $L('Let TV Sleep After'), desc: () => $L("Close Moonfin after this long without a button press so your TV's own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point."), options: getSleepAfterIdleOptions, fallback: () => $L('Off'), icon: 'bedtime', when: (ctx) => !inBrowserElement(ctx)},
 					{kind: KIND.SECTION, id: 'screensaverVisual', label: () => $L('Visual Components'), when: whenScreensaver},
 					{kind: KIND.OPTION, key: 'screensaverBackdrop', label: () => $L('Backdrop'), options: getScreensaverBackdropOptions, fallback: () => $L('Library Art'), icon: 'auto_awesome', when: whenScreensaver},
@@ -1015,7 +976,6 @@ export const SETTINGS_SCHEMA = [
 		id: 'playback',
 		clean: true,
 		alwaysMenu: true,
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('Playback'),
 		description: () => $L('Player, quality, audio, subtitles, skipping, and Watch Parties'),
 		icon: 'play_circle',
@@ -1065,8 +1025,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'playbackTimeBelowLeft', label: () => $L('Below bar, left'), desc: () => $L('Choose what is shown here, or hide it.'), options: getPlaybackTimeSlotOptions, fallback: () => $L('Time elapsed'), icon: 'align_horizontal_left'},
 					{kind: KIND.OPTION, key: 'playbackTimeBelowCenter', label: () => $L('Below bar, center'), desc: () => $L('Choose what is shown here, or hide it.'), options: getPlaybackTimeSlotOptions, fallback: () => $L('Hidden'), icon: 'align_horizontal_center'},
 					{kind: KIND.OPTION, key: 'playbackTimeBelowRight', label: () => $L('Below bar, right'), desc: () => $L('Choose what is shown here, or hide it.'), options: getPlaybackTimeSlotOptions, fallback: () => $L('Total duration'), icon: 'align_horizontal_right'},
-					{kind: KIND.SECTION, id: 'playbackTimeMusic', label: () => $L('Music Player')},
-					{kind: KIND.OPTION, key: 'musicPlaybackTimeDisplay', label: () => $L('Progress Bar Time'), options: getPlaybackTimeDisplayOptions, fallback: () => $L('Total duration'), desc: () => $L('Choose what is shown on the right side of the music progress bar.'), icon: 'music_note'}
+
 				]
 			},
 			{
@@ -1252,34 +1211,11 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'stillWatchingBehavior', label: () => $L('Still Watching Prompt'), options: getStillWatchingBehaviorOptions, fallback: () => $L('3 episodes'), desc: () => $L('Prompt to Continue Watching after X consecutive episodes.'), icon: 'visibility'}
 				]
 			},
-			{
-				id: 'syncPlay',
-				icon: 'groups',
-				section: () => $L('Watch Together'),
-				label: () => $L('Watch Parties'),
-				description: () => $L('Watch with friends on this server, everyone in step'),
-				rows: [
-					{kind: KIND.SECTION, id: 'syncPlayOptions', label: () => $L('Watch Parties')},
-					{kind: KIND.TOGGLE, key: 'syncplayEnabled', label: () => $L('Watch Parties'), desc: () => $L('Watch with friends on this server, everyone in step'), icon: 'groups'},
-					{kind: KIND.TEXT, id: 'watchPartiesNeedMoonbase', text: () => `${$L('Watch Parties need Moonbase on this server')}. ${$L('Ask whoever runs the server to install the Moonbase plugin. On Jellyfin, SyncPlay still works without it.')}`, when: (ctx) => whenWatchParties(ctx) && ctx.watchParties?.needsMoonbase === true},
-					{kind: KIND.TEXT, id: 'watchPartiesTurnedOff', text: () => $L('Watch Parties are turned off on this server.'), when: (ctx) => whenWatchParties(ctx) && ctx.watchParties?.turnedOff === true},
-					{kind: KIND.OPTION, key: 'watchPartyService', label: () => $L('Start parties with'), desc: () => $L('You can join rooms of both kinds'), options: getWatchPartyServiceOptions, fallback: () => $L('Watch Party'), icon: 'group_work', when: (ctx) => whenMoonbaseParties(ctx) && ctx.serverType === 'jellyfin'},
-					{kind: KIND.NAV, id: 'openWatchParties', label: () => $L('Open Watch Parties'), desc: () => $L('Start one or join one in progress'), icon: 'groups', action: (ctx) => ctx.actions.openWatchParties?.(), when: whenWatchParties},
-					{kind: KIND.TOGGLE, key: 'watchPartyChatOverlay', label: () => $L('Show chat over the video'), desc: () => $L('New messages show for a few seconds'), icon: 'subtitles', when: whenMoonbaseParties},
-					{kind: KIND.TOGGLE, key: 'watchPartyAlerts', label: () => $L('Party alerts'), desc: () => $L('Show a banner when someone on this server starts one'), icon: 'notifications_active', when: whenMoonbaseParties},
-					{kind: KIND.TOGGLE, key: 'syncplayAutoOpen', label: () => $L('Open SyncPlay'), desc: () => $L('Automatically open SyncPlay dialog when starting playback'), icon: 'group_work', when: (ctx) => whenWatchParties(ctx) && ctx.serverType === 'jellyfin'},
-					{kind: KIND.TOGGLE, key: 'syncPlayAdvancedCorrectionEnabled', label: () => $L('Sync correction'), desc: () => $L('Keep this device in step with the room'), icon: 'tune', when: whenDriftCorrection},
-					{kind: KIND.TOGGLE, key: 'syncPlayEnableSyncCorrection', label: () => $L('Correct drift'), desc: () => $L('Automatically adjust playback to stay in sync'), icon: 'sync', when: whenSyncCorrection},
-					{kind: KIND.TOGGLE, key: 'syncPlayUseSkipToSync', label: () => $L('Skip to Sync'), desc: () => $L('Use seeking to sync'), icon: 'skip_next', when: whenSyncCorrection},
-					{kind: KIND.SLIDER, key: 'syncPlayMinDelaySkipToSync', label: () => $L('Minimum Skip Delay'), min: 0, max: 15000, step: 250, format: milliseconds, icon: 'timer', when: (ctx) => whenSyncCorrection(ctx) && ctx.settings.syncPlayUseSkipToSync},
-					{kind: KIND.SLIDER, key: 'syncPlayExtraTimeOffset', label: () => $L('Extra offset'), min: -2000, max: 2000, step: 100, format: milliseconds, icon: 'schedule', when: whenDriftCorrection}
-				]
-			}
+
 		]
 	},
 	{
 		id: 'storage',
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('Storage'),
 		description: () => $L('Image cache and app data'),
 		icon: 'sd_storage',
@@ -1308,9 +1244,8 @@ export const SETTINGS_SCHEMA = [
 		clean: true,
 		// A list of what's on offer even when only one thing is
 		alwaysMenu: true,
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('Integrations'),
-		description: () => $L('Seerr and Achievement Badges'),
+		description: () => $L('Seerr and calendar'),
 		icon: 'hub',
 		subcategories: [
 			{
@@ -1393,25 +1328,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'calendarRequestButton', label: () => $L('Request button'), desc: (ctx) => $L('Show the {seerrLabel} request button on missing movies and seasons').replace('{seerrLabel}', ctx.seerrLabel), icon: 'add_circle_outline', when: whenSeerr}
 				]
 			},
-			{
-				id: 'achievements',
-				icon: 'military_tech',
-				label: () => $L('Achievement Badges'),
-				description: () => $L('Badges, ranks and quests earned from what you watch'),
-				// A screen of its own rather than a page of settings rows.
-				opensView: 'achievements',
-				when: (ctx) => ctx.achievements.available,
-				rows: []
-			},
-			{
-				id: 'romm',
-				clean: true,
-				icon: 'sports_esports',
-				label: () => 'RomM',
-				description: () => $L('Play and save games with your RomM account'),
-				when: (ctx) => !!ctx.romm?.available,
-				rows: [{kind: KIND.CUSTOM, render: 'rommPanel'}]
-			},
+
 			{
 				id: 'notifications',
 				when: (ctx) => notificationChoicesKept(ctx.seerr.pluginInfo, ctx.serverType),
@@ -1443,7 +1360,6 @@ export const SETTINGS_SCHEMA = [
 						when: (ctx) => whenNewMediaFilters(ctx) && ctx.newMediaLibraries.length > 0,
 						action: (ctx) => ctx.actions.openNewMediaLibraries()
 					},
-					// Moonbase for Plex sends no recording notifications.
 					notificationRow('notifyOnRecordings', () => $L('Recordings'), () => $L('When a recording you scheduled finishes or fails'), 'event_available_outlined',
 						(ctx) => whenNotificationCenter(ctx) && (ctx.serverType === 'jellyfin' || ctx.serverType === 'emby')),
 					{kind: KIND.SECTION, id: 'notificationsSeerr', label: (ctx) => ctx.seerrLabel, when: whenSeerr},
@@ -1476,7 +1392,6 @@ export const SETTINGS_SCHEMA = [
 	},
 	{
 		id: 'about',
-		when: (ctx) => !ctx.settings.kidsModeEnabled,
 		label: () => $L('About'),
 		description: () => $L('App version, legal information, and credits'),
 		icon: 'info_outline',
@@ -1489,7 +1404,7 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.CUSTOM, id: 'aboutHeader', render: 'aboutHeader'},
 					{kind: KIND.SECTION, id: 'appInfo', label: () => $L('APP INFO')},
-					{kind: KIND.INFO, id: 'appVersion', label: () => $L('Version'), value: () => process.env.REACT_APP_VERSION || '0.0.0', icon: 'info_outline', onSelect: (ctx) => ctx.actions.pressVersion()},
+					{kind: KIND.INFO, id: 'appVersion', label: () => $L('Version'), value: () => process.env.REACT_APP_VERSION || '0.0.0', icon: 'info_outline'},
 					{
 						kind: KIND.INFO,
 						id: 'platform',
@@ -1599,34 +1514,6 @@ export const SETTINGS_SCHEMA = [
 			}
 		]
 	},
-	// The one category Kids Mode leaves standing. Hiding settings outright would leave no way back,
-	// and a hidden gesture is worse than an obvious tile.
-	{
-		id: 'kidsMode',
-		label: () => $L('Exit Kids Mode'),
-		description: () => $L('Enter your PIN to restore the full app'),
-		icon: 'lock_open',
-		when: (ctx) => ctx.settings.kidsModeEnabled,
-		subcategories: [
-			{
-				id: 'kidsModeAsk',
-				icon: 'forum',
-				label: (ctx) => $L('Ask {names}').replace('{names}', () => kidsGrownUpNames(kidsGrownUpTitles(ctx.settings.kidsModeGrownUps), $L('{first} or {last}'))),
-				description: () => $L('Sends them a message to turn off Kids Mode'),
-				when: (ctx) => whenNotificationCenter(ctx) && kidsGrownUpTitles(ctx.settings.kidsModeGrownUps).length > 0,
-				opensView: 'kidsAsk',
-				rows: []
-			},
-			{
-				id: 'kidsModeExit',
-				icon: 'lock_open',
-				label: () => $L('Exit Kids Mode'),
-				description: () => $L('Enter your PIN to restore the full app'),
-				opensView: 'kidsModeExit',
-				rows: []
-			}
-		]
-	}
 ];
 
 export const SCHEMA_BY_KEY = SETTINGS_SCHEMA.reduce((acc, category) => {

@@ -3,7 +3,6 @@
 import { modernCardMetrics } from './modernCardLayout.js'
 import { classicCardSize } from './rowPeek.js'
 import { PORTRAIT_HEIGHT } from '../../../utils/gameArt.js'
-import { relatedCard } from '../../../pages/Games/gameModels.js'
 import { cssShift, fontFor } from '../../text.js'
 import { withRaw } from './cards.js'
 
@@ -30,11 +29,7 @@ export const shapeTileRow = (row, look, s) => {
   let x = row.isGameRow ? GAME_MARGIN : 0
   const cards = (row.items || []).map((it, i) => {
     let card
-    if (row.isGameRow) {
-      const g = relatedCard(it._library && it._library.Id, it, it._aspect, width)
-      card = { ...g, key: `${it.Id || i}-${i}`, idx: i, kind: 'game', x, y: GAME_MARGIN, game: g }
-      x += g.w + GAME_MARGIN + GAP
-    } else {
+    {
       const size = logo ? LOGO : TILE
       const name = it.Name || ''
       card = {

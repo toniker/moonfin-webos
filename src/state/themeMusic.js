@@ -8,7 +8,6 @@ import { api as activeApi, getApiKey, getServerType, getServerUrl, getTokenParam
 import { getApiForItem } from '../services/connectionPool.js'
 import { withPlexToken } from '../utils/plexUrls.js'
 import { isSeerrOnlyItem } from '../utils/seerrTarget.js'
-import { audio as music } from './audioPlayer.js'
 import { watchAppVisible } from './browseCache.js'
 import * as settings from './settings.js'
 import { shell } from './shell/shellState.js'
@@ -78,7 +77,7 @@ const songUrl = async (api, via, ownerId, songId) => {
 export const playThemeMusic = async (who, item, server) => {
   owner = who
   asked = { item, server }
-  if (!settings.get('themeMusicEnabled') || (music.active && music.playing) || shell.timesUp) return
+  if (!settings.get('themeMusicEnabled') || shell.timesUp) return
   // There's no theme song for a title the server has never heard of.
   if (!item || isSeerrOnlyItem(item) || TYPES.indexOf(item.Type) < 0) return releaseThemeMusic(who)
   const id = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId ? item.SeriesId : item.Id

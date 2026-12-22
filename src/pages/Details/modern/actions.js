@@ -3,7 +3,6 @@
 // behind More Actions.
 import $L from '../../../services/i18n.js'
 import { applyButtonLimit, arrange, countSplit, seerrOnlyRow, splitSlots, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
-import { isKidsMode, kidsModeButtons } from '../../../utils/kidsMode.js'
 import { displayRatingLikes, personalRatingOf, starRatingLabel } from '../../../utils/personalRating.js'
 import { offersFavorite } from '../personFavorite.js'
 
@@ -55,7 +54,6 @@ const catalogue = (p) => {
     { id: 'audio', icon: 'audio', label: $L('Audio'), when: p.hasMultipleAudio },
     { id: 'subtitles', icon: 'subtitle', label: $L('Subtitle'), when: p.supportsMediaSourceSelection },
     { id: 'trailer', icon: 'trailer', label: $L('Trailer'), when: p.hasTrailer },
-    { id: 'watchWithGroup', icon: 'group', label: $L('Watch with group'), when: p.inSyncPlayGroup && t !== 'Book' && t !== 'Photo' && !isPerson },
     { id: 'watched', icon: 'watched', label: ud.Played ? $L('Watched') : $L('Mark as Watched'), active: !!ud.Played, when: !isPerson },
     { id: 'favorite', icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), active: !!ud.IsFavorite, when: offersFavorite(isPerson, p.serverUrl) },
     { id: 'personDisplay', icon: 'tune', label: $L('Display'), when: isPerson },
@@ -87,7 +85,7 @@ export const arrangedButtons = (p, omitTrackButtons) => {
   const shown = catalogue(p).filter((b) => b.when && !(omitTrackButtons && TRACK_BUTTONS.indexOf(b.id) >= 0))
   // A Seerr-only title has nothing to play, so only Seerr's buttons and the trailer stay.
   const offered = p.seerrOnly ? seerrOnlyRow(shown) : shown
-  return splitSlots(isKidsMode(s) ? kidsModeButtons(offered, true) : arrange(offered, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] }))
+  return splitSlots(arrange(offered, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] }))
 }
 
 // The row and what folds behind More Actions. Modern passes no options: every button stays inline
@@ -101,7 +99,7 @@ export const actionRow = (p, o = {}) => {
   const t = it.Type
   const isPerson = t === 'Person'
   const isBook = t === 'Book'
-  const kids = isKidsMode(s)
+
   const rest = arrangedButtons(p, o.omitTrackButtons)
   const hasPosition = (it.UserData && it.UserData.PlaybackPositionTicks > 0) || false
   const showsResume = !p.seerrOnly && !isPerson && hasPosition && !isBook
@@ -120,7 +118,7 @@ export const actionRow = (p, o = {}) => {
   }
   if (o.extras) lead.push({ id: 'extras', icon: 'videoLibraryOutlined', label: $L('Extras') })
   if (o.collectionItems) lead.push({ id: 'collectionItems', icon: 'collectionsBookmarkOutlined', label: o.collectionItems })
-  const prefLimit = kids ? 0 : s.detailButtonsMaxVisible || 0
+  const prefLimit = s.detailButtonsMaxVisible || 0
   const split = countSplit({
     totalButtons: lead.length + rest.length,
     ...(o.buttonCap

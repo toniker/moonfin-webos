@@ -2,7 +2,6 @@ import { For, createMemo, createSelector, createSignal } from 'solid-js'
 import { fontFor, uiFont } from '../../text.js'
 import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
-import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { menuHold } from '../modals/menuHold.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { clampIndex } from '../../../utils/profileCarousel.js'
@@ -29,7 +28,6 @@ const ICON_BY_COLLECTION_TYPE = {
 }
 
 const iconFor = (lib) => {
-  if (isGameLibrary(lib.Id, lib.CollectionType, lib.Name)) return 'icons/home_extension.webp'
   return `icons/home_${ICON_BY_COLLECTION_TYPE[String(lib.CollectionType || '').toLowerCase()] || 'folder'}.webp`
 }
 

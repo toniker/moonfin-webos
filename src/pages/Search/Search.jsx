@@ -13,16 +13,13 @@ import { hex } from '../../ui/color.js'
 import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
-import { withoutBlockedItems } from '../../services/parentalControls.js'
 import {
-  groupSearchResults, aspectClassForType, isCircleType, filterByName, fetchAllGames, filterGames, searchLibrary,
+  groupSearchResults, aspectClassForType, isCircleType, filterByName, searchLibrary,
 } from '../../utils/searchGroups.js'
 import { focusScroll, searchArtworkOptions, searchArtworkSource } from './searchWindow.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { showsWatchedCheck } from '../../utils/playedState.js'
 import { episodeLine } from '../../utils/liveTvGuide.js'
-import { isGameLibrary, resolveGameLibraryId } from '../../utils/gameLibrary.js'
-import { isKidsMode } from '../../utils/kidsMode.js'
 import { closeNativeInput, openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import * as settings from '../../state/settings.js'
 import { checkSeerr, seerrState } from '../../state/seerr.js'
@@ -30,13 +27,11 @@ import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { routeForItem } from '../../state/libraryRoutes.js'
-import { relatedCard, gamePath } from '../Games/gameModels.js'
 import { openSeerrItem } from '../Seerr/seerrModels.js'
 import * as connectionPool from '../../services/connectionPool.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
 import { hasMergedCopies, mergesLibraries, serverCountOf } from '../../utils/mergedCopies.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
-import { audio } from '../../state/audioPlayer.js'
 import { labelsIdOf } from '../../ui/components/home/cards.js'
 import { listenRemoteSearch, pendingRemoteSearch } from './remoteSearch.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
@@ -172,16 +167,8 @@ const seerrCard = (item, idx) => {
   }, idx)
 }
 
-const gameCard = (game, idx) => {
-  const card = relatedCard(resolveGameLibraryId(game._library), game, null)
-  card.key = `g-${game.id}-${idx}`
-  card.kind = 'game'
-  card.idx = idx
-  return card
-}
-
 const cardsFor = (kind, items, serverUrl, watchedColor, ctx) =>
-  items.map((it, i) => (kind === 'seerr' ? seerrCard(it, i) : kind === 'game' ? gameCard(it, i) : jellyfinCard(it, i, serverUrl, watchedColor, ctx)))
+  items.map((it, i) => (kind === 'seerr' ? seerrCard(it, i) : jellyfinCard(it, i, serverUrl, watchedColor, ctx)))
 
 // A game card carries a 12px margin all round, inside the row's 20px gap.
 const stepOf = (card) => (card.kind === 'game' ? card.w + 24 + CARD_GAP : card.w + CARD_GAP)
@@ -193,11 +180,8 @@ export default function Search(props) {
   const [loading, setLoading] = createSignal(false)
   const [groups, setGroups] = createSignal([])
   const [seerrResults, setSeerrResults] = createSignal([])
-  const [gameResults, setGameResults] = createSignal([])
-  // Seerr and Games answer after the library, so the page keeps searching instead of saying no results.
   const [seerrPending, setSeerrPending] = createSignal(false)
-  const [gamesPending, setGamesPending] = createSignal(false)
-  const searching = () => loading() || seerrPending() || gamesPending()
+  const searching = () => loading() || seerrPending()
   // How many cards each row has built, as {rowKey: count}.
   const [grown, setGrown] = createSignal({})
   const [smartItems, setSmartItems] = createSignal([])
@@ -232,18 +216,18 @@ export default function Search(props) {
   const t = () => theme()
   const left = () => (navOnLeft() ? 78 : 0)
   // Music playing behind the screens hangs its pill under the top nav, so the page starts lower.
-  const musicTop = () => (audio.active && !navOnLeft() ? MUSIC_BAR_OFFSET : 0)
+  const musicTop = () => 0
   const cardCtx = createMemo(() => ({ unified: unified(), settings: settings.all() }))
   const middle = () => left() + (1920 - left()) / 2
   const fieldX = () => middle() - FIELD.w / 2
   const fieldLit = () => zone() === 'field' || zone() === 'voice' || kbOpen() || nativeOpen()
   const seerrLabel = () => seerrState().displayName || $L('Seerr')
   const totalCount = () =>
-    groups().reduce((sum, g) => sum + g.items.length, 0) + seerrResults().length + gameResults().length + smartItems().length + smartSeerr().length
+    groups().reduce((sum, g) => sum + g.items.length, 0) + seerrResults().length + smartItems().length + smartSeerr().length
   const hasResults = () => totalCount() > 0
   // Names the sources still out, the way their rows and tabs do.
   const stillSearching = createMemo(() => {
-    const pending = [seerrPending() && seerrLabel(), gamesPending() && $L('Games')].filter(Boolean)
+    const pending = [seerrPending() && seerrLabel()].filter(Boolean)
     return pending.length ? $L('Still searching {sources}').replace('{sources}', pending.join(' · ')) : ''
   })
   const stillLine = () => (hasResults() ? stillSearching() : '')
@@ -251,7 +235,6 @@ export default function Search(props) {
   const tabs = createMemo(() => {
     const list = []
     if (seerrResults().length) list.push({ id: 'seerr', label: `${seerrLabel()}: ${seerrResults().length}` })
-    if (gameResults().length) list.push({ id: 'games', label: `${$L('Games')}: ${gameResults().length}` })
     list.push({ id: 'all', label: `${$L('All')}: ${totalCount()}` })
     groups().forEach((g) => list.push({ id: g.key, label: `${g.title}: ${g.items.length}` }))
     return list
@@ -265,7 +248,6 @@ export default function Search(props) {
     }
     groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin' }))
     if (seerrResults().length) raw.push({ id: 'seerr', title: seerrLabel(), items: seerrResults(), kind: 'seerr' })
-    if (gameResults().length) raw.push({ id: 'games', title: $L('Games'), items: gameResults(), kind: 'game' })
     const serverUrl = getServerUrl()
     const watched = t().badgeWatched
     const ctx = cardCtx()
@@ -326,9 +308,6 @@ export default function Search(props) {
     if (activeTab() === 'seerr') {
       kind = 'seerr'
       items = seerrResults()
-    } else if (activeTab() === 'games') {
-      kind = 'game'
-      items = gameResults()
     } else {
       const group = groups().find((g) => g.key === activeTab())
       items = group ? group.items : null
@@ -506,9 +485,7 @@ export default function Search(props) {
     batch(() => {
       setGroups([])
       setSeerrResults([])
-      setGameResults([])
       setSeerrPending(false)
-      setGamesPending(false)
       setGrown({})
       setRowIndex(0)
       setScroll(0)
@@ -537,7 +514,6 @@ export default function Search(props) {
         .then(() => (uni
           ? connectionPool.searchPeopleAllServers(q, PEOPLE_FETCH_LIMIT)
           : api.searchPeople(q, PEOPLE_FETCH_LIMIT).then((r) => (r && r.Items) || [])))
-        .then(withoutBlockedItems)
         .catch(() => [])
       const [library, channels] = await Promise.all([
         uni
@@ -548,7 +524,7 @@ export default function Search(props) {
           : Promise.resolve([]),
       ])
       if (id !== my.req) return
-      const items = withoutBlockedItems(library.Items || []).concat(filterByName(channels, q))
+      const items = (library.Items || []).concat(filterByName(channels, q))
       // With nothing else to show, the results wait for people instead of coming up empty.
       const people = items.length ? await withinGrace(peoplePromise, PEOPLE_GRACE_MS) : await peoplePromise
       if (id !== my.req) return
@@ -565,8 +541,7 @@ export default function Search(props) {
         setRowIndex(0)
         setScroll(0)
         setLoading(false)
-        setSeerrPending(!isStudioQuery && !isKidsMode(s))
-        setGamesPending(my.gameLibs.length > 0 && !isStudioQuery)
+        setSeerrPending(!isStudioQuery)
         // A new query always starts on All.
         setActiveTab('all')
       })
@@ -579,18 +554,8 @@ export default function Search(props) {
       // Focus goes to the All tab unless a keyboard has the field.
       if (!kbOpen() && !nativeOpen()) later(() => hasResults() && !remoteActive() && focusAllTab(), 50)
       // Seerr and games load after the library results so the rows appear first.
-      if (!isStudioQuery && !isKidsMode(s)) addSeerr(q, id)
+      if (!isStudioQuery) addSeerr(q, id)
       else setSeerrResults([])
-      if (my.gameLibs.length && !isStudioQuery) {
-        if (!my.allGames) my.allGames = await fetchAllGames(my.gameLibs)
-        if (id !== my.req) return
-        batch(() => {
-          setGameResults(filterGames(my.allGames, q))
-          setGamesPending(false)
-        })
-      } else {
-        setGameResults([])
-      }
     } catch (e) {
       if (id !== my.req) return
       console.error('[search] failed', e)
@@ -646,8 +611,8 @@ export default function Search(props) {
       if (id !== my.smartReq) return
       if (!res || res.Ready !== true) return none()
       batch(() => {
-        setSmartItems(withoutBlockedItems(res.Items || []))
-        setSmartSeerr(seerrState().enabled && !isKidsMode(s) ? res.Seerr || [] : [])
+        setSmartItems((res.Items || []))
+        setSmartSeerr(seerrState().enabled ? res.Seerr || [] : [])
       })
     }).catch(() => {
       if (id === my.smartReq) none()
@@ -767,10 +732,6 @@ export default function Search(props) {
   }
   const openCard = (card) => {
     if (card.kind === 'seerr') return openSeerrItem(router, card.raw)
-    if (card.kind === 'game') {
-      const game = card.raw
-      return router.to(gamePath(resolveGameLibraryId(game._library), game.id), { game })
-    }
     const [path, data] = routeForItem(card.raw)
     router.to(path, data)
   }
@@ -795,9 +756,6 @@ export default function Search(props) {
     try {
       const views = await api.getLibraries()
       const libs = (views && views.Items) || []
-      my.gameLibs = libs
-        .filter((lib) => isGameLibrary(lib.Id, lib.CollectionType, lib.Name))
-        .map((lib) => ({ ...lib, Id: resolveGameLibraryId(lib) }))
       my.hasLiveTv = libs.some((lib) => lib.CollectionType === 'livetv')
     } catch (e) {
       // A search still runs without them.

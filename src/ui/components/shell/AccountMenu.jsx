@@ -5,7 +5,7 @@ import ProfileCarousel, { carouselHeight } from '../account/ProfileCarousel.jsx'
 import PillRow from '../account/PillRow.jsx'
 import { switcherColors } from '../account/look.js'
 import { rowFont, rowUiFont } from '../settings/rowFont.js'
-import { getUserImageUrl, refreshSavedSiloAvatars } from '../../../services/jellyfinApi.js'
+import { getUserImageUrl } from '../../../services/jellyfinApi.js'
 import * as multiServerManager from '../../../services/multiServerManager.js'
 import * as settings from '../../../state/settings.js'
 import { loadServers } from '../../../state/auth.js'
@@ -89,13 +89,7 @@ export default function AccountMenu(props) {
         }
       })
     setItems(build())
-    // Silo lists only the signed-in account's profiles, so the other accounts' pictures are read with their own logins.
-    if (list.some((s) => s.serverType === 'silo')) {
-      refreshSavedSiloAvatars(list).then((recorded) => recorded && setItems(build()))
-    }
-    // Sign Out already takes a Silo profile's whole household, so Sign Out All Users is only
-    // offered for more than that.
-    setOthers(me ? list.some((s) => s !== me && !multiServerManager.sameSiloHousehold(s, me)) : list.length > 1)
+    setOthers(me ? list.some((s) => s !== me) : list.length > 1)
     setSignedIn(me ? $L('Signed in as {user} on {server}').replace('{user}', me.username || '').replace('{server}', me.name || '') : '')
     // Slow or failed, Choose an avatar just stays out of the pills.
     avatarsAvailable().then(setCanAvatar, () => setCanAvatar(false))

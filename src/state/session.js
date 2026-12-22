@@ -2,13 +2,11 @@
 // libraries for the nav, the settings pull from the server profile, the Seerr check, the
 // account's blocked ratings, its access hours and its server messages.
 import { loadLibraries, readLibrariesAhead } from './homeRows.js'
-import { refreshGameLibraries } from '../utils/gameLibrary.js'
 import { pullLatestSettings, syncOnLogin } from './settingsSync.js'
 import { watchAppVisible } from './browseCache.js'
 import { checkSeerr, checkSeerrOnSignIn, seerrState } from './seerr.js'
 import { getStore } from './store.js'
 import * as settings from './settings.js'
-import { adoptLegacyBlockedRatings, loadParentalControls, parentalScopeKey, setParentalScope } from '../services/parentalControls.js'
 import { watchAccess } from './shell/access.js'
 import { loadMessages } from './shell/messages.js'
 import { notificationChoicesKept, syncNotificationPrefs } from '../services/notificationPrefs.js'
@@ -56,7 +54,6 @@ export const settingsRead = () => loginSync
 export const readSignInAhead = () => {
   const type = getServerType()
   if (type === 'silo') return
-  refreshGameLibraries()
   if (!settings.get('unifiedLibraryMode')) readLibrariesAhead()
   readPinStatusAhead({ serverUrl: getServerUrl(), accessToken: getApiKey(), serverType: type, userId: getUserId() })
   checkSeerr()
@@ -64,17 +61,7 @@ export const readSignInAhead = () => {
 
 export const afterSignIn = async () => {
   const store = getStore()
-  // Blocked ratings belong to whoever is signed in on this server.
-  setParentalScope(parentalScopeKey(store.serverUrl, store.userId))
-  loadParentalControls().then(() => {
-    // The list used to be kept once for the whole TV. Whoever signs in takes it.
-    const legacy = settings.get('blockedRatings')
-    if (Array.isArray(legacy) && adoptLegacyBlockedRatings(legacy)) settings.update({ blockedRatings: undefined })
-  })
-  // The nav works out each library's route once, so the plugin's game libraries are known before
-  // the libraries land. Both are read at once. Best effort, since a server without the plugin
-  // still signs in.
-  const [, libraries] = await Promise.all([refreshGameLibraries().catch(() => {}), loadLibraries().catch(() => [])])
+  const libraries = await loadLibraries().catch(() => [])
   store.libraries = libraries
   store.navSection = 'home'
   loginSync = readSettings(syncOnLogin)

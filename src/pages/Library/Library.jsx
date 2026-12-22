@@ -32,7 +32,6 @@ import {
 import { createMergedReaders, mergedReadersDrained, takeMergedPage } from '../../utils/mergedBrowse.js'
 import { readSharedTitles, readsEveryTitle } from '../../services/mergedTitleReads.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
-import { withoutBlockedItems } from '../../services/parentalControls.js'
 import * as userDataSync from '../../services/userDataSync.js'
 import { getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
 import { showsVideoBadge, videoBadgeDuration } from '../../utils/videoCardBadge.js'
@@ -47,7 +46,6 @@ import {
 } from '../../utils/playlistGrouping.js'
 import { alphabetApplies, librarySortKeys, orderByMyRating, savedSortOrder, sortField, sortLabel } from '../../utils/librarySorts.js'
 import * as settings from '../../state/settings.js'
-import { playQueue } from '../Music/music.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import {
   DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, IMAGE_TYPE_OPTIONS, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
@@ -590,7 +588,7 @@ export default function Library(props) {
   // A merged page: a copy joins the card already shown for its title, and a card an item shows to be
   // the same title as another is folded into it and taken down. Both count as dropped rows.
   const takeMerged = (page) => {
-    const allowed = withoutBlockedItems(page)
+    const allowed = page
     const fresh = allowed.filter((it) => {
       const k = copyKey(it)
       if (my.rendered[k]) return false
@@ -640,7 +638,7 @@ export default function Library(props) {
     if (props.onLibraryItems) props.onLibraryItems({ items: my.items, loaded: my.fetched, total: my.total })
   }
   const takePlain = (page) => {
-    const allowed = withoutBlockedItems(page)
+    const allowed = page
     my.blocked += page.length - allowed.length
     allowed.forEach((it) => {
       if (my.seen[it.Id]) return
@@ -1082,17 +1080,8 @@ export default function Library(props) {
       reload(true)
       return
     }
-    if (it.Type === 'Audio') playQueue(shuffleRouter, [it], 0)
-    else if (it.Type === 'MusicAlbum') router.to(`/album/${it.Id}`)
-    else if (it.Type === 'MusicArtist') router.to(`/artist/${it.Id}`)
-    // The photo page holding this library opens its viewer on the folder.
-    else if (it.Type === 'Photo' && props.onViewPhoto) {
-      props.onViewPhoto(it, my.shownItems || my.items, { loaded: my.fetched, total: my.total })
-      if (my.fetched < my.total) countPhotos()
-    }
-    else if (it.Type === 'Photo' || it.Type === 'PhotoAlbum') router.to(`/photos/${it.Type === 'PhotoAlbum' ? it.Id : it.ParentId}`)
     // A title from another server's library opens there.
-    else router.to(`/details/${it.Id}`, { ...detailsData(it._serverUrl ? it : my.lib), card: it })
+    router.to(`/details/${it.Id}`, { ...detailsData(it._serverUrl ? it : my.lib), card: it })
   }
   // Holding OK on a card opens its long press menu, and a short press opens the card as it lets go.
   const gridCard = () => (grid && grid.current()) || null
@@ -1106,11 +1095,6 @@ export default function Library(props) {
     if (id === 'sort') return openPanel('sort')
     if (id === 'settings') return openPanel('display')
     if (id === 'group') return openPanel('group')
-    // The songs grid's Shuffle plays 300 of the library's songs in a random order.
-    if (id === 'shuffle') {
-      return my.api.getItems({ ParentId: my.parentId, IncludeItemTypes: 'Audio', Recursive: true, SortBy: 'Random', Limit: 300, Fields: 'MediaSources,MediaStreams' })
-        .then((res) => playQueue(shuffleRouter, (res && res.Items) || [], 0)).catch(() => {})
-    }
     if (id === 'show') {
       my.open = 'played'
       return openPanel('sort', false, `filter-played-${my.filters.playedFilter}`)

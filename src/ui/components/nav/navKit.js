@@ -5,7 +5,6 @@ import * as settings from '../../../state/settings.js'
 import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
 import { textReady } from '../../text.js'
 import { userImageUrl } from '../../images.js'
-import { onFriendsChange } from './friends.js'
 
 // The clock's text while shown() is true. It changes once a minute, on the minute, so it costs one
 // frame a minute. [prefs] are the settings to read in place of the saved ones (Settings' preview).
@@ -30,12 +29,6 @@ export const navClock = (shown, prefs) => {
   })
 }
 
-// A count that moves whenever the Friends button or its badge should change.
-export const friendsTicker = () => {
-  const [tick, setTick] = createSignal(0)
-  onCleanup(onFriendsChange(() => setTick(tick() + 1)))
-  return tick
-}
 
 // True once the measuring faces are in, for layouts built from textWidth.
 export const fontsReady = () => {

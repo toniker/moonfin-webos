@@ -1,4 +1,4 @@
-// Finds Jellyfin, Emby, Plex and Silo servers on the local network. A packaged TV app has no UDP socket
+// Finds Jellyfin servers on the local network. A packaged TV app has no UDP socket
 // for the broadcast other clients send, so every address that could plausibly be a server is asked. The
 // addresses come from the page's own host and from the TV's LAN address, which WebRTC gives up as an ICE
 // candidate and which tells us the subnet to walk.
@@ -6,25 +6,14 @@
 import {detectServerType} from '../utils/connectionErrors';
 import {normalizeServerBaseUrl} from '../utils/serverUrl';
 import {resolvePlatformModule} from './platformModule';
-import {plexVersion} from './plexMapper';
-import {isSiloSystemInfo} from './siloMapper';
 
 const REQUEST_TIMEOUT = 1200;
 const MAX_IN_FLIGHT = 16;
 const COMMON_PORTS = [8096, 8920];
-// Plex answers on its own port, over plain http on a LAN, since its certificate names a plex.direct host and not the address.
-const PLEX_PORT = 32400;
-const PLEX_ADDRESS = new RegExp(`:${PLEX_PORT}$`);
-// Silo's own API: its default port, and the one its Docker setup publishes. It advertises itself over mDNS, which a
-// packaged TV app can't hear, so it's asked like the rest, over plain http on a LAN.
-const SILO_PORTS = [8080, 8090];
-const SILO_ADDRESS = new RegExp(`^http://.*:(${SILO_PORTS.join('|')})$`);
 const WEBRTC_GATHER_TIMEOUT = 2200;
 const WEBRTC_POLL_INTERVAL = 120;
 
-// Emby answers at both of these and a reverse proxy often routes only the
-// second, so a host that answers is asked on both before it's ruled out.
-const PUBLIC_INFO_PATHS = ['/System/Info/Public', '/emby/System/Info/Public'];
+const PUBLIC_INFO_PATHS = ['/System/Info/Public'];
 
 const parseIpv4 = (host) => {
 	const parts = String(host || '').split('.');
@@ -154,47 +143,8 @@ const requestJson = (url, live) => new Promise((resolve) => {
 	}
 });
 
-const probePlex = async (base, state) => {
-	const url = base + '/identity';
-	const response = await requestJson(url, state.live);
-	const identity = response.ok ? response.data.MediaContainer : null;
-	if (!identity || !identity.machineIdentifier) return null;
-	return {
-		id: identity.machineIdentifier,
-		name: 'Plex Media Server',
-		address: base,
-		serverType: 'plex',
-		version: plexVersion(identity.version) || ''
-	};
-};
-
-// A Silo answers its public system info with its API version, and its identity and branding with its id and name. Null
-// when something else answered, undefined when nothing did.
-const probeSilo = async (base, state) => {
-	const read = (path) => requestJson(base + path, state.live);
-	const info = await read('/api/v2/system/info');
-	// Nothing listening: there's nothing else to ask either.
-	if (!info.answered) return undefined;
-	if (!info.ok || !isSiloSystemInfo(info.data)) return null;
-	const [identity, branding] = await Promise.all([read('/api/v2/system/identity'), read('/api/v2/theme/branding')]);
-	return {
-		id: (identity.ok && readString(identity.data, ['server_id'])) || `silo-${base}`,
-		name: (branding.ok && readString(branding.data, ['server_name'])) || 'Silo',
-		address: base,
-		serverType: 'silo',
-		version: info.data.server_version
-	};
-};
-
 const probeServer = async (baseUrl, state) => {
 	const base = baseUrl.charAt(baseUrl.length - 1) === '/' ? baseUrl.slice(0, -1) : baseUrl;
-	if (PLEX_ADDRESS.test(base)) return probePlex(base, state);
-	// Those ports are common enough that a Jellyfin or Emby there is still asked for as one.
-	if (SILO_ADDRESS.test(base)) {
-		const silo = await probeSilo(base, state);
-		if (silo !== null || state.canceled) return silo || null;
-	}
-
 	for (let i = 0; i < PUBLIC_INFO_PATHS.length; i++) {
 		if (state.canceled) return null;
 		const response = await requestJson(base + PUBLIC_INFO_PATHS[i], state.live);
@@ -209,7 +159,8 @@ const probeServer = async (baseUrl, state) => {
 		const name = readString(data, ['ServerName', 'Name', 'ProductName']);
 		// Something answered the public info endpoint with JSON, so treat an
 		// unfamiliar reply as Jellyfin rather than dropping a reachable server.
-		const serverType = detectServerType(data.ProductName, data.Version) || 'jellyfin';
+		const serverType = detectServerType(data.ProductName, data.Version);
+		if (serverType !== 'jellyfin') return null;
 		const host = address.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, '').split('/')[0];
 
 		return {
@@ -268,7 +219,6 @@ const discoverSameOriginAndCommonHosts = async (state) => {
 				add(schemes[s] + '://' + hostForUrl + ':' + COMMON_PORTS[p]);
 			}
 		}
-		if (loc.protocol !== 'https:') SILO_PORTS.forEach((port) => add('http://' + hostForUrl + ':' + port));
 	}
 
 	await probeCandidates(candidates, state);
@@ -387,10 +337,6 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 						candidates.push(normalized);
 					}
 				}
-			}
-			if (schemes.indexOf('http') >= 0) {
-				candidates.push('http://' + host + ':' + PLEX_PORT);
-				SILO_PORTS.forEach((port) => candidates.push('http://' + host + ':' + port));
 			}
 		}
 	}

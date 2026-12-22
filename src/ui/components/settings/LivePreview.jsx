@@ -185,15 +185,10 @@ export default function LivePreview(props) {
     const h = 2 * dp(8) + lineCount(text, NOTE_FS, 'regular', maxW) * lh
     return { text, y: frameH() - h, h, ty: dp(8) + cssShift(NOTE_FS), maxW, lh }
   })
-  // The music style and the book settings draw the first music or book library, and everything else
-  // the first video library, or else the music one, or else the book one.
   const library = createMemo(() => {
     const libs = store.libraries
-    const key = drawnRow() ? drawnRow().key : null
     const video = firstLibrary(libs, ['movies', 'tvshows'])
-    const music = firstLibrary(libs, ['music'])
-    const books = firstLibrary(libs, ['books', 'audiobooks'])
-    return (key === 'musicLibraryStyle' && music) || ((key === 'bookLibraryStyle' || key === 'showBookDiscoverTab') && books) || video || music || books
+    return video
   })
   const options = keyed(() => ins().options, (o) => o.k, sameFields)
   const focusedChip = () => (active() ? cur() : -1)

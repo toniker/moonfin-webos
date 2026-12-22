@@ -27,5 +27,4 @@ const picked = { ...base, homeRows: [{ id: 'pick', source: 'collections', itemId
 assert.equal(why('collectionsRowSortBy', picked, false), null, 'a picked collection counts for the Collections sort')
 assert.equal(why('genresRowSortBy', { ...base, unifiedLibraryMode: true }, true), 'Multi-Server Libraries keeps this off Home')
 assert.equal(why('genresRowSortBy', { ...base, unifiedLibraryMode: true }, false), 'Turn on Display Genres Rows, then turn on a row in Rows', 'one server is not multi-server')
-assert.equal(why('genresRowSortBy', { ...base, kidsModeEnabled: true }, false), 'Kids Mode keeps this off Home')
 console.log('rowOptionsBlocked checks passed')

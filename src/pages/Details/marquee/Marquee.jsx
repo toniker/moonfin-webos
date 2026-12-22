@@ -41,7 +41,6 @@ import { collectionTitles } from '../seerrMissingCollectionItems.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { collectionGroups, collectionLabel } from '../stage/stageRules.js'
 import { withServer } from '../../../state/libraryRoutes.js'
-import { withoutBlockedItems } from '../../../services/parentalControls.js'
 import { sortFilmography } from '../../../utils/personCredits.js'
 import { frostInfo, frostSeerrGroups, frostSeerrStatus } from '../frost/frostRules.js'
 import { frostColors, groupsTab, wa } from '../frost/layout.js'
@@ -228,7 +227,7 @@ export default function Marquee(props) {
     Promise.all([attempt(() => api.getItem(artist.id)), attempt(() => api.getAlbumsByArtist(artist.id))]).then(([found, albums]) => {
       if (m.id !== it.Id) return
       m.artist = found && found.Id ? withServer(it, found) : null
-      m.artistAlbums = byYear(withServer(it, withoutBlockedItems((albums && albums.Items) || [])))
+      m.artistAlbums = byYear(withServer(it, ((albums && albums.Items) || [])))
       layout()
     })
   }

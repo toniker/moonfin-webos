@@ -16,8 +16,6 @@ import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { api, getServerUrl } from '../../services/jellyfinApi.js'
 import * as connectionPool from '../../services/connectionPool.js'
-import { getActiveParentalFilter } from '../../services/parentalControls.js'
-import { withoutBlocked } from '../../utils/parentalFilter.js'
 import { BATCH, createSparse, isRangeLoaded, missingBatches, placePage, unloadDistant } from './sparsePages.js'
 import { getBackdropId, getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
 import { routeForItem } from '../../state/libraryRoutes.js'
@@ -73,7 +71,7 @@ export default function GenreBrowse(props) {
     my.gen++
     // With ratings blocked, pages come back with gaps, so the grid holds only what survived and
     // reads on from how far into the server's list it has got.
-    my.compact = getActiveParentalFilter().isActive
+    my.compact = false
     my.sparse = null
     my.items = []
     my.rawFetched = 0
@@ -139,7 +137,7 @@ export default function GenreBrowse(props) {
       my.total = (r && r.TotalRecordCount) || 0
       let shown = fetched
       if (my.compact) {
-        shown = withoutBlocked(fetched, getActiveParentalFilter())
+        shown = fetched
         my.rawFetched = start + fetched.length
         my.items = reset ? shown : my.items.concat(shown)
         my.blocked = (reset ? 0 : my.blocked) + fetched.length - shown.length

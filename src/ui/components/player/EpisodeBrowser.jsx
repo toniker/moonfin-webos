@@ -1,11 +1,9 @@
 import $L from '../../../services/i18n.js'
 import { For, createMemo, createSelector, createSignal, onCleanup } from 'solid-js'
 import { api, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
-import { withoutBlockedItems } from '../../../services/parentalControls.js'
 import { browsableEpisodes, initialSeasonId, seasonIdOf } from '../../../utils/episodeBrowser.js'
 import { hidesMediaDescription } from '../../../pages/Details/detailsMedia.js'
 import { getImageUrl } from '../../../utils/helpers.js'
-import { kidsModeSettings } from '../../../utils/kidsMode.js'
 import * as settings from '../../../state/settings.js'
 import { logoUrl } from '../../images.js'
 import { fontFor, uiFont } from '../../text.js'
@@ -132,7 +130,7 @@ export default function EpisodeBrowser(props) {
     setScroll(Math.min(maxScroll(), Math.max(0, (r ? r.y : 0) - 24)))
   }
   const updateSeasons = (list) => {
-    seasons = list ? withoutBlockedItems(list, item.OfficialRating) : []
+    seasons = list ? list : []
     const at = seasons.findIndex((s) => String(s.Id) === String(seasonId))
     setSeasonAt(at)
     const laid = seasonTabs(seasons, at)
@@ -144,7 +142,7 @@ export default function EpisodeBrowser(props) {
   const show = () => {
     const entry = seasonId != null ? heldEntry.bySeason[seasonId] : undefined
     const failed = seasonsFailed || !!(entry && entry.failed)
-    const list = !failed && entry && entry.items ? withoutBlockedItems(entry.items, item.OfficialRating) : null
+    const list = !failed && entry && entry.items ? entry.items : null
     setMessage(failed ? $L('Failed to load') : !list ? $L('Loading...') : !list.length ? $L('Nothing here yet.') : '')
     const was = episodes[cur()]
     episodes = list || []
@@ -152,7 +150,7 @@ export default function EpisodeBrowser(props) {
     const marks = markers
     const laid = episodeRows(episodes, item.Id, {
       thumb,
-      hideOverview: hidesMediaDescription({ Type: 'Episode' }, kidsModeSettings(settings.all())),
+      hideOverview: hidesMediaDescription({ Type: 'Episode' }, settings.all()),
       pillsFor: (ep) => (marks ? markerPills(markerForEpisode(marks, ep.Id), null, true) : []),
     })
     setRows(laid)

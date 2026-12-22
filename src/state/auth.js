@@ -6,7 +6,6 @@ import { initStorage, getFromStorage, saveToStorage, removeFromStorage } from '.
 import { clearAnimeMarkerCache } from '../services/animeMarkersApi.js'
 import { clearPosterBadges } from '../services/posterBadgesApi.js'
 import { resetLibraryScope } from '../services/libraryScope.js'
-import { resetBlockedContentGate } from '../services/blockedContentGate.js'
 import { clearMergedTitleReads } from '../services/mergedTitleReads.js'
 import { clearMembershipCache } from '../services/itemMembershipService.js'
 import { forgetOpenedCopies } from '../utils/mergedCopies.js'
@@ -14,27 +13,15 @@ import * as serverSocket from '../services/serverSocket.js'
 import * as userDataSync from '../services/userDataSync.js'
 import * as remoteControl from '../services/remoteControl.js'
 import { stopServerEvents } from './serverEvents.js'
-import { bestPlexAddress } from '../services/plexTv.js'
-import { loadSiloSessions, onSiloSessionEnded, onSiloTokensRotated, siloServerKey, siloSessionFor } from '../services/siloSession.js'
 import { parseUrl } from '../utils/urlCompat.js'
 import { noteProvedSignIn } from '../utils/signInPin.js'
 import { getStore } from './store.js'
-import { audio, stop as stopAudio } from './audioPlayer.js'
 import { stopAccess } from './shell/access.js'
 import { router } from '../app/router.js'
 import { flushSettingsPush } from './settingsSync.js'
 import { hydrateServerThemes } from './serverThemes.js'
 
 let stopSession = null
-
-// Set when Silo ended the signed-in profile's login, so sign-in opens for that server with the
-// profile's name filled in: { server, username }.
-let siloSignInAgain = null
-export const takeSiloSignInAgain = () => {
-  const again = siloSignInAgain
-  siloSignInAgain = null
-  return again
-}
 
 const store = () => getStore()
 
@@ -63,9 +50,7 @@ export const loadServers = async () => {
 }
 
 const addressFor = (entry) =>
-  entry && entry.serverType === 'plex'
-    ? bestPlexAddress(entry, (best) => multiServerManager.updateServer(entry.serverId, { url: best }).then(loadServers))
-    : Promise.resolve(entry && entry.url)
+  Promise.resolve(entry && entry.url)
 
 // The session socket, watched-state sync and remote control belong to whoever is signed in.
 const startSession = () => {
@@ -92,7 +77,6 @@ const clearSessionCaches = () => {
   clearAnimeMarkerCache()
   clearPosterBadges()
   resetLibraryScope()
-  resetBlockedContentGate()
   clearMergedTitleReads()
   clearMembershipCache()
   forgetOpenedCopies()
@@ -161,13 +145,8 @@ export const restore = async (readSignInAhead, startupSettings) => {
     if (readSignInAhead) readSignInAhead()
     return jellyfinApi.api.getUserConfiguration()
   }
-  // The user is read while the server says what it is, which changes only when it was switched
-  // between Jellyfin and Emby. Then it's read again.
-  const first = signIn(stored)
-  first.catch(() => {})
-  target.serverType = await multiServerManager.checkServerType(target.serverId, target.url, stored)
   try {
-    const user = await (target.serverType === stored ? first : first.catch(() => null).then(() => signIn(target.serverType)))
+    const user = await signIn(stored)
     setSignedIn({ url: target.url, name: target.name, type: target.serverType, user })
     return true
   } catch (e) {
@@ -188,39 +167,14 @@ export const startRestore = (readSignInAhead, startupSettings) => {
 // Roku has its own boot, which doesn't start one.
 export const startedRestore = () => restoring || restore()
 
-// A Silo household: every profile is saved as a user of the server, sharing the account's token, so
-// the profile picker is the Who's watching list.
-const saveSiloHousehold = async (server, name, serverId, result, serverType, serverVersion) => {
-  if (!result.SiloAccountId) return
-  const profiles = result.SiloUsers || [result.User]
-  for (const profile of profiles) {
-    if (profile.Id !== result.User.Id) {
-      await multiServerManager.addServer(server, name, profile.Id, profile.Name, result.AccessToken, profile.PrimaryImageTag, serverType, serverVersion)
-    }
-    await multiServerManager.updateServer(serverId, null, profile.Id, { siloAccountId: result.SiloAccountId, siloHasPin: profile.SiloHasPin === true })
-  }
-}
-
 export const finishSignIn = async (server, result, options = {}) => {
   const { serverName, serverType = 'jellyfin', serverVersion = null } = options
   const name = serverNameFor(server, serverName)
-  // A Silo account with one unlocked profile goes straight in. Any other household picks a profile
-  // first, and nobody new is signed in until then.
-  const profiles = result.SiloUsers || []
-  const picks = profiles.length > 1 || profiles.some((p) => p.SiloHasPin)
-  if (!picks) {
-    previous = null
-    jellyfinApi.setAuth(result.User.Id, result.AccessToken)
-  }
+  previous = null
+  jellyfinApi.setAuth(result.User.Id, result.AccessToken)
   const saved = await multiServerManager.addServer(
     server, name, result.User.Id, result.User.Name, result.AccessToken, result.User.PrimaryImageTag, serverType, serverVersion
   )
-  await saveSiloHousehold(server, name, saved.serverId, result, serverType, serverVersion)
-  if (picks) {
-    // Adding a user leaves the one signed in as they are until the pick.
-    if (!store().authenticated) await multiServerManager.setServerWithoutUser(saved.serverId)
-    return { ...result, pickOnServer: saved.serverId }
-  }
   await multiServerManager.setActiveServer(saved.serverId, result.User.Id)
   await saveToStorage('auth', { serverUrl: server, userId: result.User.Id, token: result.AccessToken, user: result.User })
   loadServers()
@@ -233,24 +187,18 @@ export const login = async (server, username, password, options = {}) => {
   jellyfinApi.setServerType(options.serverType || 'jellyfin')
   const result = await jellyfinApi.api.authenticateByName(username, password)
   const done = await finishSignIn(server, result, options)
-  if (password && !done.pickOnServer) noteProvedSignIn(server, result.User.Id)
+  if (password) noteProvedSignIn(server, result.User.Id)
   return done
 }
 
-// Signs in with a Quick Connect code the caller has seen approved. Doesn't ask for the state again: Silo hands an
-// approval out once, so a second poll answers "expired" and the sign-in would never finish.
 export const completeQuickConnect = async (server, secret, options = {}) => {
   jellyfinApi.setServer(server)
   const result = await jellyfinApi.api.authenticateQuickConnect(secret)
   const done = await finishSignIn(server, result, options)
-  if (!done.pickOnServer) noteProvedSignIn(server, result.User.Id)
+  noteProvedSignIn(server, result.User.Id)
   return done
 }
 
-// Music belongs to whoever started it, so a change of account stops it.
-const stopMusic = () => {
-  if (audio.active) stopAudio()
-}
 
 // Who was signed in before the last switch, for Back from the next account's PIN.
 let previous = null
@@ -277,7 +225,6 @@ export const resumeServer = () => {
   jellyfinApi.setServerType(store().serverType)
 }
 
-// A locked Silo profile is read in full only once its PIN unlocked it.
 export const readUser = async () => {
   store().user = await jellyfinApi.api.getUserConfiguration()
 }
@@ -286,13 +233,11 @@ export const switchUser = async (serverId, userId) => {
   const before = store().authenticated ? await multiServerManager.getActiveServer() : null
   previous = before && (before.serverId !== serverId || before.userId !== userId) ? before : null
   await remoteControl.runPlayerCommand('stop')
-  stopMusic()
   const ok = await multiServerManager.setActiveServer(serverId, userId)
   if (!ok) return false
   const saved = await multiServerManager.getActiveServer()
   if (!saved) return false
   const active = { ...saved, url: await addressFor(saved) }
-  active.serverType = await multiServerManager.checkServerType(active.serverId, active.url, active.serverType || 'jellyfin')
   jellyfinApi.setServer(active.url)
   jellyfinApi.setServerType(active.serverType)
   jellyfinApi.setAuth(active.userId, active.accessToken)
@@ -300,60 +245,26 @@ export const switchUser = async (serverId, userId) => {
   try {
     user = await jellyfinApi.api.getUserConfiguration()
   } catch (e) {
-    // A PIN set on another device after this one saved the profile: Silo asks for it, so the profile is saved as locked.
-    if (active.serverType === 'silo' && e?.code === 'profile_verification_required' && !active.siloHasPin) {
-      active.siloHasPin = true
-      lockedHere.add(lockKey(active.serverId, active.userId))
-      await multiServerManager.updateServer(active.serverId, null, active.userId, { siloHasPin: true })
-        .catch((err) => console.warn('[auth] the PIN was not saved', err))
-    }
-    // A Silo profile with a PIN answers nothing until the PIN gate, next, unlocks it.
-    if (active.serverType !== 'silo' || !active.siloHasPin) {
       jellyfinApi.setAuth(null, null)
       setSignedOut()
       return false
-    }
-    user = { Id: active.userId, Name: active.username }
   }
   setSignedIn({ url: active.url, name: active.name, type: active.serverType, user })
   return true
 }
 
-// Silo profiles known to have a PIN. The app keeps this list until it closes, in case saving the flag failed.
-const lockedHere = new Set()
-const lockKey = (serverId, userId) => `${serverId}|${userId}`
-// Whether the saved profile is a Silo profile with a PIN.
-export const siloProfileLocked = (saved) => !!saved && saved.serverType === 'silo' && (saved.siloHasPin || lockedHere.has(lockKey(saved.serverId, saved.userId)))
-
-// Saves whether Silo says the signed-in profile has a PIN, so a PIN set or removed on another device counts here too.
-export const saveSiloHasPin = async (serverId, userId, has) => {
-  const active = await multiServerManager.getActiveServer().catch(() => null)
-  if (typeof has !== 'boolean' || active?.serverType !== 'silo' || active.serverId !== serverId || active.userId !== userId) return
-  if (!has) lockedHere.delete(lockKey(serverId, userId))
-  if (active.siloHasPin === has) return
-  await multiServerManager.updateServer(active.serverId, null, userId, { siloHasPin: has })
-    .catch((err) => console.warn('[auth] the PIN was not saved', err))
-}
-
 // Leaves the account without forgetting it, so it can be picked again (Time's up, Forgot PIN).
 export const leaveSession = () => {
   previous = null
-  stopMusic()
   jellyfinApi.setAuth(null, null)
   setSignedOut()
 }
 
-// Server types whose logins can be ended on the server. Plex has no sign-out there.
-const ENDS_LOGIN = new Set(['silo', 'jellyfin', 'emby'])
+const ENDS_LOGIN = new Set(['jellyfin'])
 
-// Ends a login on the server: Jellyfin and Emby revoke the access token, Silo retires its refresh
-// token too. Silo's stored sessions are read first, since a start on another server type never
-// needed them. Sign-out doesn't wait more than a few seconds on a server it can't reach (a Silo
-// refresh before the logout can take longer).
 const endLogin = async (entry) => {
   let timer
   const ending = (async () => {
-    if (entry.serverType === 'silo') await loadSiloSessions()
     await jellyfinApi.createApiForServer(entry.url, entry.accessToken, entry.userId, entry.serverType).logout()
   })()
   try {
@@ -366,31 +277,17 @@ const endLogin = async (entry) => {
 }
 const LOGOUT_WAIT_MS = 5000
 
-// A login ends only with the last saved entry using it. A Jellyfin or Emby token is per user. A
-// Silo login is the account's, shared by its household profiles, and `entry` may be from before a
-// refresh moved the kept entries to a new token, so each is matched by the session its token
-// belongs to, current or earlier.
 export const endLoginIfLast = async (entry) => {
   if (!ENDS_LOGIN.has(entry?.serverType) || !entry.accessToken) return
-  if (entry.serverType === 'silo') await loadSiloSessions()
   const saved = await multiServerManager.getAllServersArray()
-  const session = entry.serverType === 'silo' ? siloSessionFor(entry.url, entry.accessToken) : null
-  const shared = saved.some((other) => other.accessToken === entry.accessToken ||
-    (Boolean(session) && other.serverType === 'silo' && siloSessionFor(other.url, other.accessToken) === session))
+  const shared = saved.some((other) => other.accessToken === entry.accessToken)
   if (!shared) await endLogin(entry)
 }
 
 export const logout = async () => {
   await remoteControl.runPlayerCommand('stop')
-  stopMusic()
   const active = await multiServerManager.getActiveServer()
   if (active) {
-    // Signing out of a Silo profile signs its whole account out: every profile of the household
-    // goes, whichever one is in use.
-    const saved = active.serverType === 'silo' ? await multiServerManager.getAllServersArray() : []
-    const self = saved.find((e) => e.serverId === active.serverId && e.userId === active.userId)
-    const household = saved.filter((e) => e !== self && multiServerManager.sameSiloHousehold(e, self))
-    for (const entry of household) await multiServerManager.removeServer(entry.serverId, entry.userId)
     await multiServerManager.removeServer(active.serverId, active.userId, { keepServer: true })
     // Ended before the next user signs in, since Jellyfin ends every session of this device with the token.
     await endLoginIfLast(active).catch((e) =>
@@ -424,7 +321,6 @@ export const signOutAll = () => {
 const runSignOutAll = async () => {
   // Playback reports its stop while the logins still work.
   await remoteControl.runPlayerCommand('stop')
-  stopMusic()
   const saved = await multiServerManager.getAllServersArray().catch(() => [])
   const unique = await multiServerManager.getUniqueServers().catch(() => [])
   for (const server of unique) await multiServerManager.removeServer(server.serverId)
@@ -447,7 +343,6 @@ export const removeSavedServer = async (serverId) => {
   const wasActive = Boolean(active) && active.serverId === serverId
   if (wasActive) {
     await remoteControl.runPlayerCommand('stop')
-    stopMusic()
     await flushSettingsPush()
   }
   // Read after the push, which may have rotated the tokens.
@@ -462,48 +357,3 @@ export const removeSavedServer = async (serverId) => {
   }
   return { wasActive, loggedOut }
 }
-
-// Silo rotates an account's tokens on every refresh, so the saved profiles holding the old access
-// token move to the new one.
-onSiloTokensRotated(async (session, previousToken) => {
-  const next = session.tokens.accessToken
-  const stale = (await multiServerManager.getAllServersArray()).filter((e) => e.serverType === 'silo' && e.accessToken === previousToken)
-  for (const entry of stale) await multiServerManager.updateServer(entry.serverId, null, entry.userId, { accessToken: next })
-  if (stale.length) loadServers()
-})
-
-// Silo refused the refresh because the password changed or the account's sessions were signed
-// out. The login was the whole household's, so every saved profile of the account goes, and
-// sign-in opens for it with the name filled in.
-onSiloSessionEnded(async (session) => {
-  if (jellyfinApi.getServerType() !== 'silo' || siloServerKey(jellyfinApi.getServerUrl()) !== session.server) return
-  console.warn('[auth] Silo refused the session refresh, sign-in needed')
-  const token = jellyfinApi.getApiKey()
-  const userId = jellyfinApi.getUserId()
-  const signedIn = !!(store() && store().authenticated)
-  jellyfinApi.setAuth(null, null)
-  try {
-    const saved = (await multiServerManager.getAllServersArray()).filter(
-      (e) => e.serverType === 'silo' && siloServerKey(e.url) === session.server
-    )
-    const self = saved.find((e) => e.userId === userId)
-    const household = self
-      ? saved.filter((e) => multiServerManager.sameSiloHousehold(e, { ...self, siloAccountId: session.accountId }, token))
-      : saved.filter((e) => e.siloAccountId === session.accountId)
-    if (self) {
-      siloSignInAgain = {
-        server: { serverId: self.serverId, url: self.url, name: self.name, serverType: 'silo', version: null },
-        username: self.username,
-      }
-    }
-    for (const entry of household) await multiServerManager.removeServer(entry.serverId, entry.userId)
-    await removeFromStorage('auth')
-  } catch (e) {
-    console.error('[auth] forgetting the ended Silo login failed', e)
-  } finally {
-    // Signed out whatever the storage did, or the screens stay up sending requests without a token.
-    await loadServers()
-    leaveSession()
-    if (signedIn) router.to('/login', {}, { inHistory: false })
-  }
-})

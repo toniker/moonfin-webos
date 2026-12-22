@@ -12,8 +12,6 @@ const SCREENS = {
   calendar: lazy(() => import('../../../pages/Media/Calendar.jsx')),
   month: lazy(() => import('../../../pages/Media/CalendarMonth.jsx')),
   library: lazy(() => import('../../../pages/Library/Library.jsx')),
-  music: lazy(() => import('../../../pages/Music/MusicLibrary.jsx')),
-  books: lazy(() => import('../../../pages/Media/Books.jsx')),
 }
 
 // Each screen mounts again when one of the settings it tries changes, the way it would load again.

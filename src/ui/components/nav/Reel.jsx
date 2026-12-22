@@ -5,9 +5,8 @@ import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { navVisibility, navEntries, openEntry, currentEntryIndex } from './navEntries.js'
-import { friendsTicker, fontsReady, navUser } from './navKit.js'
+import { fontsReady, navUser } from './navKit.js'
 import ReelEntry from './ReelEntry.jsx'
 import { reelDistance } from './reelMath.js'
 
@@ -31,7 +30,6 @@ const GONE = { key: '', slot: 4, jump: true, entry: { label: '', icon: '', font:
 export default function Reel(props) {
   const store = getStore()
   const nav = { $store: store, $router: router }
-  const friendsTick = friendsTicker()
   const measured = fontsReady()
   const [open, setOpen] = createSignal(false)
   const [center, setCenter] = createSignal(0)
@@ -41,8 +39,8 @@ export default function Reel(props) {
   let windowNode
   let avatarNode
 
-  const vis = createMemo(() => navVisibility(store, friendsTick()))
-  const entries = createMemo(() => navEntries(vis(), { side: true, splitLibraries: true, nowPlaying: !!audio.active }))
+  const vis = createMemo(() => navVisibility(store))
+  const entries = createMemo(() => navEntries(vis(), { side: true, splitLibraries: true }))
   const currentIndex = () => currentEntryIndex(entries(), props.preview ? 'home' : store.navSection)
   const restIcon = () => {
     const e = entries()[currentIndex()]

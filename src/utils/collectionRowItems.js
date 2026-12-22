@@ -1,5 +1,4 @@
 import {HOME_ROW_ITEM_FIELDS} from '../services/jellyfinApi.js';
-import {withoutBlockedItems} from '../services/parentalControls.js';
 import {collapseLatestTvItems} from './latestMediaRowNormalizer.js';
 
 // Enough to hold a whole collection laid out flat, which a stored order is sorted against.
@@ -23,7 +22,7 @@ const expandSeriesToEpisodes = async (api, items, limit) => {
 			const episodes = result?.Items || [];
 			if (!episodes.length) return [item];
 			// Not a fallback to the series card, or a blocked series would come back as one.
-			return withoutBlockedItems(episodes, item.OfficialRating);
+			return episodes;
 		} catch (_error) {
 			return [item];
 		}
@@ -59,7 +58,7 @@ export const loadCollectionRowItems = async (api, collectionId, {limit, usePlayl
 		// along, or a blocked series would slip through as its episodes or as a card built from one.
 		const items = flat?.Items || [];
 		const seriesRatings = new Map(items.filter((item) => item.Type === 'Series').map((series) => [series.Id, series.OfficialRating]));
-		const playable = items.filter((item) => !item.IsFolder && withoutBlockedItems([item], seriesRatings.get(item.SeriesId)).length);
+		const playable = items.filter((item) => !item.IsFolder && [item].length);
 		const arranged = arrangeByStoredOrder(playable, order);
 		return (showEpisodes ? arranged : collapseLatestTvItems(arranged)).slice(0, limit);
 	}

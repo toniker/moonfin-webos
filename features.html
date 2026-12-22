@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonfin · Feature review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d121b;color:#eff4ff;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}main{max-width:1070px;margin:auto;padding:44px 5% 90px}
+header{display:flex;align-items:center;gap:12px;color:#99baff;font-weight:650}header svg{width:32px}small,td:first-child,p,th,output{color:#a6b4ca}small{margin-left:auto;font-weight:400}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.05em;margin:38px 0 0}p{margin:4px 0 22px}
+nav,.tools{display:flex;gap:10px;flex-wrap:wrap}button,input,select{font:inherit;border:1px solid #334056;background:#161f2e;color:inherit;border-radius:10px;padding:10px 14px}button,select{cursor:pointer}button:hover,select:hover{border-color:#99baff}button[aria-pressed=true]{border-color:#89aeff;background:#213659}nav button{flex:1;min-width:145px;text-align:left}b{float:right}input{flex:1;min-width:160px}.tools{margin:16px 0;position:sticky;top:0;padding:12px 0;background:#0d121bf5}h2{font-size:21px;margin:32px 0 12px;letter-spacing:-.025em}table{width:100%;border:1px solid #293548;border-radius:14px;border-spacing:0;overflow:hidden;background:#131c29}td,th{text-align:left;padding:10px 18px}td{border-top:1px solid #263143}td:first-child{width:64px;font-variant-numeric:tabular-nums}th{font-size:13px;font-weight:500;background:#1a2535}td:last-child{width:188px}td select{padding:5px 8px;width:100%;background:transparent;font-size:14px;border-color:transparent}option{background:#161f2e;color:white}.Keep{color:#67e1b5}.Candidate{color:#ffb970}.Decide{color:#c4cfe0}.Remove{color:#ff929d}footer{margin-top:32px}output{font-size:14px}
+@media(max-width:600px){main{padding:24px 12px}td,th{padding:9px 5px}td:first-child{width:34px}td:last-child{width:124px}td select{padding:5px 0}body{font-size:14px}.tools{position:static}nav button{min-width:42%}small{font-size:11px}}
+</style>
+<main>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#90b5ff" d="M27 2A19 19 0 1 0 38 26Q8 33 27 2"/><path fill="#76dfca" d="M23 10v15l13-8z"/></svg>Moonfin <small>Jellyfin &nbsp; / &nbsp; LG C5 &nbsp; / &nbsp; webOS 26</small></header>
+<h1>Feature review</h1>
+<p>Original feature numbers are preserved. Change a recommendation to plan the next round. Your choices stay in this browser and leave the app unchanged.</p>
+<nav aria-label="Filter by recommendation"></nav>
+<div class="tools"><input type="search" placeholder="Search features or numbers" aria-label="Search features"><select id="category" aria-label="Category"><option value="">All categories</option></select><button id="save">Export decisions ↓</button></div>
+<output aria-live="polite"></output><div id="list"></div>
+<footer><button id="reset">Reset recommendations</button></footer>
+</main>
+<script>
+const groups=[
+[1,'Servers and authentication',1,'+Jellyfin|...|Multiple servers|-Unified and merged libraries|Automatic server discovery|+Quick Connect and QR sign-in|Multiple user profiles|+Automatic login|Profile PIN protection|..|Moonfin plugin and profile sync'],
+[2,'Media types',15,'+Movies|+TV shows, seasons and episodes|+Collections and box sets|Playlists|......|Live TV and channel guide|DVR, recording and timeshifting'],
+[3,'Home screen and browsing',27,'+Continue Watching|+Next Up|+Recently added movies and episodes|+Favorites|+Genres|Studios|Rewatch recommendations|Because You Watched recommendations|-Seasonal and holiday rows|Featured media banner and six layouts|Automatic trailer previews|Episode and media previews|+Home row selection and ordering|Carousel, Modern and Classic rows|+Library sorting and filtering|+Alphabetical navigation|+Search|-Surprise Me questionnaire|Shuffle playback|+Cast and filmographies|Personal ratings and filters|+Watched status and progress|+Technical media information'],
+[4,'External services and discovery',50,'Seerr browsing and media requests|Seerr issues and watchlists|Sonarr and Radarr calendar|Release and episode reminders|IMDb charts and popular titles|TMDB and episode ratings|MDBList ratings and custom lists|JustWatch discovery rows|Moonbase integrations|-Natural-language smart search|-Anime, filler and canon markers'],
+[5,'Profiles and remote control',70,'-Custom profile avatars|Server messages and notifications|Remote control from Jellyfin clients|Phone-based search input'],
+[6,'Video and audio playback',74,'+Native webOS Starfish player|+Direct Play|+Direct Stream and remuxing|+HLS and server transcoding|+HDR10|+Dolby Vision|+Automatic and manual bitrate selection|+Maximum resolution|+Audio track selection|+Preferred and fallback audio languages|+Audio passthrough and receiver configuration|DTS, DTS-HD and experimental TrueHD options|Stereo downmix and upmix|+Resume playback|+Configurable seek intervals|+Trickplay seek thumbnails|+Chapter markers and navigation|+Skip intro and credits|+Automatic next episode and countdown|Still Watching prompt|-Cinema Mode and pre-roll videos|Video zoom modes|Rewind on resume or unpause|+Playback statistics, bitrate and buffer|+HDR control dimming|Playback controls and time displays'],
+[7,'Subtitles',100,'+Embedded and external text subtitles|+PGS image subtitles|ASS and SSA styling with libass|+Subtitle downloads|-Dual simultaneous subtitles|+Preferred and fallback languages|+Size, color, position and background|+Separate HDR styling|-Downloadable fonts|Quick toggle and subtitle rewind|SDH and audio description preferences'],
+[8,'Appearance and customization',111,'-First-run appearance wizard|Four built-in visual themes|-Community Theme Store|-Custom downloadable themes|Ten detail screen styles|Top navigation and sidebar|-Navigation bar styles|Accent colors and focus borders|-Settings live previews|Poster sizes and card layouts|Background artwork, blur and rotation|-Loading animation customization|-Seasonal themes and effects|-Theme music while browsing|-Four on-screen keyboard styles|Interface languages|UI scaling|Clock and date display'],
+[9,'TV and system',129,'+OLED protection|+Screensaver and automatic dimming|Screensaver artwork, clocks and logos|Idle sleep timer|Performance modes|Smooth scrolling|+Diagnostic logging|Update notifications|+Developer Mode keep-alive|Exit confirmation|-Non-webOS platform settings and code']
+]
+const rows=[]
+for(const [n,title,start,items] of groups){
+ let id=start
+ for(const item of items.split('|')){
+  if(item.startsWith('.')){id+=item.length;continue}
+  rows.push({id:id++,category:title,name:item.replace(/^[+-]/,''),initial:item[0]==='+'?'Keep':item[0]==='-'?'Candidate':'Decide'})
+ }
+}
+const $=s=>document.querySelector(s), key='moonfin.review.v1'
+const states=['Keep','Candidate','Decide','Remove']
+let choices={}, filter='All', local=true
+try{choices=JSON.parse(localStorage.getItem(key))||{}}catch{local=false}
+const status=r=>states.includes(choices[r.id])?choices[r.id]:r.initial
+for(const [,title] of groups)$('#category').add(new Option(title,title))
+function draw(){
+ const query=$('input').value.trim().toLowerCase().replace(/^#/,'')
+ const visible=rows.filter(r=>(filter==='All'||status(r)===filter)&&(!$('#category').value||r.category===$('#category').value)&&(!query||String(r.id)===query||(r.name+' '+r.category).toLowerCase().includes(query)))
+ $('nav').innerHTML=['All',...states].map(s=>`<button class="${s}" aria-pressed="${filter===s}">${s} <b>${s==='All'?rows.length:rows.filter(r=>status(r)===s).length}</b></button>`).join('')
+ $('output').textContent=visible.length+' of '+rows.length+' features · '+(local?'Saved locally':'Local storage unavailable. Export before closing.')
+ $('#list').innerHTML=groups.map(([n,title])=>{
+  const sub=visible.filter(r=>r.category===title)
+  return sub.length?`<section><h2>${n}. ${title}</h2><table><thead><tr><th>#</th><th>Feature</th><th>Recommendation</th></tr></thead><tbody>${sub.map(r=>`<tr><td>${r.id}</td><td>${r.name}</td><td><select class="${status(r)}" data-id="${r.id}" aria-label="Recommendation for ${r.name}">${states.map(s=>`<option value="${s}" ${status(r)===s?'selected':''}>● ${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></section>`:''
+ }).join('') || '<p>No matching features. Clear the search or change filters.</p>'
+}
+function persist(){try{localStorage.setItem(key,JSON.stringify(choices))}catch{local=false} draw()}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.className;draw();$('nav .'+filter).focus()}}
+$('#list').onchange=e=>{const id=e.target.dataset.id;choices[id]=e.target.value;persist();document.querySelector('[data-id="'+id+'"]')?.focus({preventScroll:true})}
+$('input').oninput=$('#category').onchange=draw
+$('#reset').onclick=()=>{if(confirm('Reset all decisions to the original recommendations?')){choices={};persist()}}
+$('#save').onclick=()=>{
+ const csv=[['Number','Category','Feature','Recommendation'],...rows.map(r=>[r.id,r.category,r.name,status(r)])].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+ a.download='moonfin-decisions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+draw()
+</script>
+</html>

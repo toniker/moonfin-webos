@@ -1,32 +1,29 @@
 # Moonfin for the LG C5
 
-This personal fork of [Moonfin Smart-TV](https://github.com/Moonfin-Client/Smart-TV) targets webOS 26 with Chromium 132. It builds a single webOS package for Jellyfin, Emby, Plex and Silo.
+This personal fork of [Moonfin Smart-TV](https://github.com/Moonfin-Client/Smart-TV) targets webOS 26 with Chromium 132. It builds a single webOS package for Jellyfin.
 
 The interface is built with [SolidTV](https://github.com/solid-tv/solid), SolidJS on a fork of the LightningJS renderer, and draws every screen into one WebGL canvas, with the video playing underneath it.
 
 ## Features
 
+Open [the feature dashboard](features.html) locally to review the remaining features by number.
+
 - **Playback** through webOS Starfish, with direct play, remux and server transcoding.
 - **Audio** follows the connected output and passthrough settings. Experimental TrueHD requires an explicit opt-in and a compatible setup.
-- **Multi-server, Emby and Plex support**, including Emby Connect, Plex sign-in through plex.tv with Plex Home users and Live TV, Moonbase features on Plex through Moonbase for Plex, Quick Connect with a QR code for your phone, and a unified library view across all your Jellyfin servers that can merge their movie and show libraries into one of each.
-- **Silo support**, through Silo's own API: the household's profiles with their PINs, signing in with a code approved on another device, Silo's playback plans, markers and seek previews, Silo's own home sections, requests and calendar, and Watch Party for watching together. See [Connecting to Silo](#connecting-to-silo).
+- **Multiple Jellyfin servers** with merged libraries, user profiles, sign-in PINs and Quick Connect.
 - **A setup wizard on first run** that walks you through the look of the app with live previews built from your own artwork, including ten detail screen styles, with Frost as the default, and four extra looks for the top bar and sidebar. Settings show a live preview of what each setting changes.
-- **Kids Mode and Blocked Ratings.** Kids Mode gives a child their own Home, simple show and movie pages and a player with big buttons, and locks the way out with a PIN. With Moonbase they can also ask a grown-up, who answers from their own device. Blocked ratings apply everywhere, from home rows and search to detail screens and playback. Sign-in PINs can be kept on the server through the Moonfin plugin, so one PIN works on every device.
 - **A proper on-screen keyboard** in four styles with layouts that follow your language, plus sign-in that finds servers on your network by itself.
 - **Native Seerr integration** for browsing, discovering, and requesting content in HD or 4K from your TV, with requests, issue reporting, and a watchlist button built into the detail screen. Season and collection requests start in HD. If only 4K is available, turn on 4K before submitting.
-- **A Calendar** of upcoming episodes and movies from Sonarr and Radarr, and **smart search** that finds titles from a few words describing them, through the Moonbase plugin or Moonbase for Plex.
-- **Retro games** played right on the TV from a server game library or your own RomM account, with save states and battery saves synced through the server. Needs webOS 5 or Tizen 5 and newer. See [Retro Games](https://github.com/Moonfin-Client/Plugin/wiki/Retro-Games).
+- **A Calendar** of upcoming episodes and movies from Sonarr and Radarr, and **smart search** that finds titles from a few words describing them, through the Moonbase plugin.
 - **Live TV and DVR** with a program guide that opens on your last channel, a quick channel changer, rewind and Jump to Live during live playback, and recording right from the player.
 - **Advanced subtitles**, including PGS image subtitles, styled ASS/SSA through libass, dual subtitles, and in-app subtitle downloads in up to five languages at once.
-- **Music, books and comics**, with a music player that keeps playing while you browse, a paginated EPUB reader that syncs your place with jellyfin-web, and CBZ and CBT comics, plus CBR, CB7 and PDF on newer TVs, each library with a choice of styles.
-- **Watch Parties** on Jellyfin, Emby and Plex through Moonbase, with chat, reactions and voting on what to watch, plus SyncPlay on Jellyfin and Silo's own Watch Party on Silo. **Remote control** lets other Jellyfin apps drive the TV, including typing a search from your phone.
 - **Themes** with four built-in looks including Glass and 8-bit Hero, a Theme Store for community themes, and accent color customization. A theme can change the fonts, the cards, the media bar and how the details pages are laid out, and you can preview one before you pick it. Build your own in the [theme editor](https://moonfin.io/theme-editor). Loading animations and the screensaver's backdrop, clock or logo are yours to customize with a live preview, and screens show skeleton placeholders while they load.
 - **A featured media bar** with six layouts, including the rounded Aya hero, over **Carousel home rows** that show the focused title's details in a panel under each row. Each row can also have its own look, Carousel, Modern or Classic. Rows can also come from IMDb, TMDB, MDBList and JustWatch charts, Seerr, Sonarr and Radarr, and your own lists, see [Home Rows](https://github.com/Moonfin-Client/Plugin/wiki/Home-Rows).
-- **Personal ratings** as a like, stars, or a score out of ten, with half and quarter steps on Jellyfin and Emby, usable as a library filter.
+- **Personal ratings** as a like, stars, or a score out of ten, with half and quarter steps on Jellyfin, usable as a library filter.
 - **Surprise Me** for when you can't decide. Answer a few quick questions and Moonfin picks something from your library.
 - **Notifications and avatars** through Moonbase: choose your alerts and look back at old ones, and pick a profile picture from a big set of people and animals.
-- **Live playback stats** over the video, with buffer and bitrate info.
-- **Achievement Badges** on Jellyfin servers that run the Achievement Badges plugin, and **anime markers** like Filler, Manga Canon, and Subbed/Dubbed on cards and detail screens from the Moonbase plugin.
+- **Anime markers** like Filler, Manga Canon, and Subbed/Dubbed on cards and detail screens from the Moonbase plugin.
+- **Live playback statistics** show buffer and bitrate information.
 - **Performance Mode** defaults to High and supports manual overrides.
 
 ## Screenshots
@@ -45,10 +42,6 @@ The interface is built with [SolidTV](https://github.com/solid-tv/solid), SolidJ
 <p align="center">
   <img src="images/8-home-rows.webp" width="49%" alt="Modern and Classic home rows" />
   <img src="images/6-navigation.webp" width="49%" alt="Top and Sidebar navigation" />
-</p>
-<p align="center">
-  <img src="images/7-books-games.webp" width="49%" alt="Books library and retro game library" />
-  <img src="images/9-music.webp" width="49%" alt="Music player with synced lyrics" />
 </p>
 
 **Disclaimer:** Screenshots shown in this documentation feature media content, artwork, and actor likenesses for demonstration purposes only. None of the media, studios, actors, or other content depicted are affiliated with, sponsored by, or endorsing the Moonfin client or the Jellyfin project. All rights to the portrayed content belong to their respective copyright holders. These screenshots are used solely to demonstrate the functionality and interface of the application.
@@ -109,14 +102,6 @@ Launch timing starts at browser navigation and ends on the first poll with an au
 
 Playback event rows contain event name, elapsed milliseconds, media seconds, ready state and error code. Sample rows contain elapsed milliseconds, media seconds, buffered seconds, total frames, dropped frames and ready state. Zero total frames means the native decoder supplied no usable frame counter. For startup, use the final `playing` event before the seek when the player retries. For seek recovery, use the next `playing` event after `seekAt`.
 
-### Connecting to Silo
-
-Moonfin talks to [Silo](https://github.com/Silo-Server/silo-server) through its native API (`/api/v2`), not its Jellyfin-compatible service. Add the server by its native address, which is usually port 8090 with Silo's Docker setup (8080 otherwise), not the Jellyfin-compatible one on port 8096. Silo servers on your local network also show up during sign-in.
-
-Requests use Silo's own requests feature in place of Seerr, and Watch Together uses Silo's Watch Party in place of SyncPlay. Settings sync, admin defaults, custom themes, server messages, extra ratings, reviews and log uploads need the [Moonbase plugin](https://github.com/Moonfin-Client/Plugin) installed in Silo.
-
-Silo has no Live TV, music, playlists or retro games, and it doesn't take remote control from other apps, so those aren't available while a Silo server is active. If a Silo server's API doesn't match your version of Moonfin, Moonfin won't connect to it and says whether to update Moonfin or Silo. Live updates and the Watch Party on LG and Samsung need a recent Silo build.
-
 ## Documentation
 
 The deeper reference material lives in the [Wiki](https://github.com/Moonfin-Client/Smart-TV/wiki):
@@ -154,7 +139,6 @@ To submit a change, fork the repo, create a feature branch, make your changes wi
 - **Issues** for bugs and feature requests: [GitHub Issues](https://github.com/Moonfin-Client/Smart-TV/issues)
 - **Discussions** for questions and ideas: [GitHub Discussions](https://github.com/Moonfin-Client/Smart-TV/discussions)
 - **Jellyfin** for server-related questions: [jellyfin.org](https://jellyfin.org)
-- **Silo** for Silo server questions: [Silo on GitHub](https://github.com/Silo-Server/silo-server)
 
 ## Credits
 

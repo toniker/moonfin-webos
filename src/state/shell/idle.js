@@ -3,7 +3,6 @@
 // while the app is idle.
 import * as settings from '../settings.js'
 import { getStore } from '../store.js'
-import { audio, stop as stopAudio } from '../audioPlayer.js'
 import { releasePlayer } from '../../services/remoteControl.js'
 import { exitApp } from '../../utils/appLifecycle.js'
 import { isRoku, isVega, isXbox } from '../../platform.js'
@@ -62,7 +61,6 @@ const saverAllowed = async () => {
   const app = shellApp()
   if (!settings.get('screensaverEnabled') || !store || !store.authenticated || !app || held()) return false
   if (SAVER_BLOCKERS[app.overlay] || SAVER_OFF.test((app.$router.state && app.$router.state.path) || '/')) return false
-  if (audio.playing) return settings.get('screensaverDuringAudio') === true
   return !(await videoPlaying())
 }
 
@@ -91,7 +89,7 @@ const checkSleep = async () => {
   const wait = limit - (Date.now() - Math.max(last, sleepFrom))
   if (wait > 50) return armSleep(wait)
   // Playing media and slideshows go on without key presses, so the wait starts once they stop.
-  if (audio.playing || held() || (await videoPlaying())) {
+  if (held() || (await videoPlaying())) {
     sleepFrom = Date.now()
     return armSleep(SLEEP_RECHECK)
   }
@@ -101,7 +99,6 @@ const checkSleep = async () => {
     return armSleep(limit)
   }
   // Whatever sits paused reports its stop first, which keeps its resume point.
-  if (audio.active) stopAudio()
   await Promise.race([
     Promise.resolve(releasePlayer()).catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, STOP_REPORT_WAIT)),

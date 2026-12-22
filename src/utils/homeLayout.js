@@ -47,10 +47,7 @@ export const DEFAULT_HOME_ROWS = [
 	{id: 'favoriteSeries', name: 'Favorite Series', enabled: false, order: 6},
 	{id: 'favoriteEpisodes', name: 'Favorite Episodes', enabled: false, order: 7},
 	{id: 'favoritePeople', name: 'Favorite People', enabled: false, order: 8},
-	{id: 'favoriteArtists', name: 'Favorite Artists', enabled: false, order: 9},
 	{id: 'favoriteMusicVideos', name: 'Favorite Music Videos', enabled: false, order: 10},
-	{id: 'favoriteAlbums', name: 'Favorite Albums', enabled: false, order: 11},
-	{id: 'favoriteSongs', name: 'Favorite Songs', enabled: false, order: 12},
 	{id: 'genres', name: 'Genres', enabled: false, order: 13},
 	{id: 'recently-released', name: 'Recently Released', enabled: false, order: 14},
 	{id: 'imdb-top250-movies', name: 'IMDb Top 250 Movies', enabled: false, order: 15},
@@ -65,10 +62,6 @@ export const DEFAULT_HOME_ROWS = [
 	{id: 'sinceyouwatched5', name: 'Since You Watched Row 5', enabled: false, order: 25},
 	{id: 'rewatch', name: 'Rewatch', enabled: false, order: 26},
 	{id: 'playlists', name: 'Playlists', enabled: false, order: 27},
-	{id: 'audioartists', name: 'Music Artists', enabled: false, order: 28},
-	{id: 'audioalbums', name: 'Music Albums', enabled: false, order: 29},
-	{id: 'audioplaylists', name: 'Music Playlists', enabled: false, order: 30},
-	{id: 'resumeaudio', name: 'Continue Listening', enabled: false, order: 31},
 	{id: 'activerecordings', name: 'Recordings', enabled: false, order: 32},
 	{id: 'livetv', name: 'Live TV', enabled: false, order: 33},
 	{id: 'seerr_shortcuts', name: 'Seerr Browse', enabled: false, order: 34},
@@ -117,10 +110,7 @@ const TV_TO_SERVER_ROW = {
 	'favoriteSeries': 'favoriteseries',
 	'favoriteEpisodes': 'favoriteepisodes',
 	'favoritePeople': 'favoritepeople',
-	'favoriteArtists': 'favoriteartists',
 	'favoriteMusicVideos': 'favoritemusicvideos',
-	'favoriteAlbums': 'favoritealbums',
-	'favoriteSongs': 'favoritesongs',
 	'genres': 'genres',
 	'imdb-top250-movies': 'imdb_top_250_movies',
 	'imdb-top250-tv': 'imdb_top_250_tv_shows',
@@ -136,11 +126,8 @@ const SERVER_TO_TV_ROW = {
 	'favoriteseries': 'favoriteSeries',
 	'favoriteepisodes': 'favoriteEpisodes',
 	'favoritepeople': 'favoritePeople',
-	'favoriteartists': 'favoriteArtists',
 	'favoriteMusicVideos': 'favoriteMusicVideos',
 	'favoritemusicvideos': 'favoriteMusicVideos',
-	'favoritealbums': 'favoriteAlbums',
-	'favoritesongs': 'favoriteSongs',
 	'genres': 'genres',
 	'imdb_top_250_movies': 'imdb-top250-movies',
 	'imdb_top_250_tv_shows': 'imdb-top250-tv',
@@ -184,7 +171,8 @@ export const homeRowImageTypesFromServer = (value) => {
 };
 
 // A layout saved before the IMDb Top Rated English Movies row was removed still lists it.
-export const withoutRetiredRows = (rows) => (Array.isArray(rows) ? rows.filter((row) => row?.id !== 'imdb-top-english') : rows);
+const RETIRED_ROWS = new Set(['imdb-top-english', 'favoriteArtists', 'favoriteAlbums', 'favoriteSongs', 'audioartists', 'audioalbums', 'audioplaylists', 'resumeaudio']);
+export const withoutRetiredRows = (rows) => (Array.isArray(rows) ? rows.filter((row) => !RETIRED_ROWS.has(row?.id)) : rows);
 
 // A row the saved layout lacks is appended switched off, except where `enabledById` says
 // otherwise. The seasonal row uses that: a client that predates it drops it from the layout it

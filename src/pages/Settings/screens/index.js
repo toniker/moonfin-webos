@@ -7,7 +7,6 @@ import { clearTmdbReviewsCache } from '../../../utils/tmdbReviews.js'
 
 import * as account from './account.js'
 import * as editors from './editors.js'
-import * as social from './social.js'
 import * as notifications from './notifications.js'
 
 export const SCREENS = {}
@@ -35,11 +34,11 @@ export const CUSTOM = {
     }),
 }
 
-;[account, editors, social, notifications].forEach((area) => {
+;[account, editors, notifications].forEach((area) => {
   Object.assign(SCREENS, area.SCREENS)
   Object.assign(CUSTOM, area.CUSTOM)
 })
 
 // What each area reads from the server when Settings opens, into the context's data. Each is
 // load(page, data, done) and calls done() after it changes data.
-export const LOADERS = [account, editors, social].map((area) => area.load).filter(Boolean)
+export const LOADERS = [account, editors].map((area) => area.load).filter(Boolean)

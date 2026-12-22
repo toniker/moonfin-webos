@@ -97,10 +97,6 @@ const boot = async () => {
 
   render(() => <App />)
 
-  // The watch party engine loads once the first screens have drawn.
-  setTimeout(() => {
-    import('./state/watchParty.js').then((p) => p.start()).catch((e) => console.warn('[boot] watch party', e))
-  }, 4000)
 }
 
 boot()

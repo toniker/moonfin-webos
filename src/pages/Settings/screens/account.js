@@ -1,5 +1,5 @@
 // The account and system screens of Settings: Settings Sync, the Seerr sign-in panel, the PIN
-// Code and Kids Mode screens, Parental Controls, the QR link, Logs, the themes, Check for Updates,
+// Code screen, the QR link, Logs, the themes, Check for Updates,
 // the playback time preview and Clear All Data.
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
@@ -9,7 +9,6 @@ import { checkSeerr } from '../../../state/seerr.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import serverLogger from '../../../services/serverLogger.js'
 import { acceptsReports } from '../../../services/clientLogUpload.js'
-import { getBlockedRatings, setBlockedRatings } from '../../../services/parentalControls.js'
 import { checkForUpdatesDetailed } from '../../../services/versionChecker.js'
 import { api, getApiKey, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
@@ -17,14 +16,11 @@ import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, isStoreThemeId
 import { parseExternalTheme } from '../../../theme/externalTheme.js'
 import { fetchThemeStoreCatalog, fetchThemeJson } from '../../../services/themeStoreApi.js'
 import { clearAllStorage } from '../../../services/storage.js'
-import { ratingIsRanked, sortRatingsBySeverity } from '../../../utils/parentalFilter.js'
 import { formatPlaybackTimeSlot } from '../../../utils/playbackTimeLabels.js'
-import { kidsGrownUpNames, kidsGrownUpTitles, kidsModeNeedsPin } from '../../../utils/kidsMode.js'
 import { drawQrCode } from '../../../utils/qrCanvas.js'
-import { getRommAccount, startRommLink, unlinkRomm } from '../../../services/gamesApi.js'
 import { forgetPlexMoonbase, getPlexMoonbaseAddress, normalizeMoonbaseAddress, setPlexMoonbaseAddress } from '../../../services/plexMoonbase.js'
 import { plexMoonbaseUrl } from '../../../utils/plexUrls.js'
-import { KIDS_PIN, clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, registerFailedAttempt, tooManyAttempts } from '../../../utils/pinLockout.js'
+import { clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, registerFailedAttempt, tooManyAttempts } from '../../../utils/pinLockout.js'
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
 import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui/components/settings/look.js'
@@ -513,116 +509,6 @@ CUSTOM.seerrPanel = (page, row, ctx) => {
   return out
 }
 
-// Linking runs on the user's phone, since a TV has no good way to sign in to RomM. The TV shows a
-// code and a QR code, and the server picks up the approval while it waits, read again on RomM's
-// interval until the link settles.
-const ROMM_BUTTONS = { idle: 'romm-link', pending: 'romm-cancel', linked: 'romm-unlink' }
-
-const rommState = (page) => page._romm || (page._romm = { failed: false, busy: false, mode: null, qrFor: null, qr: null })
-
-const setRomm = (page, next) => {
-  if (!next) return
-  page._ctxData.romm = next
-  page.refresh()
-}
-
-const pollRomm = (page) => {
-  const data = page._ctxData
-  const pending = data.romm && !data.romm.linked && data.romm.pending
-  const st = rommState(page)
-  const code = pending ? pending.userCode : null
-  if (st.pollCode === code) return
-  if (st.timer) clearInterval(st.timer)
-  st.timer = null
-  st.pollCode = code
-  if (!code) return
-  st.timer = setInterval(async () => {
-    if (st.polling) return
-    st.polling = true
-    try {
-      setRomm(page, await getRommAccount())
-    } catch (e) {
-      // The next tick tries again.
-    }
-    st.polling = false
-  }, Math.max(pending.intervalSeconds || 5, 2) * 1000)
-}
-
-// A second press while a request is out is dropped, so the buttons never need to gray out.
-const runRomm = async (page, request) => {
-  const st = rommState(page)
-  if (st.busy) return
-  st.busy = true
-  st.failed = false
-  page.refresh()
-  try {
-    setRomm(page, await request())
-  } catch (e) {
-    st.failed = true
-  }
-  st.busy = false
-  page.refresh()
-}
-
-const rommError = (romm, st) => {
-  if (st.failed) return $L("Couldn't reach the server. Try again.")
-  if (romm.error === 'expired') return $L('The code expired. Link again to get a new one.')
-  if (romm.error === 'denied') return $L('The link was turned down in RomM.')
-  if (romm.error === 'unreachable') return $L("Couldn't reach the RomM server. Try again in a moment.")
-  return null
-}
-
-const qrImage = (url) => {
-  try {
-    const canvas = document.createElement('canvas')
-    drawQrCode(canvas, url)
-    return { src: canvas.toDataURL('image/png'), size: canvas.width }
-  } catch (e) {
-    return { src: '', size: 0 }
-  }
-}
-
-const rommQr = (st, url) => {
-  if (st.qrFor !== url) {
-    st.qrFor = url
-    st.qr = qrImage(url)
-  }
-  return st.qr
-}
-
-CUSTOM.rommPanel = (page, row, ctx) => {
-  const romm = ctx.romm || { available: false, linked: false }
-  const st = rommState(page)
-  const pending = romm.linked ? null : romm.pending
-  const mode = romm.linked ? 'linked' : pending ? 'pending' : 'idle'
-  pollRomm(page)
-  // The button that had focus goes away when the link changes state, so focus moves to the new one.
-  if (st.mode !== mode) {
-    const moved = st.mode !== null
-    st.mode = mode
-    if (moved) page.$setTimeout(() => page.focusList(ROMM_BUTTONS[mode]), 0)
-  }
-  const out = []
-  if (mode === 'idle') {
-    out.push({ type: 'text', k: 'romm-desc', text: $L('Link your RomM account so you see the games it has and your saves go to RomM.') })
-    out.push(actionButtons('romm-btns', [{ sid: ROMM_BUTTONS.idle, label: $L('Link Account'), press: (pg) => runRomm(pg, startRommLink) }]))
-  } else if (mode === 'pending') {
-    const qr = rommQr(st, pending.verificationUrlComplete || pending.verificationUrl)
-    out.push({ type: 'text', k: 'romm-desc', text: $L('Scan the QR code with your phone, or open the address below and enter the code. Then approve Moonfin in RomM.') })
-    out.push({ type: 'text', style: 'rommCode', k: 'romm-code', text: pending.userCode })
-    out.push({ type: 'block', block: 'acct.qr', k: 'romm-qr', h: 20 + qr.size + 20, src: qr.src, size: qr.size })
-    out.push({ type: 'text', k: 'romm-url', text: pending.verificationUrl })
-    out.push(actionButtons('romm-btns', [{ sid: ROMM_BUTTONS.pending, label: $L('Cancel'), press: (pg) => runRomm(pg, unlinkRomm) }]))
-  } else {
-    out.push(infoRow('rommUser', $L('Status'), $L('Linked as {username}').replace('{username}', romm.username || 'RomM')))
-    out.push({ type: 'text', style: 'authHint', k: 'romm-hint', text: $L('Unlinking makes Moonfin forget its RomM key. You can also remove the key in RomM under your API tokens.') })
-    out.push(actionButtons('romm-btns', [{ sid: ROMM_BUTTONS.linked, label: $L('Unlink'), danger: true, press: (pg) => runRomm(pg, unlinkRomm) }]))
-  }
-  const error = rommError(romm, st)
-  if (error) out.push({ type: 'text', style: 'error', k: 'romm-err', text: error })
-  return out
-}
-
 CUSTOM.checkForUpdates = (page) => {
   const st = page._update || (page._update = { state: 'idle', message: '' })
   return navEntry(
@@ -762,16 +648,6 @@ SCREENS.pinCode = {
 // The PIN may have been set or removed on another device since. The Seerr panel shows the Seerr
 // address the plugin reports in its status or config.
 export const load = (page, data, done) => {
-  if (getServerUrl() && getApiKey()) {
-    getRommAccount()
-      .then((account) => {
-        if (account) {
-          data.romm = account
-          done()
-        }
-      })
-      .catch(() => {})
-  }
   Promise.all([seerrApi.getMoonfinStatus().catch(() => null), seerrApi.getMoonfinConfig(getServerUrl(), getApiKey()).catch(() => null)]).then(
     ([status, config]) => {
       const url = (status && status.url) || (config && (config.url || config.jellyfinServerUrl)) || ''
@@ -790,188 +666,14 @@ export const load = (page, data, done) => {
     .catch(() => {})
 }
 
-// A fresh PIN every time the mode goes on, and the way out costs a growing wait per wrong guess.
-SCREENS.kidsModeSet = {
-  title: () => $L('Set Kids Mode PIN'),
-  entries: (page, view) =>
-    pinScreen(page, view, 'kids', $L('Set Kids Mode PIN'), $L('Choose a 4-digit PIN. You will need it to turn Kids Mode off.'), $L('Save'), (pg) => {
-      if (!/^\d{4}$/.test(view.pin || '')) {
-        view.error = $L('PIN must be exactly 4 digits.')
-        pg.refresh()
-        return
-      }
-      settings.update({ kidsPinHash: hashPin(view.pin), kidsModeEnabled: true, ...clearedLockout(KIDS_PIN) })
-      pg.resetStack()
-    }),
-}
-
-SCREENS.kidsModeExit = {
-  title: () => $L('Exit Kids Mode'),
-  entries: (page, view) => {
-    if (!kidsModeNeedsPin(settings.all())) {
-      return [{ type: 'text', k: 'kids-no-pin', text: $L("There's no Kids Mode PIN on this device, so Kids Mode stays on. Clearing the app's data turns it off.") }]
-    }
-    return pinScreen(page, view, 'kids', $L('Exit Kids Mode'), $L('Enter your PIN to restore the full app'), $L('Unlock'), (pg) => {
-      const s = settings.all()
-      const waiting = lockoutRemaining(s, KIDS_PIN)
-      if (waiting > 0) {
-        view.pin = ''
-        view.error = tooManyAttempts(waiting)
-        pg.refresh()
-        return
-      }
-      if (!pinMatches(view.pin || '', { hash: s.kidsPinHash })) {
-        const { wait, changes } = registerFailedAttempt(s, KIDS_PIN)
-        settings.update(changes)
-        view.pin = ''
-        view.error = wait > 0 ? tooManyAttempts(wait) : $L('Incorrect PIN')
-        pg.refresh()
-        return
-      }
-      settings.update({ kidsModeEnabled: false, kidsPinHash: '', ...clearedLockout(KIDS_PIN) })
-      pg.resetStack()
-    })
-  },
-}
-
-const askedNames = () => kidsGrownUpNames(kidsGrownUpTitles(settings.get('kidsModeGrownUps')), $L('{first} or {last}'))
-
-// The child asks this account's grown-ups to turn Kids Mode off, and the screen waits on the answer.
-// A yes turns it off and clears the PIN, the same as typing it.
-const askGrownUps = (page, view) => {
-  const ask = view.ask
-  const show = (state) => {
-    ask.state = state
-    if (state.status === 'approved') {
-      page.$clearInterval(ask.timer)
-      if (ask.left) return
-      settings.update({ kidsModeEnabled: false, kidsPinHash: '', ...clearedLockout(KIDS_PIN) })
-      page.resetStack()
-      page.showToast($L('{title} said yes').replace('{title}', () => state.answeredBy || askedNames()))
-      return
-    }
-    if (state.status !== 'pending') page.$clearInterval(ask.timer)
-    if (!ask.left) page.refresh()
+const qrImage = (url) => {
+  try {
+    const canvas = document.createElement('canvas')
+    drawQrCode(canvas, url)
+    return { src: canvas.toDataURL('image/png'), size: canvas.width }
+  } catch (e) {
+    return { src: '', size: 0 }
   }
-  seerrApi
-    .openKidsAsk(getServerUrl(), getApiKey(), sync.activeSyncProfile(settings.get('syncProfile')))
-    .then((state) => {
-      show(state)
-      if (state.status !== 'pending' || !state.id || ask.left) return
-      ask.timer = page.$setInterval(() => {
-        // A missed check just waits for the next one.
-        seerrApi.getKidsAsk(getServerUrl(), getApiKey(), state.id).then((next) => ask.state && ask.state.status === 'pending' && show(next), () => {})
-      }, 3000)
-    })
-    .catch(() => {
-      ask.failed = true
-      if (!ask.left) page.refresh()
-    })
-}
-
-SCREENS.kidsAsk = {
-  title: () => $L('Ask {names}').replace('{names}', askedNames),
-  entries: (page, view) => {
-    if (!view.ask) {
-      view.ask = { state: null, failed: false, left: false, timer: 0 }
-      askGrownUps(page, view)
-    }
-    const { state, failed } = view.ask
-    const waiting = !failed && (!state || state.status === 'pending')
-    const text = failed
-      ? $L("The message didn't go through. Try again.")
-      : waiting
-        ? $L('Waiting for {names} to answer').replace('{names}', askedNames)
-        : state.status === 'denied'
-          ? $L('{title} said not now').replace('{title}', () => state.answeredBy || askedNames())
-          : $L('Nobody answered. You can ask again later.')
-    return waiting ? [{ type: 'text', k: 'kids-ask', text }, spinnerBlock('kids-ask-spin')] : [{ type: 'text', k: 'kids-ask', text }]
-  },
-  leave: (page, view) => {
-    if (!view.ask) return
-    view.ask.left = true
-    page.$clearInterval(view.ask.timer)
-  },
-}
-
-// Read off the items, since Jellyfin 12 answers the filters route with an empty rating list.
-// Capped at fifteen pages so a huge library can't pin the screen on a spinner.
-const readServerRatings = async () => {
-  const found = {}
-  let start = 0
-  for (let pages = 0; pages < 15; pages++) {
-    const res = await api.getItems({ IncludeItemTypes: 'Movie,Series,Episode,Video,MusicVideo,Book,AudioBook', Recursive: true, Fields: 'OfficialRating', StartIndex: start, Limit: 200, EnableTotalRecordCount: true })
-    const items = (res && Array.isArray(res.Items) && res.Items) || []
-    items.forEach((it) => {
-      const r = typeof (it && it.OfficialRating) === 'string' ? it.OfficialRating.trim() : ''
-      if (r) found[r.toUpperCase()] = true
-    })
-    if (items.length < 200) break
-    start += items.length
-    if (typeof res.TotalRecordCount === 'number' && start >= res.TotalRecordCount) break
-  }
-  return Object.keys(found)
-}
-
-const ratingRow = (rating, blocked) => ({
-  type: 'card',
-  sid: 'blocked-rating-' + rating,
-  title: rating,
-  icon: blocked ? 'check_box' : 'check_box_outline_blank',
-  iconStyle: 'plain',
-  trail: 'none',
-  press: (pg) => {
-    // Read from the store rather than the screen, so two quick presses can't drop a change.
-    const now = getBlockedRatings()
-    setBlockedRatings(now.indexOf(rating) >= 0 ? now.filter((v) => v !== rating) : now.concat(rating))
-    pg.refresh()
-  },
-})
-
-SCREENS.blockedRatings = {
-  clean: true,
-  title: () => $L('Parental Controls'),
-  entries: (page, view) => {
-    // Read on every open, so a rating the server picked up since shows without a restart.
-    if (!view.requested) {
-      view.requested = true
-      view.ratings = null
-      readServerRatings()
-        .then((list) => {
-          view.ratings = list
-          page.refresh()
-          page.$setTimeout(() => page.focusList(null), 0)
-        })
-        .catch(() => {
-          view.failed = true
-          view.ratings = []
-          page.refresh()
-        })
-    }
-    const blocked = getBlockedRatings()
-    const out = [
-      { type: 'text', style: 'lead', k: 'lead', text: $L('Block content with the following ratings:') },
-      { type: 'text', style: 'hintClean', k: 'hint', text: $L('Blocking a rating also blocks everything stronger than it.') },
-    ]
-    if (view.ratings === null) {
-      out.push(spinnerBlock('spin'))
-      return out
-    }
-    const seen = {}
-    const all = sortRatingsBySeverity(view.ratings.concat(blocked).filter((r) => (seen[r] ? false : (seen[r] = true))))
-    if (!all.length) {
-      out.push({ type: 'text', k: 'none', text: view.failed ? $L('Could not load server ratings. Showing saved ratings only.') : $L('No content ratings were found on this server yet.') })
-      return out
-    }
-    if (view.failed) out.push({ type: 'text', style: 'error', k: 'failed', text: $L('Could not refresh ratings from server. Showing saved ratings.') })
-    const ranked = all.filter(ratingIsRanked)
-    const unranked = all.filter((r) => !ratingIsRanked(r))
-    if (ranked.length) out.push({ type: 'section', k: 'sec-ranked', text: $L('Ratings') })
-    ranked.forEach((r) => out.push(ratingRow(r, blocked.indexOf(r) >= 0)))
-    if (unranked.length) out.push({ type: 'section', k: 'sec-unranked', text: $L('Only blocks itself') })
-    unranked.forEach((r) => out.push(ratingRow(r, blocked.indexOf(r) >= 0)))
-    return out
-  },
 }
 
 SCREENS.qrLink = {
@@ -993,7 +695,6 @@ const logFilters = () => {
     { id: 'all', label: 'All' },
     { id: C.NETWORK, label: 'Network' },
     { id: C.PLAYBACK, label: 'Playback' },
-    { id: C.SYNCPLAY, label: 'SyncPlay' },
     { id: C.APP, label: 'Application' },
     { id: C.AUTHENTICATION, label: 'Auth' },
     { id: C.NAVIGATION, label: 'Navigation' },

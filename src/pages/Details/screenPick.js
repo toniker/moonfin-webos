@@ -2,7 +2,7 @@ import { drawsStage } from './stage/stageRules.js'
 import { drawsMinimalist } from './minimalist/minimalistRules.js'
 import { drawsMarquee } from './marquee/marqueeRules.js'
 
-const ROUTE_TYPES = { '/person/:id': 'Person', '/album/:id': 'MusicAlbum', '/artist/:id': 'MusicArtist' }
+const ROUTE_TYPES = { '/person/:id': 'Person' }
 const SEERR_TYPES = { movie: 'Movie', tv: 'Series', person: 'Person', collection: 'BoxSet' }
 const NOUVEAU_HANDS_ON = ['MusicAlbum', 'MusicArtist', 'Book', 'AudioBook']
 

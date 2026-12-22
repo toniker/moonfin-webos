@@ -87,11 +87,6 @@ export const defaultSettings = {
 	maxAudioChannels: 0,
 	transcodeAudioCodecs: [],
 	downmixToStereo: false,
-	syncPlayAdvancedCorrectionEnabled: true,
-	syncPlayEnableSyncCorrection: true,
-	syncPlayUseSkipToSync: true,
-	syncPlayMinDelaySkipToSync: 2000,
-	syncPlayExtraTimeOffset: 0,
 	autoPlay: true,
 	// Off by default because every intro costs a full player teardown and reopen before
 	// the film, which is slow on older sets.
@@ -105,14 +100,6 @@ export const defaultSettings = {
 	displayCollectionsRows: false,
 	displayGenresRows: false,
 	displayPlaylistsRows: false,
-	displayAudioLatest: true,
-	displayAudioLastPlayed: true,
-	displayAudioFavorites: true,
-	displayAudioPlaylists: true,
-	displayAudioAlbumArtists: true,
-	displayAudioArtists: true,
-	displayAudioAlbums: true,
-	audioSortOption: 'name',
 	personPageSortOption: 'alphabetical',
 	personPageGroupItems: false,
 	customHomeRows: [],
@@ -131,14 +118,11 @@ export const defaultSettings = {
 	genresRowSortBy: 'SortName',
 	genresRowItemFilter: 'all',
 	playlistsRowSortBy: 'PlaylistOrder',
-	audioRowsSortBy: 'SortName',
 	// Auto keeps the direction each sort field always implied.
 	favoritesRowSortOrder: 'auto',
 	collectionsRowSortOrder: 'auto',
 	genresRowSortOrder: 'auto',
 	playlistsRowSortOrder: 'auto',
-	audioRowsSortOrder: 'auto',
-	displayAudioRows: false,
 	displayRewatchRow: true,
 	playlistsRowShowEpisodes: false,
 	displayStudiosRows: false,
@@ -263,18 +247,6 @@ export const defaultSettings = {
 	// Each account's sign in PIN by user id. The keys above are the PIN the TV kept for every
 	// profile, which an account without its own still falls back to.
 	userPins: {},
-	// Strips the app back to what a child needs and locks the way out behind a PIN. Deliberately
-	// absent from SYNCABLE_KEYS, so it stays on the television it was turned on for.
-	kidsModeEnabled: false,
-	kidsPinHash: '',
-	kidsPinFailedAttempts: 0,
-	kidsPinLockedUntil: 0,
-	// Picked by a server admin in the plugin and pulled down, never pushed. Empty lists mean
-	// everything the account can see.
-	kidsModeShowIds: [],
-	kidsModeMovieIds: [],
-	kidsModeGameIds: [],
-	kidsModeGrownUps: [],
 	serverSortBy: 'name',
 	exitConfirmation: true,
 	updateNotificationsEnabled: true,
@@ -313,9 +285,6 @@ export const defaultSettings = {
 	showMediaDetailsOnLibraryPage: true,
 	libraryCardTitles: true,
 	libraryOriginalTitleMode: 'off',
-	photoSlideshowInterval: 5,
-	photoSlideshowVideos: true,
-	photoSlideshowVideoSound: true,
 	// Null until someone picks a size, so library grids follow the home card size.
 	libraryPosterSize: null,
 	playlistPosterSize: null,
@@ -324,10 +293,6 @@ export const defaultSettings = {
 	// Not synced, so each device keeps its own.
 	showAlphabeticalFilters: false,
 	libraryStyle: 'classic',
-	bookLibraryStyle: 'bookstore',
-	showBookDiscoverTab: true,
-	bookFoldersAsSeries: false,
-	musicLibraryStyle: 'immersive',
 	hideBackdropsInLibraries: false,
 	hideLibraryWatchProgress: false,
 	hideLibraryUnwatchedCount: false,
@@ -407,14 +372,6 @@ export const defaultSettings = {
 	screensaverMaxRating: 13,
 	uiScale: 1.0,
 	enablePgsRendering: true,
-	// The Watch Parties master toggle, kept on its old SyncPlay key.
-	syncplayEnabled: true,
-	syncplayAutoOpen: false,
-	showSyncPlayButton: true,
-	// What Start makes on Jellyfin with Moonbase, moonbase or syncplay, while joining follows the room.
-	watchPartyService: 'moonbase',
-	watchPartyChatOverlay: true,
-	watchPartyAlerts: false,
 	videoStartDelay: 0,
 	liveTvSkipGuide: false,
 	liveTvChannelSortBy: 'number',
@@ -448,8 +405,6 @@ export const defaultSettings = {
 	// Off until asked for. An admin who wants it on for everyone can set it in the
 	// plugin's default settings.
 	showServerMessagesButton: false,
-	showFriendsButton: false,
-	muteChatBannersDuringPlayback: true,
 	// Synced with no default here, so the TV doesn't stamp one over what another client set. Cast and
 	// the parental rating cap have no screen in this app. Show Technical Details reads null as off and
 	// Recommendation System as Moonfin Recommends.

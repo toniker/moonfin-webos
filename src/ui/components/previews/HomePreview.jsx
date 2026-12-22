@@ -4,7 +4,6 @@ import { hex } from '../../color.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
 import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
 import { homeBackdropStyle } from '../../../utils/homeBackdropStyle.js'
-import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
@@ -12,7 +11,6 @@ import { seerrState } from '../../../state/seerr.js'
 import { getStore } from '../../../state/store.js'
 import { userImageUrl } from '../../images.js'
 import { navEntries } from '../nav/navEntries.js'
-import { friendsState } from '../nav/friends.js'
 import Tabline from '../nav/Tabline.jsx'
 import Atlas from '../nav/Atlas.jsx'
 import Reel from '../nav/Reel.jsx'
@@ -55,28 +53,25 @@ const PANEL_ON_BORDER = { width: 1, color: hex('#ffffff14') }
 const PANEL_OFF_BORDER = { width: 1, color: hex('#ffffff1f') }
 const PILL_BORDER = { width: 1, color: hex('#ffffff59') }
 
-
 // The buttons the real navbar or the rail draws for [s], as navEntries. Messages shows whenever its
 // switch is on, even on a server without any.
 const previewEntries = (s, store, rail, hasLiveTv) => {
-  const kids = isKidsMode(s)
+
   const seerr = seerrState()
   const libraries = store.libraries || null
-  const showLiveTv = !kids && s.showLiveTvButton !== false && hasLiveTv
-  const navLibraries = libraries ? librariesForNav(libraries, showLiveTv, { hideLiveTv: kids }) : []
+  const showLiveTv = s.showLiveTvButton !== false && hasLiveTv
+  const navLibraries = libraries ? librariesForNav(libraries, showLiveTv) : []
   return navEntries(
     {
       showShuffle: s.showShuffleButton !== false,
       showGenres: s.showGenresButton !== false,
       showFavorites: s.showFavoritesButton !== false,
       showLiveTv,
-      showSeerr: !kids && !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
-      showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
-      showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
+      showSeerr: !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
+      showCalendar: s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
       navLibraries,
-      showLibraries: !kids && s.showLibrariesInToolbar !== false && (!libraries || navLibraries.length > 0),
+      showLibraries: s.showLibrariesInToolbar !== false && (!libraries || navLibraries.length > 0),
       showMessages: s.showServerMessagesButton === true,
-      showFriends: friendsState().social && s.showFriendsButton === true,
       librariesIndividually: s.showLibrariesIndividually === true && !!libraries,
       seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
     },

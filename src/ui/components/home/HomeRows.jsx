@@ -2,7 +2,6 @@ import { For, createEffect, createMemo, createSignal, on, onCleanup, onMount, un
 import { Dynamic } from '@solidtv/solid'
 import MediaRow from './MediaRow.jsx'
 import LibraryButtonRow from './LibraryButtonRow.jsx'
-import WatchPartyRow from './WatchPartyRow.jsx'
 import PlaceholderRow from './PlaceholderRow.jsx'
 import TileRow from './TileRow.jsx'
 import WatchingNowRow from './WatchingNowRow.jsx'
@@ -42,7 +41,6 @@ const sortOf = (r, look) => {
 const kindOf = (r) => {
   if (r.isPlaceholder) return PlaceholderRow
   if (r.isButtonRow) return LibraryButtonRow
-  if (r.isWatchPartyRow) return WatchPartyRow
   if (r.isTileRow || r.isGameRow) return TileRow
   if (r.isWatchingNowRow) return WatchingNowRow
   return MediaRow

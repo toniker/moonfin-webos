@@ -7,15 +7,13 @@ import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
-import { audio } from '../../../state/audioPlayer.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
 import { takeNavEntry } from '../../../app/focus.js'
-import { navClock, friendsTicker, fontsReady, sameFields, userOpacity } from './navKit.js'
+import { navClock, fontsReady, sameFields, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
 import NavAvatar from './NavAvatar.jsx'
 import TopBarPill from './TopBarPill.jsx'
-import MiniPlayer from '../music/MiniPlayer.jsx'
 
 // The classic top bar: the avatar at the left, a centered pill of icon buttons that grow their label
 // when focused (or always, with Always Expand Navbar), and the clock at the right.
@@ -40,7 +38,6 @@ const GONE = {
 export default function TopBar(props) {
   const store = getStore()
   const nav = { $store: store, $router: router }
-  const friendsTick = friendsTicker()
   const measured = fontsReady()
   const [cur, setCur] = createSignal(1)
   const [open, setOpen] = createSignal(false)
@@ -51,11 +48,10 @@ export default function TopBar(props) {
   const timers = []
   const later = (fn, ms) => timers.push(setTimeout(fn, ms))
   onCleanup(() => timers.forEach(clearTimeout))
-  let mini
   const nodes = {}
 
   const t = createMemo(() => theme())
-  const vis = createMemo(() => navVisibility(store, friendsTick()))
+  const vis = createMemo(() => navVisibility(store))
   const entries = createMemo(() => navEntries(vis()))
   // The focus order: the avatar, then each pill, with the open libraries after their pill.
   const items = createMemo(() => {
@@ -234,14 +230,6 @@ export default function TopBar(props) {
     return true
   }
   const down = () => {
-    // Music playing behind the screens puts its pill between the bar and the page. The pill sits
-    // inside the bar, so the bar doesn't hear its own focus leave and closes itself.
-    if (audio.active && mini) {
-      setOpen(false)
-      closeLibs()
-      mini.focusPill()
-      return true
-    }
     focusActivePage()
     return true
   }
@@ -359,7 +347,6 @@ export default function TopBar(props) {
       >
         {clock()}
       </text>
-      <MiniPlayer ref={(m) => (mini = m)} barBottom={92} />
     </view>
   )
 }

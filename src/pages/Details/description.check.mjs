@@ -11,7 +11,6 @@ registerHooks({
   },
 })
 const { hidesMediaDescription } = await import('./detailsMedia.js')
-const { kidsModeSettings } = await import('../../utils/kidsMode.js')
 
 const hides = (type, settings) => hidesMediaDescription({ Type: type }, settings)
 const old = { hideDetailsMediaDescription: true }
@@ -24,10 +23,6 @@ assert.equal(hides('Series', switches) && hides('BoxSet', switches), true, 'show
 assert.equal(hides('Person', switches) || hides(undefined, switches), false, 'other pages keep their text')
 assert.equal(hidesMediaDescription({ Type: 'Series', _seerrMediaId: 1 }, switches), false, 'a Seerr title keeps its text')
 
-const kids = kidsModeSettings({ kidsModeEnabled: true, ...switches })
-assert.equal(['Movie', 'Series', 'Season', 'Episode', 'BoxSet'].every((type) => hides(type, kids)), true, 'Kids Mode hides it on every video page')
-assert.equal(hidesMediaDescription({ Type: 'Movie', _seerrImdbId: 'tt1' }, kids), true, 'Seerr ones too')
-assert.equal(hides('Person', kids) || hides('MusicAlbum', kids), false, 'but nothing else')
 
 // The tagline follows its own switch only, and comes trimmed.
 const { detailTagline } = await import('../../utils/overviewText.js')

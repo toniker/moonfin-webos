@@ -1,4 +1,3 @@
-import { isGameLibrary } from './gameLibrary.js'
 
 const ICON_BY_COLLECTION_TYPE = {
   movies: 'movie_rounded',
@@ -29,7 +28,6 @@ const TILE_COLORS = {
 
 export const libraryTile = (lib) => {
   const type = (lib.CollectionType || '').toLowerCase()
-  if (isGameLibrary(lib.Id, lib.CollectionType, lib.Name)) return { icon: 'icons/nav_sports_esports.webp', colors: ['#593091', '#1F1443'] }
   return {
     icon: `icons/nav_${ICON_BY_COLLECTION_TYPE[type] || 'video_library_rounded'}.webp`,
     colors: TILE_COLORS[type] || ['#454E5E', '#1D242A'],

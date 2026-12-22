@@ -6,15 +6,10 @@
 import $L from '../services/i18n.js'
 import { api, HOME_ROW_ITEM_FIELDS, getApiKey, getServerUrl, getServerType, getUserId, resolveItemsByProviderIds } from '../services/jellyfinApi.js'
 import { scopedGetItems } from '../services/libraryScope.js'
-import { getActiveParentalFilter, withoutBlockedItems } from '../services/parentalControls.js'
 import { fetchSeasonalRow } from '../services/externalRowsApi.js'
 import { mergeHomeRows } from '../utils/homeLayout.js'
 import { isExternalRowAvailable, isRowEnabledBySetting } from '../utils/homeRowGates.js'
-import { isKidsMode, kidsModeRows, mergesContinueWatchingNextUp } from '../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../utils/liveTvLibrary.js'
-import { isGameLibrary, refreshGameLibraries, resolveGameLibraryId } from '../utils/gameLibrary.js'
-import { gameHeadline } from '../utils/gameArt.js'
-import * as gamesApi from '../services/gamesApi.js'
 import { findServerSection, isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys } from '../utils/pickedRows.js'
 import { apiSortBy, getGenresIncludeTypes, isPlaylistOrder, resolveSortOrder } from '../utils/homeRowSorting.js'
 import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems, withSeriesUserData } from '../utils/latestMediaRowNormalizer.js'
@@ -35,7 +30,6 @@ import seerrApi from '../services/seerrApi.js'
 import { seasonalCountryParam } from '../utils/seasonalRow.js'
 import { setTmdbThumbsAvailable } from '../utils/tmdbThumb.js'
 import { resolveDeviceCountry } from '../utils/deviceCountry.js'
-import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
 import { checkSeerr } from './seerr.js'
 import * as settings from './settings.js'
 import { getStore } from './store.js'
@@ -60,21 +54,18 @@ const FAVORITES = {
   favoriteSeries: { title: () => $L('Favorite Series'), types: 'Series', type: 'poster' },
   favoriteEpisodes: { title: () => $L('Favorite Episodes'), types: 'Episode', type: 'landscape' },
   favoritePeople: { title: () => $L('Favorite People'), types: 'Person', type: 'circle' },
-  favoriteArtists: { title: () => $L('Favorite Artists'), types: 'MusicArtist', type: 'square' },
   favoriteMusicVideos: { title: () => $L('Favorite Music Videos'), types: 'MusicVideo', type: 'landscape' },
-  favoriteAlbums: { title: () => $L('Favorite Albums'), types: 'MusicAlbum', type: 'square' },
-  favoriteSongs: { title: () => $L('Favorite Songs'), types: 'Audio', type: 'square' },
 }
 
 // The settings the rows are built from. Home reloads its rows when any of them changes.
 const ROW_SETTINGS = [
-  'homeRows', 'mergeContinueWatchingNextUp', 'kidsModeEnabled', 'useMoonfinPlugin', 'uiLanguage',
-  'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows', 'displayAudioRows',
+  'homeRows', 'mergeContinueWatchingNextUp', 'useMoonfinPlugin', 'uiLanguage',
+  'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
   'hideWatchedInRecentRows', 'mergeRecentRowsByType', 'recentlyReleasedSeriesType', 'nextUpMaxDays',
   'hiddenContinueWatchingItems', 'hiddenNextUpSeries',
   'favoritesRowSortBy', 'favoritesRowSortOrder', 'collectionsRowSortBy', 'collectionsRowSortOrder', 'collectionsRowShowEpisodes',
   'genresRowSortBy', 'genresRowSortOrder', 'genresRowItemFilter', 'playlistsRowSortBy', 'playlistsRowSortOrder',
-  'playlistsRowShowEpisodes', 'audioRowsSortBy', 'audioRowsSortOrder', 'imdbRowsSortBy', 'imdbRowsSortOrder',
+  'playlistsRowShowEpisodes', 'imdbRowsSortBy', 'imdbRowsSortOrder',
   'tmdbRowsSortBy', 'tmdbRowsSortOrder', 'seerrRowsSortBy', 'seerrRowsSortOrder',
   'seasonalRowCountry', 'seasonalRowHiddenHolidays', 'seasonalRowAllYear',
   'displayStudiosRows', 'studiosRowSortBy', 'studiosRowSortOrder',
@@ -140,7 +131,7 @@ const row = (key, title, items, type = 'poster', flags) => ({
   title,
   subtitle: subtitleFor(key),
   type,
-  items: withoutBlockedItems(items),
+  items: items,
   ...flags,
 })
 
@@ -151,12 +142,12 @@ const pageable = (r, result, limit, readHead) => ({ ...r, readHead, hasMore: mor
 export const pageRow = async (r) => {
   const limit = nextHeadLength(r)
   const result = await r.readHead(limit)
-  return extendRow(r, withoutBlockedItems((result && result.Items) || []), moreAfter(result, limit))
+  return extendRow(r, ((result && result.Items) || []), moreAfter(result, limit))
 }
 
 // My Media's tiles: every library, the Live TV one too, except in Kids Mode.
 const libraryTiles = (ctx) =>
-  librariesForNav(ctx.allLibs, false, { hideLiveTv: isKidsMode(ctx.s) }).map((lib) => ({ ...lib, Type: 'CollectionFolder', isLibraryTile: true }))
+  librariesForNav(ctx.allLibs, false, {}).map((lib) => ({ ...lib, Type: 'CollectionFolder', isLibraryTile: true }))
 
 export const parseHiddenMap = (val) => {
   if (!val) return {}
@@ -197,34 +188,6 @@ const mergeContinue = (resume, nextUp, recentlyPlayed = []) => {
     .map((x) => x.it)
 }
 
-// A game library's row comes from Moonbase, since the server can't see the games. A server without the route leaves the row out.
-const gameRow = async (lib, released, key, title) => {
-  const libraryId = resolveGameLibraryId(lib)
-  const games = await gamesApi.getRecentGames(libraryId, released).catch(() => [])
-  if (!Array.isArray(games) || !games.length) return null
-  const library = { ...lib, Id: libraryId }
-  // What the info area reads for the focused card ("1985 • NES"), and routeForItem's way to the game.
-  const items = games.map((game) => {
-    const name = gameHeadline(game.title, game.fileName)
-    const art = game.boxart || {}
-    return {
-      ...game,
-      title: name,
-      Id: game.id,
-      Name: name,
-      ProductionYear: game.year,
-      Overview: game.overview,
-      Genres: game.system ? [game.system] : [],
-      isGame: true,
-      _library: library,
-      _aspect: art.width > 0 && art.height > 0 ? art.width / art.height : null,
-    }
-  })
-  return { key, id: key, title, subtitle: '', type: 'game', items, isGameRow: true, isLatestRow: !released, isRecentlyReleasedRow: released, library }
-}
-
-// One row per library, or one per library type when mergeRecentRowsByType is on. Game rows hold
-// games, so they never merge and go after the merged ones.
 const recentRows = async (ctx, released, read) => {
   const prefix = released ? 'recently-released' : 'latest'
   const label = (name) => $L(released ? 'Recently Released {libraryName}' : 'Recently Added {libraryName}').replace('{libraryName}', name)
@@ -232,9 +195,7 @@ const recentRows = async (ctx, released, read) => {
   const results = (
     await Promise.all(
       ctx.libs.map((lib) =>
-        isGameLibrary(lib.Id, lib.CollectionType, lib.Name)
-          ? gameRow(lib, released, `${prefix}-${lib.Id}`, label(lib.Name))
-          : read(lib)
+        read(lib)
               .then((got) => ({ lib, ...got }))
               .catch(() => null)
       )
@@ -452,31 +413,6 @@ const LOADERS = {
       : playlists
     return [row('playlists', $L('Playlists'), items, 'square')]
   },
-  audioartists: async (ctx) => {
-    const readHead = (limit) =>
-      scopedGetItems(
-        api,
-        { IncludeItemTypes: 'MusicArtist', Limit: limit, SortBy: ctx.audioSort, SortOrder: ctx.audioOrder, Fields: HOME_ROW_ITEM_FIELDS },
-        { via: (p) => api.getAlbumArtists(p) }
-      )
-    const res = await readHead(ROW_LIMIT)
-    return [pageable(row('audioartists', $L('Music Artists'), itemsOf(res), 'square'), res, ROW_LIMIT, readHead)]
-  },
-  audioalbums: async (ctx) => {
-    const readHead = (limit) =>
-      scopedGetItems(api, { IncludeItemTypes: 'MusicAlbum', Recursive: true, SortBy: ctx.audioSort, SortOrder: ctx.audioOrder, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
-    const res = await readHead(ROW_LIMIT)
-    return [pageable(row('audioalbums', $L('Music Albums'), itemsOf(res), 'square'), res, ROW_LIMIT, readHead)]
-  },
-  audioplaylists: async (ctx) => {
-    const lists = itemsOf(await api.getPlaylists(ctx.audioSort, ctx.audioOrder)).filter((it) => it.MediaType === 'Audio')
-    return [row('audioplaylists', $L('Music Playlists'), lists, 'square')]
-  },
-  resumeaudio: async () => {
-    const readHead = (limit) => api.getResumeAudioItems(limit)
-    const res = await readHead(ROW_LIMIT)
-    return [pageable(row('resumeaudio', $L('Continue Listening'), itemsOf(res), 'square'), res, ROW_LIMIT, readHead)]
-  },
   activerecordings: async () => [row('activerecordings', $L('Recordings'), itemsOf(await api.getLiveTvRecordings()), 'landscape')],
   onnow: async () => [row('onnow', $L('On Now'), itemsOf(await api.getLiveTvAiringPrograms(ROW_LIMIT)), 'landscape')],
   // Studio art is a wide logo that Modern's portrait cards would crop, so the row stays Classic in
@@ -502,7 +438,7 @@ const LOADERS = {
     if (!(await pluginReady(ctx, 'seasonal'))) return []
     const country = seasonalCountryParam(ctx.s.seasonalRowCountry, await resolveDeviceCountry())
     const built = buildSeasonalRow(await fetchSeasonalRow({ country, allYear: ctx.s.seasonalRowAllYear === true }), ctx.s.seasonalRowHiddenHolidays || [])
-    return built ? [row('seasonal', built.title, withoutBlockedOrUnrated(built.items, getActiveParentalFilter(), false), 'poster', { isExternalRow: true })] : []
+    return built ? [row('seasonal', built.title, built.items, 'poster', { isExternalRow: true })] : []
   },
 }
 
@@ -545,7 +481,7 @@ const loadCustom = async (ctx, section) => {
   const cfg = section.custom
   const items = await fetchCustomHomeRow(cfg, { language: ctx.s.uiLanguage })
   if (!items || !items.length) return []
-  const resolved = withoutBlockedOrUnrated(await resolveItemsByProviderIds(items), getActiveParentalFilter())
+  const resolved = (await resolveItemsByProviderIds(items))
   return [row(section.id, cfg.name || cfg.title || $L('Custom'), resolved, 'poster', { isExternalRow: true, isCustomRow: true })]
 }
 
@@ -596,7 +532,7 @@ const loadChart = async (ctx, cfg) => {
     sortOrder: imdb ? ctx.s.imdbRowsSortOrder : ctx.s.tmdbRowsSortOrder,
   })
   if (!items || !items.length) return []
-  return [row(cfg.id, cfg.title, withoutBlockedOrUnrated(await resolveItemsByProviderIds(items), getActiveParentalFilter()), 'poster', { isExternalRow: true })]
+  return [row(cfg.id, cfg.title, (await resolveItemsByProviderIds(items)), 'poster', { isExternalRow: true })]
 }
 
 const seerrSignedIn = async (ctx) => {
@@ -705,10 +641,10 @@ export const homeSections = (s) => {
   // A layout from a client that predates the seasonal or Watching Now row lacks it, so its own
   // toggle decides how it comes back.
   const added = { seasonal: s.seasonalRowEnabled === true, mdblist_watching_now: s.mdblistWatchingNowEnabled === true }
-  const config = kidsModeRows(mergeHomeRows(s.homeRows, added), isKidsMode(s))
+  const config = mergeHomeRows(s.homeRows, added)
   const enabled = config.filter((r) => r.enabled).sort((a, b) => a.order - b.order)
   const charts = getExternalHomeRowConfigs()
-  const merge = mergesContinueWatchingNextUp(s)
+  const merge = !!s.mergeContinueWatchingNextUp
   const sections = []
   let merged = false
   const calendarIds = enabled.filter((r) => CALENDAR_IDS.indexOf(r.id) >= 0).map((r) => r.id)
@@ -733,7 +669,7 @@ export const homeSections = (s) => {
   })
 
   // The lists the viewer pasted come after every row with a place in the order.
-  const custom = !isKidsMode(s) && s.useMoonfinPlugin ? s.customHomeRows || [] : []
+  const custom = s.useMoonfinPlugin ? s.customHomeRows || [] : []
   custom.filter((r) => r && r.enabled).forEach((r) => sections.push({ id: `external-${r.id}`, custom: r }))
   return { sections, charts, calendarIds, calendarsMerged }
 }
@@ -744,7 +680,6 @@ export const homeSections = (s) => {
 export const planHomeRows = (libraries, tried = null) => {
   const s = tried || settings.all()
   const { sections, charts, calendarIds, calendarsMerged } = homeSections(s)
-  const audioSort = apiSortBy(s.audioRowsSortBy || 'SortName')
   const ctx = {
     s,
     tried: !!tried,
@@ -762,8 +697,6 @@ export const planHomeRows = (libraries, tried = null) => {
     hiddenCW: parseHiddenMap(s.hiddenContinueWatchingItems),
     hiddenNU: parseHiddenMap(s.hiddenNextUpSeries),
     genresTypes: getGenresIncludeTypes(s.genresRowItemFilter),
-    audioSort,
-    audioOrder: resolveSortOrder(audioSort, s.audioRowsSortOrder),
     favoriteSort: apiSortBy(s.favoritesRowSortBy || 'SortName'),
     sywIndexes: sections
       .filter((x) => x.id.indexOf('sinceyouwatched') === 0)
@@ -772,14 +705,11 @@ export const planHomeRows = (libraries, tried = null) => {
     calendarIds,
     calendarsMerged,
   }
-  // The per library rows skip the libraries the account keeps out of its latest media. The game
-  // library list has to be in before a library can be told apart as one.
-  ctx.libsReady = Promise.all([api.getUserConfiguration().catch(() => null), refreshGameLibraries()]).then(([user]) => {
+  ctx.libsReady = api.getUserConfiguration().catch(() => null).then((user) => {
     const excludes = (user && user.Configuration && user.Configuration.LatestItemsExcludes) || []
     ctx.libs = libraries.filter(
       (lib) =>
         EXCLUDED_COLLECTION_TYPES.indexOf(String(lib.CollectionType || '').toLowerCase()) < 0 &&
-        !(isKidsMode(s) && isLiveTvLibrary(lib)) &&
         excludes.indexOf(lib.Id) < 0
     )
   })
@@ -826,10 +756,6 @@ const SECTION_TITLES = {
   collections: () => $L('Collections'),
   genres: () => $L('Genres'),
   playlists: () => $L('Playlists'),
-  audioartists: () => $L('Music Artists'),
-  audioalbums: () => $L('Music Albums'),
-  audioplaylists: () => $L('Music Playlists'),
-  resumeaudio: () => $L('Continue Listening'),
   activerecordings: () => $L('Recordings'),
   livetv: () => $L('Live TV'),
   onnow: () => $L('On Now'),

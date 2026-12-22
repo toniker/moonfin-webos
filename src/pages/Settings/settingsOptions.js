@@ -288,10 +288,6 @@ export const getSleepAfterIdleOptions = () => [
 	...[15, 30, 60, 120].map((minutes) => ({ value: minutes, label: $L('{minutes} min').replace('{minutes}', minutes) }))
 ];
 
-export const getWatchPartyServiceOptions = () => [
-	{ value: 'moonbase', label: $L('Watch Party') },
-	{ value: 'syncplay', label: $L('SyncPlay') }
-];
 
 export const getNavPositionOptions = () => [
 	{ value: 'top', label: $L('Top Bar') },

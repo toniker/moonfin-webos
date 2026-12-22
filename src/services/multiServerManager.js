@@ -1,12 +1,12 @@
 import {getFromStorage, saveToStorage, removeFromStorage} from './storage';
-import {platformFetch} from './secureFetch';
-import {detectServerType} from '../utils/connectionErrors';
 
 // The earlier Moonfin TV app saved servers under these keys, so an in-place upgrade keeps reading them.
 const SERVERS_KEY = 'jellyfin_servers';
 const ACTIVE_SERVER_KEY = 'jellyfin_active_server';
 const ACTIVE_USER_KEY = 'jellyfin_active_user';
-const SWITCHABLE_TYPES = ['jellyfin', 'emby'];
+
+// Entries from earlier builds remain in storage but cannot be selected or counted.
+const supported = server => !!server && (!server.serverType || server.serverType === 'jellyfin');
 
 // Saved servers keyed by server id, each holding its users keyed by user id.
 export const getAllServers = async () => {
@@ -17,36 +17,6 @@ export const getAllServers = async () => {
 	return serversData;
 };
 
-// Whether a saved entry is a profile of the same Silo household as `self` (itself included): on the same server, the
-// same account, or the same token (profiles saved before their account was, share it). Sign Out removes the household
-// together, and ending the login needs every profile holding its token gone.
-export const sameSiloHousehold = (entry, self, token = self?.accessToken) => Boolean(self) && self.serverType === 'silo' &&
-	entry.serverId === self.serverId &&
-	((Boolean(self.siloAccountId) && entry.siloAccountId === self.siloAccountId) ||
-		(Boolean(token) && entry.accessToken === token));
-
-// The type a saved Jellyfin or Emby server reports now, which differs from the stored one when another server took
-// over its address or it was saved wrong. Waits two seconds at most and otherwise keeps the stored type, though an
-// answer that comes later is still saved for next time.
-export const checkServerType = (serverId, url, storedType) => {
-	if (!SWITCHABLE_TYPES.includes(storedType) || !url) return Promise.resolve(storedType);
-	const check = platformFetch(`${url}/System/Info/Public`, {}, 10000)
-		.then((response) => (response.ok ? response.json() : null))
-		.then(async (info) => {
-			const detected = info && detectServerType(info.ProductName, info.Version);
-			if (!SWITCHABLE_TYPES.includes(detected) || detected === storedType) return storedType;
-			const servers = await getAllServers();
-			if (servers[serverId]) {
-				servers[serverId].serverType = detected;
-				await saveToStorage(SERVERS_KEY, servers);
-			}
-			return detected;
-		})
-		.catch(() => storedType);
-	return Promise.race([check, new Promise((resolve) => setTimeout(() => resolve(storedType), 2000))]);
-};
-
-// One entry for each user on each server.
 export const getAllServersArray = async () => {
 	const serversData = await getAllServers();
 	const result = [];
@@ -83,7 +53,7 @@ export const getAllServersArray = async () => {
 		}
 	}
 
-	return result;
+	return result.filter(entry => entry.serverType === 'jellyfin');
 };
 
 export const getUniqueServers = async () => {
@@ -110,7 +80,7 @@ export const getUniqueServers = async () => {
 		}
 	}
 
-	return result;
+	return result.filter(entry => entry.serverType === 'jellyfin');
 };
 
 export const getActiveServer = async () => {
@@ -124,7 +94,7 @@ export const getActiveServer = async () => {
 	const servers = await getAllServers();
 	const server = servers[activeServerId];
 
-	if (!server || !server.users || !server.users[activeUserId]) {
+	if (!supported(server) || !server.users || !server.users[activeUserId]) {
 		return null;
 	}
 
@@ -182,7 +152,7 @@ export const setActiveServer = async (serverId, userId) => {
 	const servers = await getAllServers();
 	const server = servers[serverId];
 
-	if (!server || !server.users[userId]) {
+	if (!supported(server) || !server.users?.[userId]) {
 		return false;
 	}
 
@@ -196,20 +166,15 @@ export const setActiveServer = async (serverId, userId) => {
 	return true;
 };
 
-// A Silo login with no profile picked yet: its server is the one in use, with nobody signed in.
-export const setServerWithoutUser = async (serverId) => {
-	await saveToStorage(ACTIVE_SERVER_KEY, serverId);
-	await removeFromStorage(ACTIVE_USER_KEY);
-};
-
 export const getActiveServerId = () => getFromStorage(ACTIVE_SERVER_KEY);
 
 export const addServer = async (serverUrl, serverName, userId, username, accessToken, primaryImageTag, serverType = null, serverVersion = null) => {
+	if (serverType && serverType !== 'jellyfin') throw new Error('Only Jellyfin servers are supported');
 	const servers = await getAllServers();
 
 	let existingServerId = null;
 	for (const sId in servers) {
-		if (Object.prototype.hasOwnProperty.call(servers, sId) && servers[sId].url === serverUrl) {
+		if (Object.prototype.hasOwnProperty.call(servers, sId) && supported(servers[sId]) && servers[sId].url === serverUrl) {
 			existingServerId = sId;
 			break;
 		}
@@ -229,12 +194,7 @@ export const addServer = async (serverUrl, serverName, userId, username, accessT
 			users: {}
 		};
 	} else {
-		// Signing in again found out what the server is now, which can be Emby where Jellyfin was saved or the
-		// other way around. An entry that predates serverType is filled in.
-		const stored = servers[serverId].serverType;
-		servers[serverId].serverType = SWITCHABLE_TYPES.includes(stored) && SWITCHABLE_TYPES.includes(serverType)
-			? serverType
-			: stored || serverType || 'jellyfin';
+		servers[serverId].serverType = 'jellyfin';
 		if (serverVersion) servers[serverId].version = serverVersion;
 	}
 
@@ -298,7 +258,7 @@ export const removeServer = async (serverId, userId, {keepServer = false} = {}) 
 		let firstUser = null;
 
 		for (const sId in servers) {
-			if (Object.prototype.hasOwnProperty.call(servers, sId)) {
+			if (Object.prototype.hasOwnProperty.call(servers, sId) && supported(servers[sId])) {
 				for (const uId in servers[sId].users) {
 					if (Object.prototype.hasOwnProperty.call(servers[sId].users, uId)) {
 						firstServer = sId;
@@ -323,7 +283,7 @@ export const removeServer = async (serverId, userId, {keepServer = false} = {}) 
 
 export const hasMultipleServers = async () => {
 	const servers = await getAllServers();
-	const serverCount = Object.keys(servers).length;
+	const serverCount = Object.values(servers).filter(supported).length;
 	return serverCount > 1;
 };
 
@@ -332,7 +292,7 @@ export const getTotalUserCount = async () => {
 	let count = 0;
 
 	for (const serverId in servers) {
-		if (Object.prototype.hasOwnProperty.call(servers, serverId) && servers[serverId].users) {
+		if (Object.prototype.hasOwnProperty.call(servers, serverId) && supported(servers[serverId]) && servers[serverId].users) {
 			count += Object.keys(servers[serverId].users).length;
 		}
 	}

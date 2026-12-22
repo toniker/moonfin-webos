@@ -57,7 +57,7 @@ export default function AddServerButton(props) {
         color={theme().os(0.6)}
         letterSpacing={spacingFor(uiFont())}
       >
-        {$L('By address, or with a Plex or Emby Connect account')}
+        {$L('Enter your Jellyfin server address')}
       </text>
       {MARKS.map((m, i) => (
         <view x={876.9 + i * 43.4} y={39.4} width={26.71} height={26.71} src={`icons/acc_${m}.webp`} color={theme().os(0.5)} />

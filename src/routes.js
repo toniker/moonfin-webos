@@ -24,22 +24,11 @@ const Player = lazy(() => import('./pages/Player/Player.jsx'))
 const SeerrDiscover = lazy(() => import('./pages/Seerr/Discover.jsx'))
 const SeerrRequests = lazy(() => import('./pages/Seerr/Requests.jsx'))
 const SeerrBrowse = lazy(() => import('./pages/Seerr/Browse.jsx'))
-const MusicLibrary = lazy(() => import('./pages/Music/MusicLibrary.jsx'))
-const NowPlaying = lazy(() => import('./pages/Music/NowPlaying.jsx'))
 const LiveTV = lazy(() => import('./pages/LiveTV/LiveTV.jsx'))
 const Recordings = lazy(() => import('./pages/LiveTV/Recordings.jsx'))
-const Photos = lazy(() => import('./pages/Media/Photos.jsx'))
 const Calendar = lazy(() => import('./pages/Media/Calendar.jsx'))
 const CalendarMonth = lazy(() => import('./pages/Media/CalendarMonth.jsx'))
-const Books = lazy(() => import('./pages/Media/Books.jsx'))
-const Reader = lazy(() => import('./pages/Media/Reader.jsx'))
 const Settings = lazy(() => import('./pages/Settings/Settings.jsx'))
-const Games = lazy(() => import('./pages/Games/Games.jsx'))
-const KidsWall = lazy(() => import('./pages/Kids/KidsWall.jsx'))
-const GameSystem = lazy(() => import('./pages/Games/GameSystem.jsx'))
-const GameDetails = lazy(() => import('./pages/Games/GameDetails.jsx'))
-const GamePlayer = lazy(() => import('./pages/Games/GamePlayer.jsx'))
-export const WatchParty = lazy(() => import('./pages/WatchParty/WatchParty.jsx'))
 
 defineRoutes([
   { path: '/', component: Startup, inHistory: false },
@@ -67,20 +56,6 @@ defineRoutes([
   { path: '/player/:id', component: Player },
   { path: '/livetv', component: LiveTV, keepAlive: true },
   { path: '/recordings', component: Recordings, keepAlive: true },
-  { path: '/music/:id', component: MusicLibrary, keepAlive: true },
-  { path: '/album/:id', component: Details, keepAlive: true },
-  { path: '/artist/:id', component: Details, keepAlive: true },
-  { path: '/nowplaying', component: NowPlaying },
-  { path: '/photos/:id', component: Photos, keepAlive: true },
-  { path: '/books/:id', component: Books, keepAlive: true },
-  { path: '/read/:id', component: Reader },
   { path: '/calendar/month', component: CalendarMonth, keepAlive: true },
   { path: '/calendar', component: Calendar, keepAlive: true },
-  { path: '/games/system/:lib/:system', component: GameSystem, keepAlive: true },
-  { path: '/games/item/:lib/:id', component: GameDetails, keepAlive: true },
-  { path: '/games/play/:lib/:id', component: GamePlayer },
-  { path: '/games/:id', component: Games, keepAlive: true },
-  { path: '/kids/:kind', component: KidsWall, keepAlive: true },
-  // Watch Parties open as a dialog over the page (App's beforeEach), the route only names it.
-  { path: '/party', component: WatchParty },
 ])

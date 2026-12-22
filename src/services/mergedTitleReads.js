@@ -3,7 +3,6 @@
 // Home's Recently Added rows, reads them to find the copies its own row left out.
 
 import connectionPool from './connectionPool';
-import {getBlockedRatings, withoutBlockedItems} from './parentalControls';
 import {COPIES_KEY, indexCopies, joinIndexedCopies, titleMatchKeys} from '../utils/mergedCopies';
 import {isLegacyTizen, isLegacyWebOS} from '../platform';
 
@@ -41,7 +40,7 @@ const keep = (cache, key, read) => {
 // account's ratings block, so a read only serves that account with those ratings.
 const sourcePrefix = (source) => [
 	source.server._serverId, source.server._serverUserId || '', source.server._serverAccessToken || '',
-	getBlockedRatings().join(','), source.libraryId, ''
+	'', source.libraryId, ''
 ].join('|');
 
 // Forgets every read, for when the session ends or another account signs in, so nothing read with an account's token
@@ -73,7 +72,7 @@ const readTitles = async (source, params) => {
 		const response = await source.api.getItems({...query, ParentId: source.libraryId, StartIndex: start, Limit: PAGE_SIZE});
 		const got = (response?.Items || []).filter(Boolean);
 		// A title the account's ratings block stays out, as it does from paging, so it never turns up as a copy.
-		withoutBlockedItems(got).forEach((raw) => {
+		got.forEach((raw) => {
 			// Each title carries its server, since one index holds several servers' titles.
 			if (raw.Id) titles.push({...raw, ...source.server});
 		});

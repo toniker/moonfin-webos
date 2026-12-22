@@ -1,5 +1,3 @@
-// Self-check that every media bar source goes through the blocked ratings:
-//   node --conditions=browser src/ui/components/home/featuredParental.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -11,9 +9,7 @@ const STUBS = {
   'services/seerrApi.js': 'export const getMoonfinMediaBar = async () => globalThis.__plugin; export const moonfinPing = async () => ({}); export const getImageUrl = (p) => p',
   'services/externalRowsApi.js': 'export const fetchTmdbDetails = async () => null',
   'services/libraryScope.js': 'export const retainPermitted = async (api, ids) => ids',
-  'services/parentalControls.js': 'export const getActiveParentalFilter = () => globalThis.__filter; export const getBlockedRatings = () => []',
   'utils/externalHomeRows.js': 'export const IMDB_PRESETS = []; export const fetchCustomHomeRow = async () => []; export const fetchExternalPresetRow = async (id) => globalThis.__lists[id] || []',
-  'utils/kidsMode.js': 'export const isKidsMode = () => false',
   'utils/mediaBarNewRelease.js': 'export const DATED_SOURCES = ["recentlyAdded", "recentlyReleased", "newReleases"]; export const newMovieOf = () => true; export const recentEpisodes = async () => []',
   'utils/shuffled.js': 'export const shuffled = (items) => items',
   'state/settingsSync.js': 'export const activeSyncProfile = () => "tv"',
@@ -33,7 +29,6 @@ registerHooks({
   },
 })
 const { loadFeaturedItems } = await import('./featured.js')
-const { parentalFilterFromRatings, NO_PARENTAL_FILTER, withoutBlockedOrUnrated } = await import('../../../utils/parentalFilter.js')
 
 const title = (Id, OfficialRating, extra = {}) => ({ Id, Name: Id, Type: 'Movie', BackdropImageTags: ['b'], OfficialRating, ...extra })
 const pool = () => [title('pg', 'PG'), title('r', 'R'), title('tvma', 'TV-MA'), title('unrated'), title('nr', 'NR'), title('notrated', 'Not Rated')]
@@ -52,28 +47,11 @@ const ids = async (s) => {
   return (await loadFeaturedItems()).map((item) => item.Id).sort()
 }
 
-// With R blocked, each source keeps only the rated titles below it.
-globalThis.__filter = parentalFilterFromRatings(['R'])
-assert.deepEqual(await ids({}), ['pg'])
-assert.deepEqual(await ids({ mediaBarLibraryIds: ['lib'] }), ['pg'])
-assert.deepEqual(await ids({ useMoonfinPlugin: true }), ['pg'])
-assert.deepEqual(await ids({ useMoonfinPlugin: true, mediaBarExternalLists: ['list'] }), ['pg'])
-assert.deepEqual(await ids({ mediaBarCollectionIds: ['col'] }), ['pg'])
-// A plugin set with nothing left after the filter falls back to the random draw.
-globalThis.__plugin = { Items: [title('r2', 'R')] }
-assert.deepEqual(await ids({ useMoonfinPlugin: true }), ['pg'])
-globalThis.__plugin = { Items: pool() }
-
-// With nothing blocked, every source keeps everything.
-globalThis.__filter = NO_PARENTAL_FILTER
 assert.deepEqual(await ids({ mediaBarLibraryIds: ['lib'] }), ['notrated', 'nr', 'pg', 'r', 'tvma', 'unrated'])
 assert.deepEqual(await ids({ useMoonfinPlugin: true }), ['notrated', 'nr', 'pg', 'r', 'tvma', 'unrated'])
 assert.deepEqual(await ids({ useMoonfinPlugin: true, mediaBarExternalLists: ['list'] }), ['pg', 'r', 'unrated'])
 assert.deepEqual(await ids({ mediaBarCollectionIds: ['col'] }), ['notrated', 'nr', 'pg', 'r', 'tvma', 'unrated'])
 
-// Rows that let unrated titles through still hide NR when NR itself is ticked.
-const loose = withoutBlockedOrUnrated([title('nr', 'NR'), title('blank')], parentalFilterFromRatings(['NR']), false)
-assert.deepEqual(loose.map((item) => item.Id), ['blank'])
 
 // A theme's tree bar takes a title with only a thumb, and the picked style still needs a backdrop.
 globalThis.__api.getRandomItems = async () => ({ Items: [title('pg', 'PG'), title('thumb', 'PG', { BackdropImageTags: [], ImageTags: { Thumb: 't' } })] })

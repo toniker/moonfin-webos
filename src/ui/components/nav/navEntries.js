@@ -1,5 +1,5 @@
 // Which destinations the nav shows and in what order. Every bar and sidebar style reads this one
-// answer, so a button toggle or a Kids Mode rule reaches all of them alike.
+// answer, so a button toggle reaches all of them alike.
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { seerrState } from '../../../state/seerr.js'
@@ -8,44 +8,29 @@ import { routeForLibrary } from '../../../state/libraryRoutes.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
-import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { libraryIcon } from '../../../utils/libraryLook.js'
-import { isInGroup, state as partyState } from '../../../state/watchParty.js'
-import { friendsState } from './friends.js'
 
-// `store` is read so a computed that calls this re-runs when the libraries, Seerr or the settings
-// change, and `friendsTick` is a count the style bumps on onFriendsChange, so the Friends button
-// and its badge follow the plugin's answers. [prefs] are the settings Settings' live preview tries.
-export const navVisibility = (store, friendsTick = 0, prefs = null) => {
+export const navVisibility = (store, prefs = null) => {
   const s = store.settingsVersion >= 0 ? prefs || settings.all() : {}
   const seerr = store.seerrAvailable || store.seerrName ? seerrState() : seerrState()
   const libraries = store.libraries || []
-  const kids = isKidsMode(s)
+
   const hasLiveTv = libraries.some(isLiveTvLibrary)
-  const showLiveTv = !kids && s.showLiveTvButton !== false && hasLiveTv
-  const navLibraries = librariesForNav(libraries, showLiveTv, { hideLiveTv: kids })
-  const friends = friendsTick >= 0 ? friendsState() : { social: false, badge: 0 }
+  const showLiveTv = s.showLiveTvButton !== false && hasLiveTv
+  const navLibraries = librariesForNav(libraries, showLiveTv)
   return {
     showShuffle: s.showShuffleButton !== false,
     showGenres: s.showGenresButton !== false,
     showFavorites: s.showFavoritesButton !== false,
     showLiveTv,
-    showSeerr: !kids && !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
-    showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
-    showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
+    showSeerr: !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
+    showCalendar: s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
     navLibraries,
-    showLibraries: !kids && s.showLibrariesInToolbar !== false && navLibraries.length > 0,
+    showLibraries: s.showLibrariesInToolbar !== false && navLibraries.length > 0,
     showMessages: s.showServerMessagesButton === true && shell.messages > 0,
-    // Only where the Achievement Badges plugin has friends switched on, so it never takes a color
-    // slot for a button that can't open.
-    showFriends: friends.social && s.showFriendsButton === true,
-    friendsBadge: friends.badge,
     librariesIndividually: s.showLibrariesIndividually === true,
     seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
-    // Watch Parties is marked while a room is open or a SyncPlay group is joined. The store's flag
-    // means something wider (a title can be picked for a room), so it's only read to recompute.
-    watchPartyActive: store.watchPartyActive !== null && (isInGroup() || !!(partyState().party && partyState().party.room)),
     unreadCount: shell.unread,
     alwaysExpanded: s.navbarAlwaysExpanded === true,
     showClock: s.showClock !== false,
@@ -54,35 +39,26 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
 
 const libraryEntry = (lib) => ({ key: `library:${lib._serverId || ''}:${lib._serverUserId || ''}:${lib.Id}`, view: lib.Id, label: lib.Name, icon: libraryIcon(lib), library: lib })
 
-// The classic bar's order, or with `side` the sidebar's, which moves Watch Parties after Calendar.
-// `splitLibraries` lists each library on its own whatever Show Libraries Individually says, and
-// `nowPlaying` adds Now Playing last for Reel and Mosaic while music plays. An entry that opens a
-// page has a view (the nav section id) and a route, and one that opens something else an action.
-export const navEntries = (vis, { side = false, splitLibraries = false, nowPlaying = false } = {}) => {
+export const navEntries = (vis, { splitLibraries = false } = {}) => {
   const entries = []
   const add = (shown, entry) => {
     if (shown) entries.push(entry)
   }
-  const syncPlay = { key: 'syncplay', label: $L('Watch Parties'), icon: 'icons/nav_syncplay.webp', action: 'party', active: vis.watchPartyActive }
   add(true, { key: 'home', view: 'home', label: $L('Home'), icon: 'icons/nav_home.webp', route: '/home' })
   add(true, { key: 'search', view: 'search', label: $L('Search'), icon: 'icons/nav_search.webp', route: '/search' })
   add(vis.showShuffle, { key: 'shuffle', label: $L('Surprise me'), icon: 'icons/nav_featured_seasonal_and_gifts.webp', action: 'shuffle' })
   add(vis.showGenres, { key: 'genres', view: 'genres', label: $L('Genres'), icon: 'icons/nav_genres.webp', route: '/genres' })
   add(vis.showFavorites, { key: 'favorites', view: 'favorites', label: $L('Favorites'), icon: 'icons/nav_favorites.webp', route: '/favorites' })
   add(vis.showLiveTv, { key: 'livetv', view: 'livetv', label: $L('Live TV'), icon: 'icons/nav_live_tv.webp', route: '/livetv' })
-  add(vis.showSyncPlay && !side, syncPlay)
   add(vis.showSeerr, { key: 'discover', view: 'seerr', label: vis.seerrLabel, icon: 'icons/nav_seerr.webp', route: '/seerr' })
   add(vis.showCalendar, { key: 'calendar', view: 'calendar', label: $L('Calendar'), icon: 'icons/nav_calendar_month_rounded.webp', route: '/calendar' })
-  add(vis.showSyncPlay && side, syncPlay)
   if (vis.showLibraries && (splitLibraries || vis.librariesIndividually)) {
     vis.navLibraries.forEach((lib) => entries.push(libraryEntry(lib)))
   } else {
     add(vis.showLibraries, { key: 'libraries', label: $L('Libraries'), icon: 'icons/nav_libraries.webp', libraries: vis.navLibraries.map(libraryEntry) })
   }
   add(vis.showMessages, { key: 'messages', label: $L('Messages'), icon: 'icons/nav_messages.webp', action: 'messages', badge: vis.unreadCount })
-  add(vis.showFriends, { key: 'friends', label: $L('Friends'), icon: 'icons/nav_friends.webp', action: 'friends', badge: vis.friendsBadge })
   add(true, { key: 'settings', view: 'settings', label: $L('Settings'), icon: 'icons/nav_settings.webp', route: '/settings' })
-  add(nowPlaying, { key: 'music', label: $L('Now Playing'), icon: 'icons/nav_music_note_rounded.webp', route: '/nowplaying' })
   entries.forEach((e, i) => {
     e.slot = i + 1
   })
@@ -112,21 +88,12 @@ export const openEntry = (nav, entry) => {
     if (app) app.openAccount()
     return
   }
-  if (entry.action === 'party') {
-    if (app) app.openParty()
-    return
-  }
   if (entry.action === 'messages') {
     if (app) app.openMessages()
     return
   }
   if (entry.action === 'shuffle') {
     if (app) app.openShuffle()
-    return
-  }
-  if (entry.action === 'friends') {
-    nav.$store.navSection = 'settings'
-    nav.$router.to('/settings', { initial: 'friends' })
     return
   }
   // Home from Home refreshes the media bar and goes nowhere, and the other pages reopen only when

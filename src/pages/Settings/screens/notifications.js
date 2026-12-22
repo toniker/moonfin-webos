@@ -27,7 +27,6 @@ const ICONS = {
   newMediaSummary: 'new_releases_outlined',
   calendar: 'event_outlined',
   message: 'forum',
-  watchParty: 'groups',
   recording: 'event_available_outlined',
   recordingFailed: 'event_available_outlined',
 }

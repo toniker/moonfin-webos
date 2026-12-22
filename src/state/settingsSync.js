@@ -68,8 +68,6 @@ const SERVER_TO_LOCAL = {
   mediaBarMdblistShowRatingNames: 'mediaBarShowRatingLabels',
   mediaBarMdblistShowRatingBadges: 'mediaBarShowRatingBadges',
   languageOverride: 'uiLanguage',
-  syncPlayEnabled: 'syncplayEnabled',
-  syncPlayAutoOpen: 'syncplayAutoOpen',
   clockBehavior: 'showClock',
   homeRowInfoOverlay: 'homeRowOverlay',
   autoplayNextEpisode: 'autoPlay',
@@ -155,7 +153,7 @@ const rowSort = words({
 })
 const rowSortOrder = words({ Ascending: 'ascending', Descending: 'descending' })
 // Each has a SortBy and a SortOrder that go together, since what Auto means depends on the sort.
-const SORTED_ROWS = ['favoritesRow', 'collectionsRow', 'genresRow', 'playlistsRow', 'studiosRow', 'audioRows']
+const SORTED_ROWS = ['favoritesRow', 'collectionsRow', 'genresRow', 'playlistsRow', 'studiosRow']
 
 // An older word for no preference, which is stored empty.
 const trackLanguage = { fromServer: (v) => (v === 'anyLanguage' ? '' : v) }
@@ -203,7 +201,6 @@ const surfaceRatingSources = {
 const subtitleWeight = { toServer: (v) => (v ? 700 : 400), fromServer: (v) => v >= 600 }
 
 const VALUE_CONVERSIONS = {
-  watchPartyService: oneOf(['moonbase', 'syncplay']),
   homeRowsPosterSize: {
     toServer: (v) => POSTER_SIZES_TO_SERVER[v] || v,
     fromServer: (v) => posterSizeFromServer(POSTER_SIZES_FROM_SERVER[v] || v),
@@ -240,8 +237,6 @@ const VALUE_CONVERSIONS = {
   libraryStyle: oneOf(['classic', 'modern', 'docked']),
   libraryPosterSize: oneOf(LIBRARY_POSTER_SIZES),
   playlistPosterSize: oneOf(LIBRARY_POSTER_SIZES),
-  bookLibraryStyle: oneOf(['classic', 'readingRoom', 'bookstore']),
-  musicLibraryStyle: oneOf(['classic', 'quickAccess', 'immersive']),
   keyboardStyle: oneOf(['native', 'classic', 'glass', 'docked']),
   seerrBadgeStyle: oneOf(['badge', 'banner']),
   mediaTypeBadgeBehavior: oneOf(['always', 'mixedRowsOnly', 'never']),
@@ -304,13 +299,10 @@ const VALUE_CONVERSIONS = {
   // homeRows is missing on purpose. The layout is two server fields that move together.
 }
 
-// Kids Mode's picks and grown-ups, set by a server admin. They're read only, since a push from the
-// device would overwrite the admin's choice.
-const KIDS_MODE_PICKS = ['kidsModeShowIds', 'kidsModeMovieIds', 'kidsModeGameIds', 'kidsModeGrownUps']
 
 export const SYNCABLE_KEYS = [
   'showShuffleButton', 'shuffleContentType', 'showGenresButton',
-  'showFavoritesButton', 'showFriendsButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
+  'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
@@ -337,15 +329,13 @@ export const SYNCABLE_KEYS = [
   'excludedGenres',
   'autoAdvance', 'autoAdvanceInterval',
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
-  'displayAudioRows', 'displayStudiosRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
+  'displayStudiosRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
   ...SORTED_ROWS.map((row) => `${row}SortBy`), ...SORTED_ROWS.map((row) => `${row}SortOrder`),
   'genresRowItemFilter', 'collectionsRowShowEpisodes',
-  'displayAudioLatest', 'displayAudioLastPlayed', 'displayAudioFavorites', 'displayAudioPlaylists',
-  'displayAudioAlbumArtists', 'displayAudioArtists', 'displayAudioAlbums', 'audioSortOption',
   'stillWatchingBehavior', 'watchedIndicatorBehavior', 'showPosterLabels',
   'playbackTimeAboveLeft', 'playbackTimeAboveCenter', 'playbackTimeAboveRight',
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
-  'musicPlaybackTimeDisplay', 'liveTvChannelSortBy',
+  'liveTvChannelSortBy',
   'autoPlay', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
   'replaceSkipOutroWithNextUp',
   'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'detailsBackdropShuffle', 'detailsBackdropIntervalMs', 'backdropBlurHome', 'backdropBlurDetail',
@@ -358,14 +348,9 @@ export const SYNCABLE_KEYS = [
   'hideHomeWatchProgress', 'hideHomeUnwatchedCount', 'mediaTypeBadgeBehavior',
   'personPageSortOption', 'personPageGroupItems',
   'personalRatingStyle', 'personalRatingIntervals', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
-  'useDetailedSubHeadings', 'showMediaDetailsOnLibraryPage', 'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount', 'libraryStyle', 'bookLibraryStyle', 'showBookDiscoverTab', 'bookFoldersAsSeries', 'musicLibraryStyle',
+  'useDetailedSubHeadings', 'showMediaDetailsOnLibraryPage', 'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount', 'libraryStyle',
   'libraryPosterSize', 'playlistPosterSize',
   'keyboardStyle',
-  'syncplayEnabled', 'syncplayAutoOpen',
-  'showSyncPlayButton',
-  'watchPartyService', 'watchPartyChatOverlay', 'watchPartyAlerts',
-  'syncPlayAdvancedCorrectionEnabled', 'syncPlayEnableSyncCorrection',
-  'syncPlayUseSkipToSync', 'syncPlayMinDelaySkipToSync', 'syncPlayExtraTimeOffset',
   'videoStartDelay', 'cinemaModeEnabled', 'cinemaModeEpisodesEnabled', 'cinemaModeSkipEnabled',
   'audioLanguage', 'fallbackAudioLanguage', 'preferDefaultAudioTrack', 'preferAudioDescription',
   'subtitleLanguage', 'fallbackSubtitleLanguage', 'preferSdhSubtitles', 'preferTextSubtitles', 'preferExternalSubtitles', 'subtitleMode',
@@ -393,7 +378,7 @@ export const SYNCABLE_KEYS = [
   'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
   'screensaverPosition', 'screensaverSize', 'screensaverContentType',
   'screensaverLibraryIds', 'screensaverCollectionIds', 'screensaverExcludedGenres',
-  'screensaverDuringAudio', 'sleepAfterIdle',
+  'sleepAfterIdle',
   'loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed',
   'showLoadingAnimationText',
   'navbarAlwaysExpanded', 'oledMode', 'themeMusicLoop',
@@ -443,9 +428,6 @@ export const profileToLocal = (serverProfile) => {
   // The TMDB and MDBList keys are read only and never pushed back.
   if (serverProfile.tmdbApiKey !== undefined && serverProfile.tmdbApiKey !== null) local.tmdbApiKey = serverProfile.tmdbApiKey
   if (serverProfile.mdblistApiKey !== undefined && serverProfile.mdblistApiKey !== null) local.mdblistApiKey = serverProfile.mdblistApiKey
-  KIDS_MODE_PICKS.forEach((key) => {
-    if (Array.isArray(serverProfile[key])) local[key] = serverProfile[key]
-  })
   return local
 }
 
@@ -526,11 +508,6 @@ export const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   if (tmdbLayer) resolved.tmdbApiKey = tmdbLayer.tmdbApiKey
   const mdblistLayer = firstWith('mdblistApiKey')
   if (mdblistLayer) resolved.mdblistApiKey = mdblistLayer.mdblistApiKey
-  // An admin clearing a list sends no key at all, so a missing one clears this device's copy.
-  KIDS_MODE_PICKS.forEach((key) => {
-    const layer = firstWith(key)
-    resolved[key] = layer ? layer[key] : []
-  })
 
   // The first profile with any layout supplies all of it.
   const enabledById = {
@@ -654,9 +631,6 @@ const pullFromServer = async (serverUrl, token) => {
     }
     if (resolved.tmdbApiKey !== undefined && resolved.tmdbApiKey !== prev.tmdbApiKey) patch.tmdbApiKey = resolved.tmdbApiKey
     if (resolved.mdblistApiKey !== undefined && resolved.mdblistApiKey !== prev.mdblistApiKey) patch.mdblistApiKey = resolved.mdblistApiKey
-    KIDS_MODE_PICKS.forEach((key) => {
-      if (!sameSyncedValue(resolved[key], prev[key])) patch[key] = resolved[key]
-    })
     const homeRowsStyle = normalizeHomeRowsStyle('homeRowsStyle' in patch ? patch.homeRowsStyle : prev.homeRowsStyle)
     if (homeRowsStyle !== prev.homeRowsStyle) patch.homeRowsStyle = homeRowsStyle
     else delete patch.homeRowsStyle

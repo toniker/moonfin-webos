@@ -9,7 +9,6 @@ import Mosaic from './nav/Mosaic.jsx'
 import TopBar from './nav/TopBar.jsx'
 import Tabline from './nav/Tabline.jsx'
 import Atlas from './nav/Atlas.jsx'
-import { syncFriends } from './nav/friends.js'
 
 const STYLES = { sidebar: Sidebar, reel: Reel, mosaic: Mosaic, topbar: TopBar, tabline: Tabline, atlas: Atlas }
 
@@ -23,9 +22,6 @@ export default function NavBar(props) {
     if (s.navbarPosition === 'left') return s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? s.sidebarStyle : 'sidebar'
     return s.topNavbarStyle === 'tabline' || s.topNavbarStyle === 'atlas' ? s.topNavbarStyle : 'topbar'
   })
-  // Who's signed in where, which the Friends button's plugin answers are kept for.
-  const session = createMemo(() => (store.authenticated ? `${store.serverUrl}|${store.userId}` : ''))
-  createEffect(on(session, (key) => syncFriends(key)))
   const handle = {
     available: () => !!props.show && !!style,
     focus: () => style && style.setFocus(),
