@@ -96,11 +96,14 @@ Run `node tools/profile-tv.mjs TV_IP MODE` with Moonfin SolidTV in the foregroun
 | `browse` | Send four sets of 12 down and 12 up presses on an open library grid |
 | `extended` | Run eight grid cycles with 12 down, four right, four left and 12 up presses, then wait 12 seconds for texture cleanup |
 | `dv`, `hdr` | Play the highest-bitrate eligible 4K Dolby Vision or HDR10 movie |
+| `hdr-stages` | Repeat `hdr` while timing playlist, segment and buffering stages for startup and seeking |
 | `ac3` | Request AC-3 for the Dolby Vision selection without specifying the source |
 | `detail`, `detail-ac3` | Pass the source ID as the Details screen does, using automatic audio or an explicit AC-3 track |
 | `light` | Play the eligible Dolby Vision movie nearest 18 Mbps |
 
 Playback uses up to 100 Jellyfin results, skips titles with resume progress and seeks forward 45 seconds. It may affect watch history. Compare source bitrate and audio tracks across runs to confirm the same selection. The video element is muted during the run, so these tests cannot confirm audible output. The display probe reads LG's active video output and picture mode every five seconds via SSH. For audio-only conversion, check that `session.videoDirect` is true, `session.audioDirect` is false and the panel reports HDR. The session method alone can misidentify video transcoding as Direct Stream.
+
+In `hdr-stages`, `stages.startup.summary` and `stages.seek.summary` give milliseconds from the playback or seek request, except `playlistMs`, which is the fetch duration, and `firstSegmentToPlayingMs`, which is the gap between those events. The webOS player hides its own requests, so the profiler requests the same playlist and two segments 300 ms after loading or seeking starts. It times the first byte and cancels each body. These are upper bounds on availability and the extra requests can affect timing, so confirm totals against `hdr`. Segment `bytes` is the server's reported size. `masterPlaylist` times the app's own fetch.
 
 Launch timing starts at browser navigation and ends on the first poll with an authenticated, focused page and canvas. The poll interval is 125 ms. Browsing measures CPU time in the renderer and browser animation frame intervals. Cleanup rows report elapsed milliseconds, CPU milliseconds and bytes freed. Only key presses followed by a draw within 220 ms count toward key-to-draw latency.
 

@@ -8,9 +8,9 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const [host, mode] = process.argv.slice(2)
 if (
   !/^[a-zA-Z0-9.-]+$/.test(host || '') ||
-  !['dv', 'ac3', 'detail', 'detail-ac3', 'hdr', 'light', 'browse', 'extended', 'reload', 'launch'].includes(mode)
+  !['dv', 'ac3', 'detail', 'detail-ac3', 'hdr', 'hdr-stages', 'light', 'browse', 'extended', 'reload', 'launch'].includes(mode)
 )
-  throw Error('Usage: node tools/profile-tv.mjs TV_IP dv|ac3|detail|detail-ac3|hdr|light|browse|extended|reload|launch')
+  throw Error('Usage: node tools/profile-tv.mjs TV_IP dv|ac3|detail|detail-ac3|hdr|hdr-stages|light|browse|extended|reload|launch')
 const base = new URL('http://' + host + ':9998')
 const ssh = [
   '-o',
@@ -88,7 +88,7 @@ async function playback(mode) {
     })
     .filter(
       ({ v, mbps }) =>
-        mbps > 0 && v?.Width >= 3000 && (mode === 'hdr' ? v.VideoRangeType === 'HDR10' : v.VideoRangeType?.startsWith('DOVI')),
+        mbps > 0 && v?.Width >= 3000 && (mode.startsWith('hdr') ? v.VideoRangeType === 'HDR10' : v.VideoRangeType?.startsWith('DOVI')),
     )
   const score = (x) => (mode === 'light' ? Math.abs(x.mbps - 18) : -x.mbps)
   const pick = options.sort((a, b) => score(a) - score(b))[0]
@@ -117,6 +117,7 @@ async function playback(mode) {
     events: [],
     samples: [],
   }
+  if (mode === 'hdr-stages') output.stages = {}
   if (withAudio) output.requestedAudio = alt.Index
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const start = performance.now()
@@ -124,6 +125,78 @@ async function playback(mode) {
   const controller = new AbortController()
   let video, muted, firstFrame, seekAt
   const active = () => app.router.currentRoute?.path === path
+  // The native player's requests are invisible to the page. Ask for the same playlist and segments just
+  // after it does and time the first byte, which Jellyfin sends once a segment is complete.
+  // Bodies are cancelled so the probe does not compete for bandwidth.
+  const PROBE_DELAY = 300
+  const probes = []
+  function probeStages(name, target, requestedAt) {
+    const phase = { target: +target.toFixed(3), requestedAt, segments: [], buffer: [] }
+    output.stages[name] = phase
+    const timeout = AbortSignal.any([controller.signal, AbortSignal.timeout(name === 'seek' ? 14500 : 25000)])
+    async function network() {
+      await wait(PROBE_DELAY)
+      const url = new URL(video.currentSrc)
+      if (!/\/main\.m3u8$/i.test(url.pathname)) throw Error('not a media playlist')
+      const playlistAt = elapsed()
+      const response = await fetch(url, { signal: timeout, cache: 'no-store' })
+      const text = await response.text()
+      phase.playlist = { at: playlistAt, ms: elapsed() - playlistAt, status: response.status }
+      if (!response.ok) throw Error('playlist rejected')
+      const segments = []
+      let seconds = 0
+      let duration
+      for (const line of text.split(/\r?\n/)) {
+        if (line.startsWith('#EXTINF:')) duration = parseFloat(line.slice(8))
+        else if (line && !line.startsWith('#') && duration != null) {
+          segments.push({ line, start: seconds, duration })
+          seconds += duration
+          duration = null
+        }
+      }
+      const first = segments.findIndex((x) => target < x.start + x.duration)
+      if (first < 0) throw Error('target outside playlist')
+      // One at a time, since asking far ahead can make Jellyfin restart its encoder.
+      for (let n = first; n < Math.min(first + 2, segments.length); n++) {
+        const at = elapsed()
+        const res = await fetch(new URL(segments[n].line, url), { signal: timeout, cache: 'no-store' })
+        const reader = res.body.getReader()
+        await reader.read()
+        phase.segments.push({
+          index: n,
+          start: +segments[n].start.toFixed(3),
+          seconds: segments[n].duration,
+          at,
+          firstByteAt: elapsed(),
+          status: res.status,
+          bytes: Number(res.headers.get('content-length')) || null,
+        })
+        reader.cancel().catch(() => {})
+        if (!res.ok) throw Error('segment rejected')
+      }
+    }
+    async function buffering() {
+      let last = 0
+      while (!timeout.aborted && active()) {
+        const t = video.currentTime
+        let end = 0
+        for (let j = 0; j < video.buffered.length; j++)
+          if (video.buffered.start(j) <= t + 0.1 && video.buffered.end(j) > t) end = video.buffered.end(j)
+        if (Math.abs(t - target) < 10 && end > last + 0.05) {
+          phase.buffer.push([elapsed(), +(end - t).toFixed(2)])
+          last = end
+        }
+        await wait(100)
+      }
+    }
+    // Fetch errors can name the URL, so only the error type leaves the page.
+    probes.push(
+      network().catch((e) => {
+        phase.failed = e.constructor === Error ? e.message : e.name
+      }),
+      buffering().catch(() => {}),
+    )
+  }
   function event(e) {
     const el = e.target
     if (el.tagName !== 'VIDEO' || !active()) return
@@ -136,6 +209,7 @@ async function playback(mode) {
       })
     }
     if (video !== el) return
+    if (output.stages && e.type === 'loadstart' && !output.stages.startup) probeStages('startup', 0, 0)
     if (output.events.length < 100) output.events.push([e.type, elapsed(), +el.currentTime.toFixed(3), el.readyState, el.error?.code || 0])
   }
   for (const name of [
@@ -152,6 +226,17 @@ async function playback(mode) {
     'ended',
   ])
     document.addEventListener(name, event, { capture: true, signal: controller.signal })
+  // The app fetches the master playlist itself, so the browser already times that one.
+  if (output.stages) {
+    output.masterPlaylist = []
+    const observer = new PerformanceObserver((list) => {
+      for (const r of list.getEntries())
+        if (/\/master\.m3u8\?/i.test(r.name))
+          output.masterPlaylist.push({ at: Math.round(r.startTime - start), ms: Math.round(r.duration) })
+    })
+    observer.observe({ type: 'resource' })
+    controller.signal.addEventListener('abort', () => observer.disconnect())
+  }
   // Observe only numeric track decisions. Do not enable recording or upload app logs.
   const logger = Object.values(mod).find((value) => value?.LOG_CATEGORIES && typeof value.playback === 'function')
   const original = logger?.playback
@@ -247,12 +332,31 @@ async function playback(mode) {
       if (!seekAt && elapsed() - playingAt >= 16000 && active()) {
         seekAt = elapsed()
         video.currentTime = t + 45
+        if (output.stages) probeStages('seek', t + 45, seekAt)
       }
       if (seekAt && elapsed() - seekAt >= 15000) break
     }
     output.firstFrame = firstFrame
     output.seekAt = seekAt
     output.elapsed = elapsed()
+    controller.abort()
+    await Promise.all(probes)
+    for (const [name, phase] of Object.entries(output.stages || {})) {
+      const playing = output.events.filter(
+        ([type, at]) => type === 'playing' && at >= phase.requestedAt && (name === 'seek' || !seekAt || at < seekAt),
+      )
+      const playingAt = (name === 'seek' ? playing[0] : playing.at(-1))?.[1]
+      const since = (at) => (at == null ? null : at - phase.requestedAt)
+      const ready = phase.segments[0]?.firstByteAt
+      phase.summary = {
+        playlistMs: phase.playlist?.ms ?? null,
+        firstSegmentReadyMs: since(ready),
+        secondSegmentReadyMs: since(phase.segments[1]?.firstByteAt),
+        firstBufferedMs: since(phase.buffer[0]?.[0]),
+        playingMs: since(playingAt),
+        firstSegmentToPlayingMs: ready == null || playingAt == null ? null : playingAt - ready,
+      }
+    }
     return output
   } finally {
     if (request) api.getPlaybackInfo = request
