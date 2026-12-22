@@ -1,7 +1,7 @@
 import { getRenderer } from '@solidtv/solid'
 
 // One texture per frame of a sprite sheet, for a node's `texture` prop. `sheet` is
-// { src, map: { frames: { [i]: { x, y, w, h } } } }, as runnerSheet() and moonPhases() bake them.
+// { src, map: { frames: { [i]: { x, y, w, h } } } }, as runnerSheet() bakes them.
 // The frames are made once per sheet and kept on it, since a sheet is itself cached.
 export const spriteFrames = (sheet) => {
   if (sheet.textures) return sheet.textures

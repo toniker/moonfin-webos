@@ -21,9 +21,8 @@ const NAV_BUTTON_KEYS = [
 	'showLibrariesIndividually', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
 ];
 
-// The settings that change how the loading animation, the scrub thumbnails and the
+// The settings that change how the scrub thumbnails and the
 // screensaver look, each drawn on the stage rather than in a preview of its own.
-export const LOADING_KEYS = ['loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed', 'showLoadingAnimationText'];
 const TRICKPLAY_KEYS = ['trickPlayMode', 'trickPlayPreviewScale', 'trickPlayVerticalPosition', 'trickPlayFollowScrub', 'trickPlayPauseWhileScrubbing'];
 // The subtitle appearance settings, drawn on the player's subtitle line. The HDR ones draw it in
 // the HDR style.
@@ -75,7 +74,6 @@ const HOME_LOOK_KEYS = [
 // The screens and sections whose every tile keeps the stage on one look, with the scene it's
 // drawn on. A tile there that doesn't change the look still keeps it up and says it isn't shown.
 const STAGES = {
-	loading: {scene: 'player', screens: ['appearance.loadingAnimation'], links: ['loadingAnimation']},
 	screensaver: {scene: 'home', screens: ['appearance.screensaver'], links: ['screensaver']},
 	trickplay: {scene: 'player', screens: ['playback.player.trickPlay'], links: []},
 	subtitles: {scene: 'player', screens: ['playback.subtitleCustomization'], links: ['subtitleCustomization']}
@@ -150,7 +148,7 @@ export const SCENE_BY_KEY = {
 		'introAction', 'outroAction', 'nextUpBehavior', 'nextUpCountdownStyle', 'nextUpTimeout', 'replaceSkipOutroWithNextUp', 'showNextAirDate',
 		'dateFormat'
 	], 'player'),
-	...sceneFor([...LOADING_KEYS, 'loadingAnimation', ...TRICKPLAY_KEYS], 'player'),
+	...sceneFor(TRICKPLAY_KEYS, 'player'),
 	...sceneFor([...SUBTITLE_LOOK_KEYS, 'subtitleCustomization'], 'player'),
 	...sceneFor([...SCREENSAVER_KEYS, 'screensaver'], 'home'),
 	keyboardStyle: 'search',

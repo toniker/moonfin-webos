@@ -1,5 +1,5 @@
 import $L, { currentLocale } from '../../services/i18n.js'
-import { For, Show, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
+import { Show, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
 import { getRenderer } from '@solidtv/solid'
 import { legacy } from '../../ui/tier.js'
 import LoadingAnimation from '../../ui/components/shell/LoadingAnimation.jsx'
@@ -33,7 +33,6 @@ import {
   subtitleDownloadLanguages,
   toSubtitleLanguage,
 } from '../../ui/components/modals/remoteSubtitleUtils.js'
-import { keyed } from '../../ui/components/library/pageKit.js'
 import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
@@ -318,18 +317,13 @@ export default function Player(props) {
   // A held scrub shows where it would land, a run of plain seeks where they're headed.
   const shownPosition = () => (s.scrubPos >= 0 ? s.scrubPos : s.seekTarget >= 0 ? s.seekTarget : s.position)
   const progress = () => (s.dur > 0 ? Math.max(0, Math.min(1, shownPosition() / s.dur)) : 0)
-  // The loader is dimmed while a stream comes up, and plain while it buffers or reconnects, except while a seek
-  // is picked over a trickplay preview and for 3 s after. One key for both, so going from loading straight to
-  // buffering keeps the same animation running instead of starting it over.
-  const loaders = createMemo(() => {
-    if (s.loading && !s.error) return [{ key: 'loader', label: $L('Loading Stream...'), dimmed: true }]
+  // Keep the spinner mounted across the transition from startup to buffering.
+  const loadingStream = () => s.loading && !s.error
+  const showLoader = createMemo(() => {
+    if (loadingStream() || s.reconnecting) return true
     const behindPreview = !!s.osdTp && isTrickplayOn(settings.all() || {}) && (s.seeking || s.seekGrace)
-    if (s.reconnecting || (s.buffering && !behindPreview && !s.error)) {
-      return [{ key: 'loader', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
-    }
-    return []
+    return s.buffering && !behindPreview && !s.error
   })
-  const loaderList = keyed(loaders, (l) => l.key)
   // The error screen for anything but a channel, which shows its failed card instead.
   const errorScreen = createMemo(() => {
     if (!s.error || s.isLive) return null
@@ -3499,12 +3493,9 @@ export default function Player(props) {
       </view>
 
       <view>
-        <For each={loaderList.keys()}>
-          {(k) => {
-            const ld = loaderList.item(k)
-            return <LoadingAnimation label={ld().label} dimmed={ld().dimmed} />
-          }}
-        </For>
+        <Show when={showLoader()}>
+          <LoadingAnimation dimmed={loadingStream()} />
+        </Show>
       </view>
       <view>
         <Show when={errorScreen()}>

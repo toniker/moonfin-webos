@@ -32,13 +32,6 @@ import {
 import { decodeRowTypes, encodeRowTypes, readRowTypes, withRowTypesPatch, withServerFields } from '../utils/homeRowTypes.js'
 import * as settings from './settings.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
-import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER } from '../ui/components/shell/loading/layout.js'
-
-// The loading animation's choices. Sizes, speeds and positions are the keys of its layout tables.
-const LOADING_IMAGES = ['none', 'moonfinLogo', 'spinner', 'runner', 'moonPhases', 'moonfinPhases', 'neonfinPhases']
-const LOADING_SIZES = Object.keys(SIZE_LAYOUT)
-const LOADING_SPEEDS = Object.keys(SPEED_MULTIPLIER)
-const LOADING_POSITIONS = Object.keys(POSITION_LAYOUT)
 
 const SERVER_TO_LOCAL = {
   mediaBarMode: 'featuredBarStyle',
@@ -228,10 +221,6 @@ const VALUE_CONVERSIONS = {
   mediaBarNewReleaseDays: oneOf(NEW_RELEASE_DAYS),
   mediaBarNewMovieDays: oneOf(NEW_MOVIE_DAYS),
   liveTvChannelSortBy: { fromServer: (v) => (['number', 'name', 'favoritesFirst'].includes(v) ? v : undefined) },
-  loadingAnimationImage: oneOf(LOADING_IMAGES),
-  loadingAnimationSize: oneOf(LOADING_SIZES),
-  loadingAnimationPosition: oneOf(LOADING_POSITIONS),
-  loadingAnimationSpeed: oneOf(LOADING_SPEEDS),
   seasonalTheme: { fromServer: normalizeSeasonalTheme },
   seasonalDensity: oneOf(SEASONAL_DENSITIES),
   libraryStyle: oneOf(['classic', 'modern', 'docked']),
@@ -379,8 +368,6 @@ export const SYNCABLE_KEYS = [
   'screensaverPosition', 'screensaverSize', 'screensaverContentType',
   'screensaverLibraryIds', 'screensaverCollectionIds', 'screensaverExcludedGenres',
   'sleepAfterIdle',
-  'loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed',
-  'showLoadingAnimationText',
   'navbarAlwaysExpanded', 'oledMode', 'themeMusicLoop',
   // Settings this app has no screen for ride along so another client's value survives.
   'showCastButton',

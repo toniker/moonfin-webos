@@ -2,7 +2,7 @@ import { createSignal, onCleanup, onMount } from 'solid-js'
 import { FRAMES, STRIDE_DURATION, runnerSheet } from './runner.js'
 import { drawn, spriteFrames } from '../sprite.js'
 
-// The running figure of the screensaver and loading animation: `size` px square, one stride every
+// The running figure of the screensaver: `size` px square, one stride every
 // 620ms divided by `speed`, facing left while `left` is true.
 export default function Runner(props) {
   const [f, setF] = createSignal(0)

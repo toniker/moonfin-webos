@@ -40,6 +40,10 @@ const bump = () => {
 export const loadSettings = async (stored) => {
   if (stored === undefined) stored = await getFromStorage('settings')
   settings = { ...defaultSettings, ...(stored || {}) }
+  // Discard loader preferences left by older builds.
+  for (const key of ['loadingAnimationImage', 'loadingAnimationSize', 'loadingAnimationPosition', 'loadingAnimationSpeed', 'showLoadingAnimationText']) {
+    delete settings[key]
+  }
   settings.homeRows = withoutRetiredRows(settings.homeRows)
   if (stored && stored.blurScale !== 25) {
     settings = migrateBlurs(settings)

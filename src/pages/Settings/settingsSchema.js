@@ -48,9 +48,6 @@ import {
 	getMediaPreviewModeOptions,
 	getModernCardTransitionSpeedOptions,
 	getImageTypeOptions,
-	getLoadingAnimationImageOptions,
-	getLoadingAnimationPositionOptions,
-	getLoadingAnimationSpeedOptions,
 	getMaxAudioChannelsOptions,
 	getMaxResolutionOptions,
 	getMediaSegmentActionOptions,
@@ -256,7 +253,6 @@ const whenMediaBarTrailers = (ctx) => ['banner', 'bookshelf'].indexOf(drawnBarSt
 const whenScreensaverLibrary = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverBackdrop === 'library';
 const whenScreensaverComponent = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverComponent !== 'none';
 const whenScreensaverStatic = (ctx) => whenScreensaverComponent(ctx) && ctx.settings.screensaverMovement === 'staticCorner';
-const whenLoadingAnimation = (ctx) => ctx.settings.loadingAnimationImage !== 'none';
 const whenTrickplay = (ctx) => isTrickplayOn(ctx.settings);
 // A Fire TV plays through a browser video element and an Xbox has a passthrough switch
 // of its own, so neither uses these rows
@@ -493,7 +489,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'showPosterLabels', label: () => $L('Poster Labels'), desc: () => $L('Show the labels on posters, such as 4K or HDR'), icon: 'label_outline', when: (ctx) => ctx.posterLabelsAvailable},
 					{kind: KIND.SECTION, id: 'extras', label: () => $L('Extras')},
 					{kind: KIND.NAV, id: 'seasonalEffects', label: () => $L('Seasonal Effects'), desc: () => $L('Visual effects and seasonal decorations'), icon: 'auto_awesome', action: (ctx) => ctx.actions.openScreen('appearance', 'seasonalEffects', 'setting-seasonalEffects')},
-					{kind: KIND.NAV, id: 'loadingAnimation', label: () => $L('Loading Animation'), desc: () => $L('Customize the loading animations used throughout Moonfin'), icon: 'motion_photos_on_outlined', action: (ctx) => ctx.actions.openScreen('appearance', 'loadingAnimation', 'setting-loadingAnimation')},
 					{kind: KIND.NAV, id: 'screensaver', label: () => $L('Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper', action: (ctx) => ctx.actions.openScreen('appearance', 'screensaver', 'setting-screensaver'), when: (ctx) => !ctx.isRoku}
 				]
 			},
@@ -889,22 +884,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'seasonalTheme', label: () => $L('Seasonal Surprise'), options: getSeasonalThemeOptions, fallback: () => $L('None'), icon: 'auto_awesome', padded: true},
 					{kind: KIND.OPTION, key: 'seasonalDensity', label: () => $L('Density'), options: getSeasonalDensityOptions, fallback: () => $L('Normal'), icon: 'grain', padded: true},
 					{kind: KIND.TOGGLE, key: 'seasonalFollower', label: () => $L('Focus Follower'), desc: () => $L("A holiday piece, like Halloween's planchette, follows what you select on Home"), icon: 'ads_click'}
-				]
-			},
-			{
-				id: 'loadingAnimation',
-				icon: 'motion_photos_on',
-				menu: false,
-				label: () => $L('Loading Animation'),
-				description: () => $L('Customize the loading animations used throughout Moonfin'),
-				keywords: () => ['spinner', 'runner', 'moon', 'logo', 'loading'],
-				rows: [
-					{kind: KIND.SECTION, id: 'loadingAnimationConfiguration', label: () => $L('Loading Animation Configuration')},
-					{kind: KIND.OPTION, key: 'loadingAnimationImage', label: () => $L('Image'), options: getLoadingAnimationImageOptions, fallback: () => $L('Moonfin Logo'), icon: 'movie_filter_outlined'},
-					{kind: KIND.OPTION, key: 'loadingAnimationSize', label: () => $L('Animation Size'), options: getScreensaverSizeOptions, fallback: () => $L('Medium'), icon: 'photo_size_select_actual_outlined', when: whenLoadingAnimation},
-					{kind: KIND.OPTION, key: 'loadingAnimationPosition', label: () => $L('Animation Position'), options: getLoadingAnimationPositionOptions, fallback: () => $L('Middle'), icon: 'grid_view_rounded', when: whenLoadingAnimation},
-					{kind: KIND.OPTION, key: 'loadingAnimationSpeed', label: () => $L('Animation Speed'), options: getLoadingAnimationSpeedOptions, fallback: () => $L('Fast'), icon: 'speed_rounded', when: whenLoadingAnimation},
-					{kind: KIND.TOGGLE, key: 'showLoadingAnimationText', label: () => $L('Show Text'), icon: 'text_fields', when: whenLoadingAnimation}
 				]
 			},
 			{

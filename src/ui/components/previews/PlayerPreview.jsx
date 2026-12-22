@@ -13,12 +13,10 @@ import { airsText } from '../../../utils/calendarEntries.js'
 import { episodeCode } from '../../../utils/episodeLabel.js'
 import { drawSubtitles, pictureData } from '../../../pages/Player/subtitleCanvas.js'
 import { osdButtons } from '../../../pages/Player/osdButtons.js'
-import { LOADING_KEYS } from '../../../pages/Settings/previewRows.js'
 import SkipPrompt from '../player/SkipPrompt.jsx'
 import NextUpCard from '../player/NextUpCard.jsx'
 import PlayerOsd from '../player/PlayerOsd.jsx'
 import { bottomLayout } from '../player/osdLayout.js'
-import LoadingAnimation from '../shell/LoadingAnimation.jsx'
 import { cssShadow } from '../account/gradient.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { CONTAIN, COVER } from './kit.js'
@@ -26,8 +24,7 @@ import { SAMPLE_CHAPTERS, SAMPLE_DURATION, SAMPLE_SEGMENTS, sampleLines, playerM
 
 // The player mid-episode at [moment], the picture fitted by Zoom Mode, the subtitle line in its SDR
 // or [hdr] look, the player's own controls (PlayerOsd) for the sample episode, the skip prompt or the
-// Next Up card, the paused description, the scrub thumbnails while seeking, and the loading
-// animation before the stream starts. The controls, subtitle, prompts and loading layer are laid out
+// Next Up card, the paused description and the scrub thumbnails while seeking. The preview is laid out
 // at the TV's size and drawn at half.
 const FAKE_DURATION_MS = 3600000
 // The episode the controls play: chapters, a season, a subtitle track, a second audio track, a cast and a next episode.
@@ -64,11 +61,10 @@ export default function PlayerPreview(props) {
   let osd
   const item = () => (props.items || [])[0] || null
   const next = () => (props.items || [])[1] || item()
-  const loading = () => props.moment === 'loading'
   const m = createMemo(() => playerMoment(props.moment || 'middle', props.s))
   const pic = () => pictureBox(m().fit)
   const picSrc = () => (item() && item().backdropUrl) || ''
-  const describe = () => m().describing && !loading()
+  const describe = () => m().describing
   // The time rows' three slots above and below the bar.
   const times = createMemo(() => {
     const s = props.s
@@ -80,7 +76,7 @@ export default function PlayerPreview(props) {
     }
   })
   const lay = createMemo(() => bottomLayout({ live: false, above: times().above.some((x) => x !== ''), below: times().below.some((x) => x !== ''), buttons: true }))
-  const controlsOn = () => !!m().controls && !loading()
+  const controlsOn = () => !!m().controls
   const marks = createMemo(() => {
     if (!props.s.showChapterMarkers) return []
     const total = SAMPLE_DURATION * 1000
@@ -103,12 +99,12 @@ export default function PlayerPreview(props) {
   // The skip prompt or the Next Up card, with the countdown style being tried.
   const skip = createMemo(() => {
     const k = m().skip
-    if (!k || loading()) return null
+    if (!k) return null
     return { k: 'skip' + k, prompt: { type: k, start: 0, ...SAMPLE_SEGMENTS[k], countdownStyle: props.s.nextUpCountdownStyle || 'both' } }
   })
   const card = createMemo(() => {
     const c = m().card
-    if (!c || loading()) return null
+    if (!c) return null
     const s = props.s
     const nx = next() || { title: '', backdropUrl: '' }
     const date = new Date()
@@ -138,7 +134,7 @@ export default function PlayerPreview(props) {
   // The line as a picture, uploaded as its pixels since this renderer's textures take no canvas.
   createEffect(() => {
     subTick()
-    if (!m().subtitles || loading()) return setSub(null)
+    if (!m().subtitles) return setSub(null)
     const [first, second] = sampleLines(props.s)
     const drawn = drawSubtitles(first.text, second && second.text, subStyle(), !!second, () => setSubTick(subTick() + 1), { primary: first.lang, secondary: second && second.lang })
     let held = pictureData(drawn)
@@ -190,8 +186,6 @@ export default function PlayerPreview(props) {
     })
     return { cover: null, tiles }
   })
-  // The loading animation at the TV's size, mounted again when a tried loading setting changes it.
-  const loadingKey = () => (loading() ? LOADING_KEYS.map((key) => String(props.s[key])).join('|') : '')
   // The play button holds the remote while the controls are up.
   createEffect(on(osdFocus, (f) => osd && f === 'button' && osd.focusRow('bottom')))
   onCleanup(() => {
@@ -202,7 +196,6 @@ export default function PlayerPreview(props) {
   return (
     <view width={960} height={540} color="#000000ff" clipping>
       <view
-        alpha={loading() ? 0 : 1}
         x={pic().x}
         y={pic().y}
         width={pic().w}
@@ -289,11 +282,6 @@ export default function PlayerPreview(props) {
             </view>
           )}
         </For>
-      </view>
-      <view scale={0.5} pivot={0} width={1920} height={1080}>
-        <Show when={loadingKey()} keyed>
-          {() => <LoadingAnimation label={$L('Loading Stream...')} dimmed prefs={props.s} />}
-        </Show>
       </view>
     </view>
   )

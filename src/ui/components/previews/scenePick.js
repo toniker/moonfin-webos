@@ -9,7 +9,7 @@ const PLAYER_MOMENTS = {
   nextUpTimeout: 'end', showNextAirDate: 'airDate', dateFormat: 'airDate', showDescriptionOnPause: 'paused',
 }
 // The subtitle look is judged with the controls away, the way most of a film is watched.
-const STAGE_MOMENTS = { loading: 'loading', trickplay: 'seek', subtitles: 'watching' }
+const STAGE_MOMENTS = { trickplay: 'seek', subtitles: 'watching' }
 const RAIL_OPEN_KEYS = ['navbarColor', 'navbarOpacity', 'showClock', 'clockDisplay', 'timeOffsetHours']
 
 // The overrides a picker's focused choice puts over the saved settings. [trying] is {key, value}.
