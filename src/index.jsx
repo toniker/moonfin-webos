@@ -25,21 +25,22 @@ const boot = async () => {
   paceArrowKeys()
   // Roboto's advances are measured before the first text lays out (ui/text.js), loading meanwhile.
   const measured = measureFonts(FONTS)
+  let stored
   try {
     await initStorage()
-    const stored = (await getFromStorage('settings')) || {}
+    const [snapshot] = await Promise.all([getFromStorage('settings'), loadSavedThemes()])
+    stored = snapshot
     // App builds with the stored settings, so a nav or theme that differs from the defaults isn't
     // built twice before the first frame.
     await Promise.all([
-      loadSettings(),
-      loadStrings(stored.uiLanguage || navigator.language || 'en-US').catch((e) => console.warn('[boot] strings', e)),
-      loadSavedThemes(),
-      auth.hydrateStartupThemes(stored),
+      loadSettings(stored),
+      loadStrings(stored?.uiLanguage || navigator.language || 'en-US').catch((e) => console.warn('[boot] strings', e)),
+      auth.hydrateStartupThemes(stored || {}),
     ])
   } catch (e) {
     console.warn('[boot] settings', e)
   }
-  auth.startRestore(readSignInAhead)
+  auth.startRestore(readSignInAhead, stored)
   registerKeys()
   // A reload keeps the hash (webOS restarts a page that ran out of memory), and a page opened
   // straight from it has no session yet, so the app always starts over.

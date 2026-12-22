@@ -77,6 +77,35 @@ This builds and installs or replaces **Moonfin SolidTV** (`org.moonfin.solidtv`)
 
 To inspect an already running build without installing anything, use `tools/tv-probe.sh root@TV_IP` and `node tools/browser-probe.js TV_IP org.moonfin.solidtv`. Both print JSON. The browser probe defaults to the release app when the ID is omitted.
 
+### C5 playback defaults
+
+Automatic streaming uses a 120 Mbps ceiling. A manual bitrate setting takes precedence. For automatic Direct Play, Moonfin prefers a playable track in the same language when the preferred mix is unsupported. An explicit track choice still takes precedence.
+
+For eligible Jellyfin audio conversions, Moonfin looks for an HDR HEVC variant in the HLS master playlist. It checks the source resolution, bitrate limit and server origin before selecting the variant. If the playlist cannot be read or no variant qualifies, webOS receives the master playlist.
+
+### Profile a signed-in C5
+
+See the [C5 handover](HANDOVER.md) for measured results and the next tests.
+
+Run `node tools/profile-tv.mjs TV_IP MODE` with Moonfin SolidTV in the foreground and Jellyfin signed in. The profiler uses the existing session and writes timing data to `out/profile/MODE.json`. Each run replaces that mode's previous report. It leaves the app package and settings intact.
+
+| Mode | Workload |
+| --- | --- |
+| `launch` | Close and reopen the test app three times over SSH, keeping its caches |
+| `reload` | Reload the page three times with the browser cache enabled |
+| `browse` | Send four sets of 12 down and 12 up presses on an open library grid |
+| `extended` | Run eight grid cycles with 12 down, four right, four left and 12 up presses, then wait 12 seconds for texture cleanup |
+| `dv`, `hdr` | Play the highest-bitrate eligible 4K Dolby Vision or HDR10 movie |
+| `ac3` | Request AC-3 for the Dolby Vision selection without specifying the source |
+| `detail`, `detail-ac3` | Pass the source ID as the Details screen does, using automatic audio or an explicit AC-3 track |
+| `light` | Play the eligible Dolby Vision movie nearest 18 Mbps |
+
+Playback uses up to 100 Jellyfin results, skips titles with resume progress and seeks forward 45 seconds. It may affect watch history. Compare source bitrate and audio tracks across runs to confirm the same selection. The video element is muted during the run, so these tests cannot confirm audible output. The display probe reads LG's active video output and picture mode every five seconds via SSH. For audio-only conversion, check that `session.videoDirect` is true, `session.audioDirect` is false and the panel reports HDR. The session method alone can misidentify video transcoding as Direct Stream.
+
+Launch timing starts at browser navigation and ends on the first poll with an authenticated, focused page and canvas. The poll interval is 125 ms. Browsing measures CPU time in the renderer and browser animation frame intervals. Cleanup rows report elapsed milliseconds, CPU milliseconds and bytes freed. Only key presses followed by a draw within 220 ms count toward key-to-draw latency.
+
+Playback event rows contain event name, elapsed milliseconds, media seconds, ready state and error code. Sample rows contain elapsed milliseconds, media seconds, buffered seconds, total frames, dropped frames and ready state. Zero total frames means the native decoder supplied no usable frame counter. For startup, use the final `playing` event before the seek when the player retries. For seek recovery, use the next `playing` event after `seekAt`.
+
 ### Connecting to Silo
 
 Moonfin talks to [Silo](https://github.com/Silo-Server/silo-server) through its native API (`/api/v2`), not its Jellyfin-compatible service. Add the server by its native address, which is usually port 8090 with Silo's Docker setup (8080 otherwise), not the Jellyfin-compatible one on port 8096. Silo servers on your local network also show up during sign-in.

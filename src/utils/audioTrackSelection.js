@@ -134,3 +134,12 @@ export const kidsAudioChoices = (audioStreams) => {
 	});
 	return choices.length < 2 ? [] : choices;
 };
+
+// webOS omits unsupported tracks from audioTracks. Keep the negotiated mix when
+// the file default would otherwise force a restart with transcoded audio.
+export const directPlayAudio = (pick, streams, negotiatedIndex) => {
+	if (pick?.playable !== false || isCommentaryAudioStream(pick) || isAudioDescriptionAudioStream(pick)) return pick;
+	const compatible = streams.filter((s) => s.playable && s.language === pick.language &&
+		!isCommentaryAudioStream(s) && !isAudioDescriptionAudioStream(s));
+	return compatible.find((s) => s.index === negotiatedIndex) || rankAudioCandidates(compatible, {}) || pick;
+};

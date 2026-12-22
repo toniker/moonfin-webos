@@ -142,12 +142,14 @@ export const hydrateStartupThemes = async (settings) => {
 
 // Restores the saved session, the active account or a pinned one, unless auto login is off.
 // `readSignInAhead` sends what signing in will read along with the user's own read.
-export const restore = async (readSignInAhead) => {
+export const restore = async (readSignInAhead, startupSettings) => {
   await initStorage()
-  await jellyfinApi.initDeviceId()
-  const servers = await loadServers()
-  const settings = (await getFromStorage('settings')) || {}
-  let target = restoreTarget(settings, servers)
+  const [servers, settings] = await Promise.all([
+    loadServers(),
+    startupSettings === undefined ? getFromStorage('settings') : startupSettings,
+    jellyfinApi.initDeviceId(),
+  ])
+  let target = restoreTarget(settings || {}, servers)
   if (!target) return false
   if (target !== servers.active) await multiServerManager.setActiveServer(target.serverId, target.userId)
   target = { ...target, url: await addressFor(target) }
@@ -178,8 +180,8 @@ export const restore = async (readSignInAhead) => {
 // Boot starts the restore before it builds the app, so the server answers while the screen is being
 // made.
 let restoring = null
-export const startRestore = (readSignInAhead) => {
-  restoring = restore(readSignInAhead)
+export const startRestore = (readSignInAhead, startupSettings) => {
+  restoring = restore(readSignInAhead, startupSettings)
   // The startup page handles a failure, which can come before that page is listening.
   restoring.catch(() => {})
 }

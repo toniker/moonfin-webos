@@ -1,3 +1,5 @@
+import {hdrPlaylist} from '../utils/hdrPlaylist.js';
+import {AUTO_MAX_BITRATE} from '../utils/bitrateLimit.js';
 import * as jellyfinApi from './jellyfinApi';
 import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
 import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
@@ -30,7 +32,7 @@ const reportsLiveStream = (creds) => ['jellyfin', 'emby'].includes(creds?.server
 // Plex and Silo hand subtitles out as files at their own addresses, which are parsed here.
 const servesSidecars = (creds) => isPlexCreds(creds) || isSiloCreds(creds);
 
-const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m3u8') || url.includes('TranscodingProtocol=hls') ||
+const isHlsTranscode = (url, mediaSource, serverType) => /\/(master|main)\.m3u8(?:[?]|$)/i.test(url) || url.includes('TranscodingProtocol=hls') ||
 	(serverType === 'plex' && mediaSource.TranscodingSubProtocol === 'hls');
 
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
@@ -402,12 +404,13 @@ const buildPlaybackUrl = (itemId, mediaSource, playSessionId, playMethod, creden
 	throw new Error('No playback URL available');
 };
 
-const extractAudioStreams = (mediaSource) => {
+const extractAudioStreams = (mediaSource, playableAudio) => {
 	if (!mediaSource.MediaStreams) return [];
 	return mediaSource.MediaStreams
 		.filter(s => s.Type === 'Audio')
 		.map(s => ({
 			index: s.Index,
+			playable: playableAudio?.(s),
 			codec: s.Codec,
 			language: s.Language || 'Unknown',
 			displayTitle: s.DisplayTitle || s.Title || s.Language,
@@ -510,20 +513,10 @@ const mapChapters = (chapters) => chapters.map((c, i) => ({
 
 const extractChapters = (mediaSource) => (mediaSource.Chapters ? mapChapters(mediaSource.Chapters) : []);
 
-// Derives the max streaming bitrate from device capabilities, unless the platform names its own.
-// LG's AV format docs give 100 Mbps for 8K, 50 Mbps for UHD on webOS 3 and 60 Mbps for UHD on webOS 4 and later.
-const getAutoMaxBitrate = (capabilities) => {
-	if (capabilities.autoMaxBitrate) return capabilities.autoMaxBitrate;
-	if (capabilities.uhd8K) return 100_000_000;
-	if (capabilities.webosVersion === 3 && capabilities.uhd) return 50_000_000;
-	if (capabilities.uhd) return 60_000_000;
-	return 40_000_000;
-};
-
 // Where the platform asks for it, the automatic bitrate also stays under what the
 // link to the server was measured to carry.
 const autoMaxBitrate = async (capabilities, creds, canMeasure, api) => {
-	const ceiling = getAutoMaxBitrate(capabilities);
+	const ceiling = capabilities.autoMaxBitrate || AUTO_MAX_BITRATE;
 	if (!capabilities.fitsBitrateToLink) return ceiling;
 	const server = creds ? {
 		serverUrl: creds.serverUrl,
@@ -896,14 +889,17 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const hasAudioStream = (mediaSource.MediaStreams || []).some((s) => s.Type === 'Audio');
 	const streamInferredAudio = hasAudioStream && !hasVideoStream;
 	const isAudio = itemAudio || streamInferredAudio;
-	const url = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, isAudio, options);
+	const master = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, isAudio, options);
+	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
+	const url = audioOnlyRemux && serverType === 'jellyfin' && enableDirectStream && !isLiveTV && capabilities.hdr10 && capabilities.hevc
+		? await hdrPlaylist(master, videoStream, maxBitrate)
+		: master;
 
-	const audioStreams = extractAudioStreams(mediaSource);
+	const audioStreams = extractAudioStreams(mediaSource, playableAudio);
 	const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, url, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
 	const chapters = extractChapters(mediaSource);
 
 	// The TranscodeKillr plugin kills an audio-only remux after 10 seconds unless it's tagged as DirectStream.
-	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
 	replaceSession({

@@ -50,6 +50,11 @@ const movie = {
   MediaStreams: [{Type:'Video', Codec:'hevc', BitRate: 55_000_000}, {Type:'Audio', Codec:'aac'}],
 }
 assert.equal(getPlayMethod(movie, c5), 'DirectPlay')
+for (const Codec of ['hevc', 'h264']) {
+  const atRate = (BitRate) => getPlayMethod({ ...movie, MediaStreams: [{ Type: 'Video', Codec, BitRate }, movie.MediaStreams[1]] }, c5)
+  assert.equal(atRate(120_000_000), 'DirectPlay')
+  assert.equal(atRate(120_000_001), 'Transcode')
+}
 assert.equal(getPlayMethod(movie, c5, {maxBitrate: 40_000_000}), 'Transcode')
 assert.equal(getPlayMethod({...movie, MediaStreams:[movie.MediaStreams[0],{Type:'Audio',Codec:'truehd'}]}, c5), 'Transcode')
 assert.ok(!(await mkvAudio()).includes('truehd'))

@@ -1,3 +1,4 @@
+import {AUTO_MAX_BITRATE} from '../../utils/bitrateLimit.js';
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
 
 let lunaClient = null;
@@ -195,22 +196,8 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 		}
 	}
 
-	// LG's limits by codec and panel resolution
-	let bitrateOk = true;
-	if (videoStream?.BitRate) {
-		let maxBitrate;
-		const isH264 = ['h264', 'avc'].includes(videoCodec);
-		if (options.maxBitrate > 0) {
-			maxBitrate = options.maxBitrate;
-		} else if (capabilities.uhd8K) {
-			maxBitrate = 100_000_000;
-		} else if (capabilities.uhd) {
-			maxBitrate = isH264 ? 50_000_000 : 60_000_000;
-		} else {
-			maxBitrate = 40_000_000;
-		}
-		bitrateOk = videoStream.BitRate <= maxBitrate;
-	}
+	const maxBitrate = options.maxBitrate > 0 ? options.maxBitrate : AUTO_MAX_BITRATE;
+	const bitrateOk = !videoStream?.BitRate || videoStream.BitRate <= maxBitrate;
 
 	if (mediaSource.SupportsDirectPlay && videoOk && audioOk && containerOk && hdrOk && bitrateOk) {
 		return 'DirectPlay';

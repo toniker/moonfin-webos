@@ -1,0 +1,1 @@
+export const AUTO_MAX_BITRATE = 120_000_000;

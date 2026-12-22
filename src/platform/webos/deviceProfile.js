@@ -1,3 +1,4 @@
+import {AUTO_MAX_BITRATE} from '../../utils/bitrateLimit.js';
 import {resolvePanelType} from './panelType';
 import {detectWebOSVersion, platformSdkVersion} from './webosVersion';
 
@@ -590,7 +591,7 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	const videoRangeTypes = buildVideoRangeTypes(caps);
 	const directPlayProfiles = buildDirectPlayProfiles(caps);
 
-	const maxStreamingBitrate = 120_000_000;
+	const maxStreamingBitrate = AUTO_MAX_BITRATE;
 	const maxAudioChannels = caps.dolbyAtmos || caps.dtshd || caps.truehd ? '8' : '6';
 
 	// fMP4 keeps the Dolby Vision RPU metadata that TS strips

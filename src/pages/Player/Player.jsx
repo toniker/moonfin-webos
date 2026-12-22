@@ -65,7 +65,7 @@ import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
 import { formatClockTime } from '../../utils/clock.js'
 import { episodeLine, programAiringAt } from '../../utils/liveTvGuide.js'
-import { kidsAudioChoices, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
+import { directPlayAudio, kidsAudioChoices, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
 import { isKidsMode } from '../../utils/kidsMode.js'
 import { languageOwnName } from '../Settings/settingsOptions.js'
 import { shouldAskStillWatching } from '../../utils/stillWatching.js'
@@ -607,6 +607,9 @@ export default function Player(props) {
         selectPreferredAudioStream(audioStreams, { ...st, originalLanguage: item?.OriginalLanguage }) ||
         audioStreams.find((a) => a.index === info.defaultAudioStreamIndex) ||
         fileDefault
+      if (picks.audioStreamIndex == null && !s.isLive && info.playMethod === PM.DirectPlay && !transcodesAudioCodec(st, autoAudio?.codec)) {
+        autoAudio = directPlayAudio(autoAudio, audioStreams, info.selectedAudioStreamIndex)
+      }
       const startingAudio = picks.audioStreamIndex != null ? audioStreams.find((a) => a.index === picks.audioStreamIndex) : autoAudio
       // A remux or transcode carries only the track the server built it around, and a codec the server converts
       // can't be switched to in the player either, so those are asked of the server. Direct play switches in the

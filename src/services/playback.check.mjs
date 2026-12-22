@@ -18,6 +18,7 @@ const STUBS = {
     export const api = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
+        state.limit = body.MaxStreamingBitrate
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
           { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
@@ -153,6 +154,9 @@ const movie = (o) => playback.getPlaybackInfo('movie', { deviceProfile: profile,
 const offered = () => state.profile.TranscodingProfiles.map((p) => p.VideoCodec)
 state.streams = [{ Type: 'Video', Codec: 'av1' }]
 await movie()
+assert.equal(state.limit, 120_000_000)
+await movie({ maxBitrate: 40_000_000 })
+assert.equal(state.limit, 40_000_000)
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264'])

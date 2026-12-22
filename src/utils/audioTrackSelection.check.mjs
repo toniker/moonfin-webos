@@ -10,7 +10,19 @@ register(
 }`)
 )
 
-const { selectPreferredAudioStream } = await import('./audioTrackSelection.js')
+const { directPlayAudio, selectPreferredAudioStream } = await import('./audioTrackSelection.js')
+
+const main = { index: 4, language: 'eng', codec: 'truehd', playable: false }
+const alt = { index: 5, language: 'eng', codec: 'ac3', playable: true }
+const surround = { ...alt, index: 6, channels: 8 }
+assert.equal(directPlayAudio(main, [main, alt, surround], 5), alt)
+assert.equal(directPlayAudio(main, [main, alt, surround], 4), surround)
+assert.equal(directPlayAudio(surround, [main, alt, surround], 5), surround)
+for (const override of [{ language: 'fre' }, { title: 'Commentary' }, { isAudioDescription: true }, { playable: false }]) {
+  assert.equal(directPlayAudio(main, [main, { ...alt, ...override }], 5), main)
+}
+const described = { ...main, isAudioDescription: true }
+assert.equal(directPlayAudio(described, [described, alt], 5), described)
 
 const frenchFilmStreams = [
   { index: 2, language: 'pol', title: 'Polish AC3 5.1', channels: 6, isDefault: true, isOriginal: false },

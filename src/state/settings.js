@@ -37,8 +37,8 @@ const bump = () => {
   s.settingsVersion = s.settingsVersion + 1
 }
 
-export const loadSettings = async () => {
-  const stored = await getFromStorage('settings')
+export const loadSettings = async (stored) => {
+  if (stored === undefined) stored = await getFromStorage('settings')
   settings = { ...defaultSettings, ...(stored || {}) }
   settings.homeRows = withoutRetiredRows(settings.homeRows)
   if (stored && stored.blurScale !== 25) {
