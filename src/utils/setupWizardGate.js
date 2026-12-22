@@ -11,20 +11,13 @@ const SETUP_WIZARD_VERSION = 1;
 
 const STORE_KEY = 'setupWizard';
 
-// Which questions the wizard can ask, in the order shown. The navbar leads
-// because it's the frame everything after it sits in. The tour isn't listed,
-// since it asks nothing that could already have been answered.
 const SETUP_QUESTION_STEPS = [
-	{step: 'navbar', settingKey: 'navbarPosition'},
 	{step: 'mediaBar', settingKey: 'featuredBarStyle'},
 	{step: 'homeRows', settingKey: 'homeRowsStyle'},
 	{step: 'detailStyle', settingKey: 'detailScreenStyle'}
 ];
 
-export const NAVBAR_STYLE_KEYS = {top: 'topNavbarStyle', left: 'sidebarStyle'};
-
-export const SETUP_QUESTION_KEYS = SETUP_QUESTION_STEPS.map((entry) => entry.settingKey)
-	.concat(Object.values(NAVBAR_STYLE_KEYS));
+export const SETUP_QUESTION_KEYS = SETUP_QUESTION_STEPS.map((entry) => entry.settingKey);
 
 // The settings store rewrites its whole blob on every save, so key presence
 // alone can't say whether a person ever chose a value. The settings code
@@ -69,22 +62,11 @@ export const remainingSteps = () => {
 	const steps = SETUP_QUESTION_STEPS
 		.filter((entry) => rerunning || !answeredKeys[entry.settingKey])
 		.map((entry) => entry.step);
-	// Tied to the navbar question: a user whose other answers came over from
-	// another device would otherwise get a wizard asking only this.
-	if (steps[0] === 'navbar') steps.splice(1, 0, 'navbarStyle');
 	// The tour only pays for itself alongside something else. On its own it's
 	// a splash screen between the user and the app they came to open.
 	if (steps.length === 0) return [];
 	return steps.concat(['tour']);
 };
-
-// The navbar positions whose bar style is already set. A rerun asks it again whatever is stored.
-export const answeredNavbarStyles = () => (rerunning ? [] : Object.keys(NAVBAR_STYLE_KEYS)
-	.filter((position) => answeredKeys[NAVBAR_STYLE_KEYS[position]]));
-
-export const visibleSteps = (steps, position, answeredStyles) => steps.filter((step) => (
-	step !== 'navbarStyle' || answeredStyles.indexOf(position) < 0
-));
 
 export const shouldRun = async (serverId, serverUrl, userId) => {
 	if (rerunning) return true;

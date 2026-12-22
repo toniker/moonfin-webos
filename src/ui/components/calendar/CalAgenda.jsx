@@ -6,7 +6,7 @@ import CalMessage from './CalMessage.jsx'
 import { keyed } from '../library/pageKit.js'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { navOnLeft, theme } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { reactive } from '../../../state/reactive.js'
 import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
@@ -433,14 +433,13 @@ export default function CalAgenda(props) {
       color={st.pg}
       onFocusChanged={setHas}
       onLeft={key(() => {
-        const sidebar = navOnLeft(my.s)
         if (st.zone === 'tabs') {
           if (st.tabAt > 0) st.tabAt = st.tabAt - 1
-          else if (sidebar) focusNav()
+          else focusNav()
         } else if (st.zone === 'preview') {
           if (st.btnAt > 0) st.btnAt = st.btnAt - 1
           else st.zone = 'list'
-        } else if (sidebar) focusNav()
+        } else focusNav()
       })}
       onRight={key(() => {
         if (st.zone === 'tabs') {
@@ -459,7 +458,6 @@ export default function CalAgenda(props) {
           else focusTab(nearestTab())
         } else if (st.zone === 'retry') focusTab(nearestTab())
         else if (st.zone === 'preview') fromPreview('up')
-        else if (st.zone === 'tabs' && !navOnLeft(my.s)) focusNav()
       })}
       onDown={key(() => {
         if (st.zone === 'list') {

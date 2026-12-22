@@ -16,11 +16,6 @@ export const MEDIA_BAR_KEYS = [
 // The home rows' own ratings, which the modern rows draw under the focused card.
 const FOCUSED_CARD_KEYS = ratingRows('homeRows');
 
-const NAV_BUTTON_KEYS = [
-	'showGenresButton', 'showFavoritesButton', 'showLibrariesInToolbar',
-	'showLibrariesIndividually', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
-];
-
 const TRICKPLAY_KEYS = ['trickPlayMode', 'trickPlayPreviewScale', 'trickPlayVerticalPosition', 'trickPlayFollowScrub', 'trickPlayPauseWhileScrubbing'];
 // The subtitle appearance settings, drawn on the player's subtitle line. The HDR ones draw it in
 // the HDR style.
@@ -84,13 +79,6 @@ export const SCENE_BY_KEY = {
 	showClock: 'home',
 	clockDisplay: 'home',
 	timeOffsetHours: 'home',
-	navbarPosition: 'home',
-	topNavbarStyle: 'home',
-	sidebarStyle: 'home',
-	navbarAlwaysExpanded: 'home',
-	...sceneFor(NAV_BUTTON_KEYS, 'home'),
-	navbarColor: 'home',
-	navbarOpacity: 'home',
 	focusBorderColor: 'home',
 	oledMode: 'home',
 	uiScale: 'home',

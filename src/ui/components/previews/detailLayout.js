@@ -816,7 +816,7 @@ const treeScene = (o, ctx) => {
   }
   const pruned = prune(root, present)
   const back = blocks(pruned).find((b) => b.block === 'backdrop')
-  const left = s.navbarPosition === 'left' ? (s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? 120 : 200) : 80
+  const left = 200
   const icons = circleIcons(detailActions('v6', s))
   const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
   // Each block at the TV's size in the width it gets

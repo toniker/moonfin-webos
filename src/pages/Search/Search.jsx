@@ -8,7 +8,7 @@ import SearchRow from './SearchRow.jsx'
 import SearchGrid from './SearchGrid.jsx'
 import { Kept, keyed, pageTimers } from '../../ui/components/library/pageKit.js'
 import { uiFont, fontFor, textWidth, cssShift } from '../../ui/text.js'
-import { glowShadow, navOnLeft, rgba, theme } from '../../ui/theme.js'
+import { glowShadow, rgba, theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
@@ -211,7 +211,7 @@ export default function Search(props) {
   let heldCard = null
 
   const t = () => theme()
-  const left = () => (navOnLeft() ? 78 : 0)
+  const left = () => 78
   // Music playing behind the screens hangs its pill under the top nav, so the page starts lower.
   const musicTop = () => 0
   const cardCtx = createMemo(() => ({ unified: unified(), settings: settings.all() }))
@@ -732,7 +732,7 @@ export default function Search(props) {
     () => (heldCard && heldCard.kind === 'jellyfin' ? heldCard.raw : null),
     () => heldCard && openCard(heldCard),
   )
-  const navLeft = () => navOnLeft() && focusNav()
+  const navLeft = () => focusNav()
   const firstLine = () => recentChips().filter((c) => c.y === CHIPS_Y)
 
   onMount(async () => {
@@ -778,7 +778,6 @@ export default function Search(props) {
       setRecentCur(above.length ? above[above.length - 1].i : -1)
       return true
     }
-    if (!navOnLeft()) focusNav()
     return true
   }
   const onDown = () => {

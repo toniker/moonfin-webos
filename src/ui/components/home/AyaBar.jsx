@@ -1,7 +1,7 @@
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import { cssShift, fontFor } from '../../text.js'
-import { theme, navOnLeft } from '../../theme.js'
+import { theme } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
@@ -151,7 +151,7 @@ export default function AyaBar(props) {
   const { tree, has, own, height, slideArt, otherMarks } = createLookTree(props, 'aya')
   const treeDots = () => otherMarks('bars') === 'dots'
   // A frame 65 percent of the screen tall, or the room the peek row or the tree's height leaves.
-  const frame = createMemo(() => ayaFrame(navOnLeft(settings.all()), props.rowPeek || 0, height()))
+  const frame = createMemo(() => ayaFrame(true, props.rowPeek || 0, height()))
   // A trailer only plays while the frame has focus, so it fills the frame as focus scales it.
   const trailerFrame = () => {
     const f = frame()

@@ -18,7 +18,7 @@ let last = null
 
 export const previewPalette = (s) => {
   const id = activeThemeId(s)
-  const key = [id, s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity, s.navbarColor, s.navbarOpacity].join('|')
+  const key = [id, s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity].join('|')
   // A server theme edited under the same id is a new spec.
   const spec = resolveThemeById(id)
   if (key === lastKey && spec === lastSpec && last) return last
@@ -27,9 +27,7 @@ export const previewPalette = (s) => {
   const b = theme.borders
   const overlayHex = resolveOverlayColor(s.mediaBarOverlayColor) || '#6B7280'
   const overlayOpacity = Math.min(100, Math.max(0, Number(s.mediaBarOverlayOpacity != null ? s.mediaBarOverlayOpacity : 50))) / 100
-  const navbarHex = resolveOverlayColor(s.navbarColor) || '#6B7280'
-  const navbarOpacity = Math.min(100, Math.max(0, Number(s.navbarOpacity != null ? s.navbarOpacity : 50))) / 100
-  const navbarOverlay = withAlpha(navbarHex, navbarOpacity)
+  const navbarOverlay = '#00000080'
   const cycle = theme.navColorCycle || []
   const radius = corners(b.cardRadius)
   last = {
@@ -54,7 +52,7 @@ export const previewPalette = (s) => {
     makdA: (a) => withAlpha(makdTint(overlayHex), a * overlayOpacity),
     // The rail backs onto the navbar color, and the top bar fills by the theme's navSurface (ui/theme.js).
     // The top pill fills and borders as the real one does, frosted under glass.
-    navbarRail: navSurfacePanel(theme.navSurface, navbarOverlay),
+    navbarRail: navbarOverlay,
     navbarSurface: navSurfaceFill(theme.navSurface, navbarOverlay),
     navPill: navPillLook(theme, navbarOverlay),
     navBorder: b.navBorder ? { w: b.navBorder.width, color: lc(b.navBorder.color) } : null,

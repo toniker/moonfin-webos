@@ -1,6 +1,5 @@
 import { resolveThemeById, isBuiltInThemeId, getPreviewTheme, setPreviewTheme } from '../theme/themeRegistry.js'
 import { isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
-import { resolveOverlayColor } from '../theme/overlayColors.js'
 import { applyOledMode } from '../utils/oledMode.js'
 import * as settings from '../state/settings.js'
 import { getStore } from '../state/store.js'
@@ -86,9 +85,7 @@ const build = (s) => {
   const ob = (a) => lc(c.onBackground, a)
   // Label ink on a status fill: the theme's onSurface, or black/white when that would be too faint (like buttonInk).
   const inkFor = (fill) => (contrastRatio(fill, c.onSurface) >= MIN_BUTTON_CONTRAST ? lc(c.onSurface) : inkOn(fill, 0.92))
-  const overlay = resolveOverlayColor(s.navbarColor)
-  const navOpacity = (s.navbarOpacity == null ? 50 : s.navbarOpacity) / 100
-  const navSolid = lc('#FF' + overlay.slice(1), navOpacity)
+  const navSolid = '#00000080'
   // A previewed theme shows its own focus color, as picking it would: a built-in pick writes its
   // named color, which is the one its focus border has.
   const ownFocus = !!getPreviewTheme()
@@ -217,12 +214,7 @@ const build = (s) => {
     cardBorder: { w: b.cardBorder.width, color: lc(b.cardBorder.color) },
     navBorder: b.navBorder ? { w: b.navBorder.width, color: lc(b.navBorder.color) } : null,
 
-    // The nav. A bar's fill (the top pill, Atlas and the mini player) follows the theme's navSurface
-    // from the Navbar Color at the Navbar Opacity. The classic sidebar's drawer backs onto that color
-    // and the other drawers onto their own (navPanel). A glass theme or surface frosts the top pill
-    // and the mini player (navPill). Then the resting item color (onSurface at 60 percent, or the
-    // theme's per-slot cycle), and the focused fill and ink.
-    navOverlay: navSurfacePanel(theme.navSurface, navSolid),
+    navOverlay: navSolid,
     navFill: navSurfaceFill(theme.navSurface, navSolid),
     navGlass: theme.isGlass || theme.navSurface === 'glass',
     navPill: navPillLook(theme, navSolid),
@@ -282,17 +274,6 @@ export const previewTheme = (spec) => {
 export const SIDEBAR_W = 78
 export const SIDEBAR_OPEN_W = 280
 
-// Where the nav sits, for pages that offset their content for it:
-// - navOnLeft(): the nav is a sidebar, so Left at a page's left edge hands focus to it, and Up at
-//   the top edge doesn't. With a top bar it's the other way around.
-// - sideNavRoom(): 'rail' for the classic sidebar (a 78px rail down the whole left edge),
-//   'control' for Reel and Mosaic (a small control at the top left until they open), null for a
-//   top bar. Each page picks its own padding for these.
-export const navOnLeft = (s = settings.all()) => s.navbarPosition === 'left'
-export const sideNavRoom = (s = settings.all()) => {
-  if (s.navbarPosition !== 'left') return null
-  return s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? 'control' : 'rail'
-}
 
 // The default theme's fixed colors, for callers that don't follow the active theme.
 export const colors = {

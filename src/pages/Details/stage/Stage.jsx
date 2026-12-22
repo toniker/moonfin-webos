@@ -12,7 +12,7 @@ import ClassicRow from '../classic/Row.jsx'
 import { reviewsRow } from '../classic/sections.js'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
 import { usePage } from '../../../app/PageStack.jsx'
@@ -25,7 +25,6 @@ import {
   EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVIEWS_ID, SCROLL, SEERR_ID, SLOTS, SHOW_TYPES,
   SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, railPool, seerrParts, spaced, stageLeft,
 } from './page.jsx'
-import { pageToolbar } from '../toolbar.js'
 import { ROW_GAP } from '../rowSpacing.js'
 
 // The Stage details style: the poster stands on the left with Play and the other buttons under it,
@@ -41,7 +40,6 @@ const isSeerrRow = (cfg) => Boolean(cfg.panel) || /^stage-seerr/.test(cfg.id)
 
 export default function Stage(props) {
   const page = usePage()
-  const toolbar = pageToolbar(page)
   const p = props.page
   const { backdrop, scrim, paintBackdrop } = createBackdrop()
   const [scroll, setScrollTo] = createSignal(0)
@@ -80,7 +78,7 @@ export default function Stage(props) {
   const skeletonBoxes = () => {
     // Details asks for these as a load starts, and the skeleton shows in place of the page.
     setPainted(false)
-    const L = stageLeft(sideNavRoom())
+    const L = stageLeft('rail')
     const tok = props.tokens
     const box = tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29'
     const out = []
@@ -134,7 +132,7 @@ export default function Stage(props) {
       const v = m.v
       const it = v.item
       const s = v.settings
-      const L = stageLeft(sideNavRoom(s))
+      const L = stageLeft('rail')
       const bx = L + POSTER_W + BESIDE_GAP
       const bw = 1920 - PAD_END - bx
       const out = emptyList()
@@ -305,12 +303,12 @@ export default function Stage(props) {
     })
 
   const { focusZone, setScroll, anchorStop, focusStop, refocusGone, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
-    m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
+    m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
     seerrPart: [seerrPart, setSeerrPart],
   })
   const go = (target, direction) => {
     let next = target
-    const navbarTop = !navOnLeft()
+    const navbarTop = false
     while (next) {
       if (next === NAVBAR) {
         setScroll(0)
@@ -327,18 +325,16 @@ export default function Stage(props) {
       next = stageNeighbour(m.stops, next, direction, navbarTop)
     }
   }
-  const move = (from, direction) => go(stageNeighbour(m.stops, from === 'actions' ? ACTIONS : from, direction, !navOnLeft()), direction)
+  const move = (from, direction) => go(stageNeighbour(m.stops, from === 'actions' ? ACTIONS : from, direction, false), direction)
   const toActions = () => go(ACTIONS, 'left')
   const isBeside = (id) => m.stops.beside.indexOf(id) >= 0
 
   const onActionsEdge = (dir) => {
-    if (dir === 'up') {
-      if (!navOnLeft()) go(NAVBAR, 'up')
-    } else if (dir === 'down') move(ACTIONS, 'down')
+    if (dir === 'down') move(ACTIONS, 'down')
     else if (dir === 'right') {
       if (m.stops.beside.length) move(ACTIONS, 'right')
       else if (refs.actions && refs.actions.cur() === 0 && m.buttons.length > 1) refs.actions.go(1)
-    } else if (dir === 'left' && navOnLeft()) focusNav()
+    } else if (dir === 'left') focusNav()
   }
   const onChipsEdge = (dir) => {
     if (dir === 'left') return toActions()
@@ -386,7 +382,6 @@ export default function Stage(props) {
       width={1920}
       height={1080}
       alpha={painted() ? 1 : 0}
-      onFocusChanged={(has) => has && toolbar.follow(scroll())}
       onUp={() => {
         if (!lost() && !seerrStep('chip')) move(zone(), 'up')
         return true
@@ -398,7 +393,7 @@ export default function Stage(props) {
       onLeft={() => {
         if (lost()) return true
         if (zone() === OVERVIEW_ID) toActions()
-        else if (zone() === SEERR_ID && navOnLeft()) focusNav()
+        else if (zone() === SEERR_ID) focusNav()
         return true
       }}
       onRight={() => {
@@ -488,7 +483,7 @@ export default function Stage(props) {
           y={reviewsAt().y}
           row={reviewsAt().row}
           tokens={tokens()}
-          onEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
+          onEdge={(dir) => dir === 'left' && focusNav()}
           onSelect={(_, c) => p.onCellSelect({ kind: 'review', review: c.review })}
         />
         <view x={seerrPos().x} y={seerrPos().y} alpha={seerrPos().show ? 1 : 0} width={1920} height={PAGE_H}>
@@ -519,7 +514,6 @@ export default function Stage(props) {
     paint,
     skeletonBoxes,
     setFocus: () => {
-      toolbar.follow(scroll())
       if (zone() === SEERR_ID) {
         if (root) root.setFocus()
       } else focusZone(zone())

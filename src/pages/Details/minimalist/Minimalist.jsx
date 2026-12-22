@@ -3,7 +3,7 @@ import { createSignal } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
+import { rgba, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { actionRow } from '../modern/actions.js'
 import { ratingRowStyle, ratingsRow } from '../modern/hero.js'
@@ -55,7 +55,7 @@ export default function Minimalist(props) {
 
   // The loading skeleton: the logo, the buttons and a rail of stills, all on the bottom edge.
   const skeletonBoxes = () => {
-    const x = minimalistLeft(sideNavRoom())
+    const x = minimalistLeft('rail')
     const tok = page.tokens()
     const box = tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29'
     const out = []
@@ -77,7 +77,7 @@ export default function Minimalist(props) {
     m.v = v
     setTokens(v.tokens)
 
-    const left = minimalistLeft(sideNavRoom(s))
+    const left = minimalistLeft('rail')
 
     setBackdrop(s.detailsBackdropEnabled !== false && v.backdropUrl ? v.backdropUrl : '')
     setScrim(theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(minimalistScrimAlpha(s.backdropBlurDetail)))
@@ -217,7 +217,6 @@ export default function Minimalist(props) {
       onUp={() => {
         if (lost()) return true
         // Above the buttons there's only a toolbar along the top.
-        if (m.zone === 'actions' && !navOnLeft()) focusNav()
         return true
       }}
       onDown={() => {
@@ -227,7 +226,7 @@ export default function Minimalist(props) {
       }}
       onLeft={() => {
         if (lost()) return true
-        if (navOnLeft()) focusNav()
+        focusNav()
         return true
       }}
       onRight={() => {
@@ -326,7 +325,7 @@ export default function Minimalist(props) {
           onAction={onAction}
           onActionLong={(id) => page.onActionLong(id)}
           onActionFocus={() => (m.zone = 'actions')}
-          onActionsEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
+          onActionsEdge={(dir) => dir === 'left' && focusNav()}
         />
         <Episodes
           ref={(n) => (episodes = n)}

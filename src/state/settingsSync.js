@@ -257,9 +257,6 @@ const VALUE_CONVERSIONS = {
   backdropBlurHome: blurSetting,
   detailOriginalTitleMode: oneOf(DETAIL_ORIGINAL_TITLE_MODES),
   libraryOriginalTitleMode: oneOf(LIBRARY_ORIGINAL_TITLE_MODES),
-  navbarPosition: oneOf(['top', 'left']),
-  topNavbarStyle: oneOf(['classic', 'tabline', 'atlas']),
-  sidebarStyle: oneOf(['classic', 'reel', 'mosaic']),
   featuredBarStyle: oneOf(['moonfin', 'makd', 'bookshelf', 'gallery', 'banner', 'aya', 'off']),
   homeRowsStyle: { fromServer: (v) => (['v1', 'v2', 'carousel', 'classic', 'modern'].includes(v) ? normalizeHomeRowsStyle(v) : undefined) },
   calendarStyle: oneOf(['agenda', 'countdown']),
@@ -271,8 +268,6 @@ const VALUE_CONVERSIONS = {
 
 
 export const SYNCABLE_KEYS = [
-  'showGenresButton',
-  'showFavoritesButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
@@ -282,7 +277,7 @@ export const SYNCABLE_KEYS = [
   'imdbTop250MoviesEnabled', 'imdbTop250TvShowsEnabled', 'imdbMostPopularMoviesEnabled',
   'imdbMostPopularTvShowsEnabled', 'imdbLowestRatedMoviesEnabled',
   'imdbRowsSortBy', 'imdbRowsSortOrder', 'tmdbRowsSortBy', 'tmdbRowsSortOrder', 'seerrRowsSortBy', 'seerrRowsSortOrder',
-  'navbarPosition', 'topNavbarStyle', 'sidebarStyle', 'featuredBarStyle', 'mediaBarRowPeek', 'featuredContentType', 'featuredItemCount',
+  'featuredBarStyle', 'mediaBarRowPeek', 'featuredContentType', 'featuredItemCount',
   'featuredTrailerPreview', 'featuredTrailerMuted', 'trailerVolume', 'mediaBarTrailerCaptions', 'unifiedLibraryMode', 'mergeLibrariesByType', 'seasonalTheme', 'seasonalDensity', 'seasonalFollower',
   'seasonalRowEnabled', 'seasonalRowCountry', 'seasonalRowHiddenHolidays', 'seasonalRowAllYear',
   'visualTheme',
@@ -335,13 +330,12 @@ export const SYNCABLE_KEYS = [
   'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical',
   'radarrCalendarShowDate', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo',
   'radarrCalendarHideDownloaded', 'sonarrCalendarHideDownloaded',
-  'showSeerrButton', 'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
-  'showCalendarButton', 'calendarStyle', 'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies',
+  'seerrShowMissingCollectionItems', 'showSeerrAvailabilityBadges', 'seerrBadgeStyle',
+  'calendarStyle', 'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies',
   'calendarLibraryIds', 'calendarIncludeUnmonitored', 'calendarShowSpecials', 'calendarShowBadges', 'calendarColorBy',
   'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
   'showNextAirDate',
-  'showServerMessagesButton',
-  'navbarAlwaysExpanded', 'oledMode', 'themeMusicLoop',
+  'oledMode', 'themeMusicLoop',
   // Settings this app has no screen for ride along so another client's value survives.
   'showCastButton',
   'classicHomeRowsPadding', 'modernHomeRowsPadding',
@@ -356,8 +350,6 @@ export const SYNCABLE_KEYS = [
   'hiddenDetailSectionsTv',
   'focusBorderColor',
   'cardFocusZoom',
-  'navbarOpacity',
-  'navbarColor',
 ]
 
 export const profileToLocal = (serverProfile) => {

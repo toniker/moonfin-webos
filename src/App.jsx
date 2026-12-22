@@ -16,7 +16,7 @@ import ItemMenuHost, { DetailModals } from './ui/components/modals/ItemMenuHost.
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
 import { current, entries, router, setRouterHooks } from './app/router.js'
-import { focusNav, focusNavEntry } from './app/focus.js'
+import { focusNav } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
 import { Details } from './routes.js'
 import { stopThemeMusic } from './state/themeMusic.js'
@@ -86,10 +86,6 @@ const Shell = (props) => {
   const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null })
   const refs = {}
   let toNav = false
-  // The nav entry an overlay was opened from, which focus goes back to when the nav style can, and
-  // the page it opened over.
-  let navEntry = null
-  let navPage = null
   let fresh = false
 
   // No nav over the sign-in gates, the player, the pages that bring their own
@@ -110,13 +106,11 @@ const Shell = (props) => {
   const restoreFocus = () => {
     if (shell.timesUp && timesUpRef) timesUpRef.setFocus()
     else if (refs[overlay()]) refs[overlay()].setFocus()
-    else if (toNav && chrome() && ((navEntry && focusNavEntry(navEntry)) || focusNav())) return
+    else if (toNav && chrome() && focusNav()) return
     else focusActivePage()
   }
   const openOverlay = (name, nav) => {
     toNav = !!nav
-    navEntry = typeof nav === 'string' ? nav : null
-    navPage = navEntry ? current() : null
     setOverlay(name)
   }
   const closeOverlay = () => {

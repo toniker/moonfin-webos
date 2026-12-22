@@ -2,7 +2,7 @@ import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { seerrState } from '../../../state/seerr.js'
 import { getImageUrl as seerrImage } from '../../../services/seerrApi.js'
-import { navOnLeft, theme } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { KICKER_LS, LH, LS, argb, dp, fitLine, fitLines, flowPills, flowTags, lineCount, lineY, linesY, over, pillBox, setMeasure, textWidth } from './calendarLayout.js'
 import { textReady, textWidth as themedWidth, themeSpacing } from '../../text.js'
 import { formatClockTime } from '../../../utils/clock.js'
@@ -344,8 +344,4 @@ export const agendaRowModel = (e, { w, compact, look, now, spoilers, s, fontFor,
   }
 }
 
-/** The page's padding, clearing the top bar or the left rail for any sidebar style. */
-export const insets = (s = settings.all()) =>
-  navOnLeft(s)
-    ? { top: dp(28), left: dp(104), right: dp(48), bottom: dp(24) }
-    : { top: dp(95), left: dp(48), right: dp(48), bottom: dp(24) }
+export const insets = () => ({ top: dp(28), left: dp(104), right: dp(48), bottom: dp(24) })

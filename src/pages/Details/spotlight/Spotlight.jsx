@@ -10,7 +10,7 @@ import { roundedZoom } from '../../../ui/components/home/zoomShader.js'
 import SectionModal from './SectionModal.jsx'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { rgba, shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
+import { rgba, shadowColor, theme } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
@@ -92,7 +92,7 @@ export default function Spotlight(props) {
   const skeletonBoxes = () => {
     const t = detailTokens()
     const box = t.isGlass ? '#ffffff29' : t.os(0.14)
-    const room = sideNavRoom()
+    const room = 'rail'
     const x0 = room ? 120 : PAD
     let y = room ? PAD : 135
     const out = [
@@ -165,9 +165,8 @@ export default function Spotlight(props) {
     setShade(shadeColor)
     setScrim(scrimUrl)
 
-    const left = s.navbarPosition === 'left'
-    const x0 = left ? 120 : PAD
-    const y0 = left ? PAD : 135
+    const x0 = 120
+    const y0 = PAD
 
     // The action row: five round buttons at most, the rest behind More Actions.
     const row = actionRow(bag.actionInput, { maxVisibleButtons: 5, overflowAsMenu: true })

@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../text.js'
-import { theme, navOnLeft } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { seerrThumbUrl } from '../../../utils/tmdbThumb.js'
@@ -72,7 +72,7 @@ export default function BannerBar(props) {
     const t = theme()
     const glow = t.focusGlow.length ? t.focusGlow : [{ color: t.accentA(0.4), x: 0, y: 0, blur: 30, spread: 0 }]
     return {
-      left: navOnLeft(s),
+      left: true,
       mdb: isMdblistEnabled(s, 'mediaBar'),
       ring: { width: 4, color: toNum(t.focus) },
       glowA: glowOf(glow[0]),

@@ -6,7 +6,7 @@ import CalMessage from '../../ui/components/calendar/CalMessage.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { fontFor, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
-import { navOnLeft, theme } from '../../ui/theme.js'
+import { theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import * as settings from '../../state/settings.js'
 import { getStore } from '../../state/store.js'
@@ -437,17 +437,16 @@ export default function CalendarMonth(props) {
       color={st.pg}
       onFocusChanged={setHas}
       onLeft={key(() => {
-        const sidebar = navOnLeft(my.s)
         if (st.zone === 'header') {
           if (st.btnAt > 0) st.btnAt = st.btnAt - 1
-          else if (sidebar) focusNav()
+          else focusNav()
         } else if (st.zone === 'panel') {
           st.zone = 'grid'
         } else if (st.zone === 'grid') {
           const i = selectedIndex()
           if (i % 7 > 0) focusCellAt(i - 1)
-          else if (sidebar) focusNav()
-        } else if (sidebar) focusNav()
+          else focusNav()
+        } else focusNav()
       })}
       onRight={key(() => {
         if (st.zone === 'header') {
@@ -476,7 +475,7 @@ export default function CalendarMonth(props) {
         } else if (st.zone === 'retry') {
           st.zone = 'header'
           st.btnAt = 2
-        } else if (st.zone === 'header' && !navOnLeft(my.s)) focusNav()
+        }
       })}
       onDown={key(() => {
         if (st.zone === 'grid') {

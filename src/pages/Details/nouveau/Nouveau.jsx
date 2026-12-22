@@ -10,7 +10,7 @@ import { fontFor, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { overviewBox, textWidth } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { nextStop } from '../../../ui/components/settings/focusStops.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -313,7 +313,7 @@ export default function Nouveau(props) {
     const isPerson = ty === 'Person'
     const isSeason = ty === 'Season'
     const isSeries = ty === 'Series'
-    const geo = pageGeometry(sideNavRoom(s), s.navbarPosition)
+    const geo = pageGeometry('rail', 'left')
     m.geo = geo
     setTokens(tok)
     setLeft(geo.left)
@@ -660,7 +660,7 @@ export default function Nouveau(props) {
   }
 
   const onEdge = (dir) => {
-    if (dir === 'left' && navOnLeft()) focusNav()
+    if (dir === 'left') focusNav()
   }
   const onAction = (id) => {
     if (id === 'more') return p.openMore(m.overflow.map((b) => ({ ...b, id: actionOf(b.id) })))
@@ -730,7 +730,7 @@ export default function Nouveau(props) {
     skeletonBoxes: () => {
       const s = all()
       const tok = detailTokens()
-      return skeletonBoxes(pageGeometry(sideNavRoom(s), s.navbarPosition).left, tok.isGlass ? '#ffffff29' : tok.os(0.14)).map((b) =>
+      return skeletonBoxes(pageGeometry('rail', 'left').left, tok.isGlass ? '#ffffff29' : tok.os(0.14)).map((b) =>
         typeof b.color === 'object' ? { ...b, top: b.color.top, bottom: b.color.bottom } : b,
       )
     },
@@ -780,7 +780,7 @@ export default function Nouveau(props) {
       onLeft={() => {
         const z = zone()
         if ((z === OVERVIEW || z === SEASONS || z === FOOTER) && spot('left')) return true
-        if (navOnLeft()) focusNav()
+        focusNav()
         return true
       }}
       onRight={() => {

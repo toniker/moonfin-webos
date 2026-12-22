@@ -4,7 +4,6 @@ import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { navOnLeft } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from '../nouveau/nouveauSeasons.js'
@@ -288,7 +287,7 @@ export default function Episodes(props) {
     }
     if (d < 0 && props.leftEdge) return edge('left')
     if (d > 0 && props.rightEdge) return edge('right')
-    if (d < 0 && navOnLeft()) return focusNav()
+    if (d < 0) return focusNav()
     // With nothing out to the side the rail wraps rather than letting focus fall off its end.
     setCur(d < 0 ? n - 1 : 0)
     reveal()
@@ -351,7 +350,7 @@ export default function Episodes(props) {
           setTabCur(tabCur() - 1)
           pick(tabs()[tabCur()].id)
         } else if (props.leftEdge) edge('left')
-        else if (navOnLeft()) focusNav()
+        else focusNav()
         return true
       }}
       onRight={() => {

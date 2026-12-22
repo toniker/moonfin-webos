@@ -11,11 +11,10 @@ import TabCells from '../../../ui/components/details/TabCells.jsx'
 import { overviewBox, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { isInside, usePage } from '../../../app/PageStack.jsx'
-import { pageToolbar } from '../toolbar.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 import { localeDate } from '../../../utils/dateFormat.js'
@@ -121,7 +120,6 @@ const attempt = (fn) => Promise.resolve().then(fn).catch(() => null)
 
 export default function Marquee(props) {
   const page = usePage()
-  const toolbar = pageToolbar(page)
   const p = props.page
   const [backdrop, setBackdrop] = createSignal('')
   const [dim, setDim] = createSignal(0.25)
@@ -154,8 +152,8 @@ export default function Marquee(props) {
 
   const skeletonBoxes = () => {
     setPainted(false)
-    const L = marqueeLeft(sideNavRoom())
-    const top = marqueeTop(navOnLeft())
+    const L = marqueeLeft('rail')
+    const top = marqueeTop(true)
     const tok = props.tokens
     const box = tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29'
     const out = []
@@ -416,9 +414,9 @@ export default function Marquee(props) {
       const s = v.settings
       const t = v.tokens || {}
       const ink = (a) => (t.ob ? t.ob(a) : wa('#ffffff', a))
-      const L = marqueeLeft(sideNavRoom(s))
+      const L = marqueeLeft('rail')
       const W = 1920 - L - PAD_RIGHT
-      const top = marqueeTop(navOnLeft())
+      const top = marqueeTop(true)
       const type = it.Type
       const lists = v.lists
       const seerrOnly = isSeerrOnlyItem(it)
@@ -829,7 +827,7 @@ export default function Marquee(props) {
 
   const hasFocus = () => isInside(activeElement(), root)
   const { focusZone, setScroll, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
-    m, refs, p, parts: PARTS, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, expanded: [overviewExpanded, setOverviewExpanded], layout,
+    m, refs, p, parts: PARTS, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], expanded: [overviewExpanded, setOverviewExpanded], layout,
   })
   const activeBox = (id) => {
     const at = m.pos[id] || { y: 0, h: 0 }
@@ -846,7 +844,7 @@ export default function Marquee(props) {
     const s = scroll()
     if (box.y - s >= 0 && box.y + box.h - s <= VIEW_H) return
     let next = box.y - 0.35 * (VIEW_H - box.h)
-    const tabsEnd = marqueeTop(navOnLeft()) + TAB_H
+    const tabsEnd = marqueeTop(true) + TAB_H
     if (next < tabsEnd) next = box.y + box.h <= VIEW_H ? 0 : tabsEnd
     setScroll(next)
   }
@@ -874,10 +872,6 @@ export default function Marquee(props) {
     while (true) {
       i += dir === 'down' ? 1 : -1
       if (i < 0) {
-        if (!navOnLeft()) {
-          setScroll(0)
-          focusNav()
-        }
         return
       }
       if (i >= stops.length) return
@@ -977,7 +971,6 @@ export default function Marquee(props) {
       width={1920}
       height={1080}
       alpha={painted() ? 1 : 0}
-      onFocusChanged={(has) => has && toolbar.follow(scroll())}
       onUp={() => {
         move('up')
         return true
@@ -987,7 +980,7 @@ export default function Marquee(props) {
         return true
       }}
       onLeft={() => {
-        if ((zone() === OVERVIEW_ID || zone() === GROUPS_ID || zone() === BIO_ID || zone() === RETRY_ID || zone() === SORT_ID) && navOnLeft()) focusNav()
+        if ((zone() === OVERVIEW_ID || zone() === GROUPS_ID || zone() === BIO_ID || zone() === RETRY_ID || zone() === SORT_ID)) focusNav()
         return true
       }}
       onRight={() => true}
@@ -1016,8 +1009,7 @@ export default function Marquee(props) {
           onTabSelect={selectTab}
           onTabsEdge={(dir) => {
             if (dir === 'down') move('down')
-            else if (dir === 'up' && !navOnLeft()) focusNav()
-            else if (dir === 'left' && navOnLeft()) focusNav()
+            else if (dir === 'left') focusNav()
           }}
         />
         <Overview
@@ -1048,7 +1040,7 @@ export default function Marquee(props) {
           onActionLong={(id) => p.onActionLong(id, m.stripTarget)}
           onStripEdge={(dir) => {
             if (dir === 'up' || dir === 'down') move(dir)
-            else if (dir === 'left' && navOnLeft()) focusNav()
+            else if (dir === 'left') focusNav()
           }}
         />
         <view alpha={retry().show ? 1 : 0} x={retry().x} y={retry().y} width={180} height={54}>
@@ -1110,7 +1102,7 @@ export default function Marquee(props) {
           onCellLong={(c) => p.onCellLong(c)}
           onCellsEdge={(dir) => {
             if (dir === 'up') move('up')
-            else if (dir === 'left' && navOnLeft()) focusNav()
+            else if (dir === 'left') focusNav()
           }}
         />
         <For each={pool.ids()}>
@@ -1136,7 +1128,6 @@ export default function Marquee(props) {
     paint,
     skeletonBoxes,
     setFocus: () => {
-      toolbar.follow(scroll())
       focusZone(zone())
     },
   })

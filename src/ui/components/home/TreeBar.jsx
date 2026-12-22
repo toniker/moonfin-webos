@@ -7,7 +7,7 @@ import { MoonfinBox, MoonfinMeta, SHIFT as MOONFIN_SHIFT, metaRow } from './Moon
 import { overlayOpacity } from './featured.js'
 import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../text.js'
 import { textWidth, wrapLines } from '../details/measure.js'
-import { theme, navOnLeft, rgba } from '../../theme.js'
+import { theme, rgba } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier, tier } from '../../tier.js'
 import * as settings from '../../../state/settings.js'
@@ -85,7 +85,7 @@ export default function TreeBar(props) {
     const overlay = resolveOverlayColor(s.mediaBarOverlayColor)
     const glow = t.textGlow[0]
     return {
-      left: navOnLeft(s),
+      left: true,
       hideDesc: s.hideHomeMediaDescription === true,
       spacing: themeSpacing(),
       bold: uiFont('bold'),

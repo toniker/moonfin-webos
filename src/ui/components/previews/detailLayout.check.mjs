@@ -48,9 +48,9 @@ const tree = parse({ type: 'column', gap: 'large', children: [
 ] }, DETAILS_CATALOG).root
 const laid = scene('layout', {}, { tree })
 const card = laid.boxes.find((b) => b.r === 13.5 && b.color === t.surfaceA(0.75))
-assert.ok(card && card.x === 40 && card.y === 86 && card.w === 880, 'The card spans the page under its backdrop')
+assert.ok(card && card.x === 100 && card.y === 86 && card.w === 820, 'The card spans the page under its backdrop')
 const picture = laid.boxes.find((b) => b.src === 'b')
-assert.ok(picture && laid.boxes.indexOf(picture) > laid.boxes.indexOf(card) && picture.x === 40 + 13.5 && picture.r === 13.5, 'and the backdrop fills it, rounded, over it')
+assert.ok(picture && laid.boxes.indexOf(picture) > laid.boxes.indexOf(card) && picture.x === 100 + 13.5 && picture.r === 13.5, 'and the backdrop fills it, rounded, over it')
 assert.ok(laid.boxes.some((b) => b.src === 'p' && b.w === 194 && b.y > picture.y + picture.h), 'The poster sits under it at half its size')
 const play = accent(laid)
 assert.ok(play && play.w < 200 && laid.boxes.some((b) => b.w === 45 && b.x > play.x + play.w), 'and in its wide cell Play leads a line of circles')

@@ -279,15 +279,14 @@ export const peekRow = ({ s, t, items, row, modern, colW, screenW, ratingsH, lin
 const bar = (k, x, y, w, h, c) => ({ k, x, y, w, h, r: h / 2, c })
 const poster = (k, x, y, w, c) => ({ k, x, y, w, h: w * 1.5, r: 3, c })
 
-export const navbarFallback = (position, t) => {
+export const navbarFallback = (t) => {
   const strong = t.onSurfaceA(0.78)
   const weak = t.onSurfaceA(0.3)
   const posterC = t.onSurfaceA(0.16)
-  const left = position === 'left'
-  const out = [left ? { k: 'ch', x: 0, y: 0, w: 16, h: 200, r: 0, c: t.onSurfaceA(0.14) } : { k: 'ch', x: 0, y: 0, w: 320, h: 16, r: 0, c: t.onSurfaceA(0.14) }]
-  for (let i = 0; i < 4; i++) out.push(left ? bar('m' + i, 4, 86.5 + i * 8, 8, 3, strong) : bar('m' + i, 136.5 + i * 13, 6.5, 8, 3, strong))
-  const x = left ? 24 : 8
-  const y = left ? 85.75 : 16 + (184 - 28.5) / 2
+  const out = [{ k: 'ch', x: 0, y: 0, w: 16, h: 200, r: 0, c: t.onSurfaceA(0.14) }]
+  for (let i = 0; i < 4; i++) out.push(bar('m' + i, 4, 86.5 + i * 8, 8, 3, strong))
+  const x = 24
+  const y = 85.75
   out.push(bar('rb', x, y, 30, 3, weak))
   for (let i = 0; i < 4; i++) out.push(poster('p' + i, x + i * 17, y + 9, 13, posterC))
   return out

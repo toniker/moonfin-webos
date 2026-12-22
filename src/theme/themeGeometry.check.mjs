@@ -37,7 +37,7 @@ const use = (id, extra) => {
   return theme()
 }
 const BUILT_INS = ['moonfin', 'neon_pulse', 'glass', '8bit_hero']
-const GRAY = '#6b728080'
+const BLACK = '#00000080'
 const CLEAR = '#00000000'
 // The fixed backings Tabline, Reel and Mosaic drew before.
 const BACKINGS = ['#000000bf', '#00000059', '#08090bf5', '#08090be0']
@@ -55,9 +55,9 @@ const before = (id, t) => {
     focusRing: 4,
     cardScale: 1.05,
     cardGlow: GLOWS.includes(id) ? t.cardGlow : [],
-    navFill: spec.transparentNavbarSurface ? CLEAR : GRAY,
-    navOverlay: GRAY,
-    pillFill: spec.isGlass ? '#ffffff14' : spec.transparentNavbarSurface ? CLEAR : GRAY,
+    navFill: spec.transparentNavbarSurface ? CLEAR : BLACK,
+    navOverlay: BLACK,
+    pillFill: spec.isGlass ? '#ffffff14' : spec.transparentNavbarSurface ? CLEAR : BLACK,
     pillBorder: spec.isGlass ? { w: 1, color: '#ffffff1f' } : t.navBorder,
     backings: BACKINGS,
     mosaic: t.background,
@@ -143,11 +143,11 @@ community('nav_transparent', { navSurface: 'transparent' })
 community('nav_glass', { navSurface: 'glass' })
 community('nav_flag', { schemaVersion: 1, transparentNavbarSurface: true, navSurface: undefined })
 const NAV = {
-  nav_solid: { fill: GRAY, glass: false, overlay: GRAY, tabline: '#000000bf', reel: '#08090bf5' },
-  nav_translucent: { fill: '#6b72805a', glass: false, overlay: '#6b72805a', tabline: '#00000086', reel: '#08090bac' },
-  nav_transparent: { fill: CLEAR, glass: false, overlay: GRAY, tabline: '#000000bf', reel: '#08090bf5' },
-  nav_glass: { fill: '#ffffff14', glass: true, overlay: '#777d8a80', tabline: '#141414bf', reel: '#1c1d1ff5' },
-  nav_flag: { fill: CLEAR, glass: false, overlay: GRAY, tabline: '#000000bf', reel: '#08090bf5' },
+  nav_solid: { fill: BLACK, glass: false, overlay: BLACK, tabline: '#000000bf', reel: '#08090bf5' },
+  nav_translucent: { fill: '#0000005a', glass: false, overlay: BLACK, tabline: '#00000086', reel: '#08090bac' },
+  nav_transparent: { fill: CLEAR, glass: false, overlay: BLACK, tabline: '#000000bf', reel: '#08090bf5' },
+  nav_glass: { fill: '#ffffff14', glass: true, overlay: '#00000080', tabline: '#141414bf', reel: '#1c1d1ff5' },
+  nav_flag: { fill: CLEAR, glass: false, overlay: BLACK, tabline: '#000000bf', reel: '#08090bf5' },
 }
 for (const id of Object.keys(NAV)) {
   const t = use(id)
@@ -158,8 +158,6 @@ for (const id of Object.keys(NAV)) {
     id,
   )
 }
-// The user's Navbar Color and Opacity carry through every surface.
-assert.equal(use('nav_translucent', { navbarColor: 'purple', navbarOpacity: 100 }).navFill, '#4a148cb3')
 assert.equal(navSurfaceFill('solid', '#4a148cff'), '#4a148cff')
 assert.equal(navSurfacePanel('glass', '#00000000'), '#14141400')
 
@@ -278,7 +276,7 @@ assert.deepEqual(now(purple), {
     { color: '#00e5ff66', x: 0, y: 0, blur: 5, spread: 0 },
   ],
   navFill: '#ffffff14',
-  navOverlay: '#777d8a80',
+  navOverlay: '#00000080',
   pillFill: '#ffffff14',
   pillBorder: { w: 1, color: '#ff2e92cc' },
   backings: ['#141414bf', '#14141459', '#1c1d1ff5', '#1c1d1fe0'],

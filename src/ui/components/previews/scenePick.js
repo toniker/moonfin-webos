@@ -10,7 +10,7 @@ const PLAYER_MOMENTS = {
 }
 // The subtitle look is judged with the controls away, the way most of a film is watched.
 const STAGE_MOMENTS = { trickplay: 'seek', subtitles: 'watching' }
-const RAIL_OPEN_KEYS = ['navbarColor', 'navbarOpacity', 'showClock', 'clockDisplay', 'timeOffsetHours']
+const RAIL_OPEN_KEYS = ['showClock', 'clockDisplay', 'timeOffsetHours']
 
 // The overrides a picker's focused choice puts over the saved settings. [trying] is {key, value}.
 export const triedOverrides = (trying) => {
@@ -49,7 +49,6 @@ export const settingsPick = (scene, row, s) => {
 }
 
 export const wizardPick = (step, value, mediaBarMode) => {
-  if (step === 'navbar') return { kind: 'navbar', position: value }
   if (step === 'mediaBar') return { kind: 'mediaBar', mode: value }
   if (step === 'homeRows') return { kind: 'rows', modern: value !== 'v1', carousel: value === 'carousel', focusFirst: value !== 'v1', ground: true }
   if (step === 'detailStyle') return { kind: 'details', variant: value }

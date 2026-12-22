@@ -3,7 +3,7 @@ import { wrapLines } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { navOnLeft, theme } from '../../../ui/theme.js'
+import { theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { pointerFocus } from '../../../app/pointer.js'
@@ -230,11 +230,7 @@ export default function StageRail(props) {
       onLeft={() => {
         if (cur() > 0) return move(cur() - 1)
         if (edge('left')) return true
-        if (navOnLeft()) {
-          focusNav()
-          return true
-        }
-        if (m.n > 1) move(m.n - 1)
+        focusNav()
         return true
       }}
       onRight={() => {

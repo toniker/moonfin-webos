@@ -1,7 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, untrack } from 'solid-js'
 import { isExternalItem, loadReleases, restartCarousel, stopCarousel } from './barKit.js'
 import { trailerHost } from './trailerHost.js'
-import { navOnLeft } from '../../theme.js'
 import { focusNav } from '../../../app/focus.js'
 
 // OK held this long plays the title rather than opening it.
@@ -83,7 +82,7 @@ export const createSlideshow = (bar, props, opts) => {
   }
   const onLeft = () => {
     if (index() > 0) go(-1)
-    else if (navOnLeft()) focusNav()
+    else focusNav()
     return true
   }
   const onEnter = (e) => {

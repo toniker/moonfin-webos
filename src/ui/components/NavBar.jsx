@@ -1,31 +1,13 @@
-import { Dynamic } from '@solidtv/solid'
-import { Show, createMemo, createEffect, on } from 'solid-js'
-import * as settings from '../../state/settings.js'
-import { getStore } from '../../state/store.js'
+import { Show } from 'solid-js'
 import { setNavHandle } from '../../app/focus.js'
 import Sidebar from './nav/Sidebar.jsx'
-import Reel from './nav/Reel.jsx'
-import Mosaic from './nav/Mosaic.jsx'
-import TopBar from './nav/TopBar.jsx'
-import Tabline from './nav/Tabline.jsx'
-import Atlas from './nav/Atlas.jsx'
-
-const STYLES = { sidebar: Sidebar, reel: Reel, mosaic: Mosaic, topbar: TopBar, tabline: Tabline, atlas: Atlas }
-
 // `show` is App's chrome rule, and `hidden` fades the nav while a full-screen trailer plays. App
-// focuses it through the handle, which hands focus to the style on screen.
+// focuses it through the handle, which hands focus to the sidebar on screen.
 export default function NavBar(props) {
-  const store = getStore()
-  let style
-  const kind = createMemo(() => {
-    const s = settings.all()
-    if (s.navbarPosition === 'left') return s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? s.sidebarStyle : 'sidebar'
-    return s.topNavbarStyle === 'tabline' || s.topNavbarStyle === 'atlas' ? s.topNavbarStyle : 'topbar'
-  })
+  let sidebar
   const handle = {
-    available: () => !!props.show && !!style,
-    focus: () => style && style.setFocus(),
-    takesEntry: () => kind() === 'topbar',
+    available: () => !!props.show && !!sidebar,
+    focus: () => sidebar && sidebar.setFocus(),
   }
   setNavHandle(handle)
   if (props.ref) props.ref(handle)
@@ -33,9 +15,7 @@ export default function NavBar(props) {
   return (
     <view>
       <Show when={props.show}>
-        <Show when={kind()} keyed>
-          {(k) => <Dynamic component={STYLES[k]} ref={(n) => (style = n)} hidden={props.hidden} />}
-        </Show>
+        <Sidebar ref={(n) => (sidebar = n)} hidden={props.hidden} />
       </Show>
     </view>
   )

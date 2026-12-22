@@ -51,11 +51,6 @@ import {
 	getMaxResolutionOptions,
 	getMediaSegmentActionOptions,
 	getMediaSegmentAutoHideOptions,
-	getNavPositionOptions,
-	getTopNavbarStyleOptions,
-	topNavbarStyleHint,
-	getSidebarStyleOptions,
-	sidebarStyleHint,
 	getNewReleaseDaysOptions,
 	getNewMovieDaysOptions,
 	getNewReleaseKindOptions,
@@ -422,7 +417,6 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Navigation, home screen, libraries, details page, and themes'),
 				rows: [
 					{kind: KIND.SECTION, id: 'navigation', label: () => $L('Navigation')},
-					{kind: KIND.NAV, id: 'navigationBar', label: () => $L('Navigation Bar'), desc: () => $L('Navbar style, toolbar buttons, appearance'), icon: 'view_sidebar', action: (ctx) => ctx.actions.openScreen('appearance', 'navigationBar', 'setting-navigationBar')},
 					{kind: KIND.SECTION, id: 'layout', label: () => $L('Layout')},
 					{kind: KIND.NAV, id: 'homeScreen', label: () => $L('Home Screen'), desc: () => $L('Rows, media bar, looks, and external sources'), icon: 'home', action: (ctx) => ctx.actions.openScreen('appearance', 'homeScreen', 'setting-homeScreen')},
 					{kind: KIND.NAV, id: 'libraries', label: () => $L('Libraries'), desc: () => $L('Library visibility, order, and library pages'), icon: 'video_library', action: (ctx) => ctx.actions.openScreen('appearance', 'libraries', 'setting-libraries')},
@@ -447,32 +441,6 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'showPosterLabels', label: () => $L('Poster Labels'), desc: () => $L('Show the labels on posters, such as 4K or HDR'), icon: 'label_outline', when: (ctx) => ctx.posterLabelsAvailable},
 					{kind: KIND.SECTION, id: 'extras', label: () => $L('Extras')},
 					{kind: KIND.NAV, id: 'seasonalEffects', label: () => $L('Seasonal Effects'), desc: () => $L('Visual effects and seasonal decorations'), icon: 'auto_awesome', action: (ctx) => ctx.actions.openScreen('appearance', 'seasonalEffects', 'setting-seasonalEffects')},
-				]
-			},
-			{
-				id: 'navigationBar',
-				icon: 'view_sidebar',
-				menu: false,
-				label: () => $L('Navigation Bar'),
-				description: () => $L('Navbar style, toolbar buttons, appearance'),
-				rows: [
-					{kind: KIND.SECTION, id: 'navAppearance', label: () => $L('Appearance')},
-					{kind: KIND.OPTION, key: 'navbarPosition', label: () => $L('Navigation Style'), options: getNavPositionOptions, fallback: () => $L('Top Bar'), icon: 'view_sidebar'},
-					{kind: KIND.OPTION, key: 'topNavbarStyle', label: () => $L('Top Bar Style'), options: getTopNavbarStyleOptions, subtitleOf: topNavbarStyleHint, fallback: () => $L('Classic'), icon: 'tab', when: (ctx) => ctx.settings.navbarPosition !== 'left'},
-					{kind: KIND.OPTION, key: 'sidebarStyle', label: () => $L('Sidebar Style'), options: getSidebarStyleOptions, subtitleOf: sidebarStyleHint, fallback: () => $L('Classic'), icon: 'grid_view', when: (ctx) => ctx.settings.navbarPosition === 'left'},
-					{kind: KIND.OPTION, key: 'navbarColor', label: () => $L('Navbar Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette', swatch: (ctx) => overlaySwatchColor(ctx.settings.navbarColor), swatchOf: overlaySwatchColor, swatchEdge: true},
-					{kind: KIND.SLIDER, key: 'navbarOpacity', label: () => $L('Navbar Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
-					{kind: KIND.TOGGLE, key: 'navbarAlwaysExpanded', label: () => $L('Always Expand Navbar Labels'), desc: () => $L('Always show text labels in the top navigation bar'), icon: 'unfold_more', when: (ctx) => ctx.settings.navbarPosition !== 'left'},
-					{kind: KIND.SECTION, id: 'navButtons', label: () => $L('Buttons')},
-					{kind: KIND.TOGGLE, key: 'showGenresButton', label: () => $L('Show Genres Button'), desc: () => $L('Show the genres button in the navigation bar'), icon: 'theater_comedy'},
-					{kind: KIND.TOGGLE, key: 'showFavoritesButton', label: () => $L('Show Favorites Button'), desc: () => $L('Show the favorites button in the navigation bar'), icon: 'favorite'},
-					{kind: KIND.TOGGLE, key: 'showLibrariesInToolbar', label: () => $L('Show Libraries in Toolbar'), desc: () => $L('Show the libraries button in the navigation bar'), icon: 'video_library'},
-					{kind: KIND.TOGGLE, key: 'showLibrariesIndividually', label: () => $L('Show Libraries Individually'), desc: () => $L('Show each library as its own button in the navigation bar instead of in the Libraries menu'), icon: 'video_library', when: (ctx) => ctx.settings.showLibrariesInToolbar !== false},
-
-					{kind: KIND.TOGGLE, key: 'showSeerrButton', label: (ctx) => $L('Show {seerrLabel} Button').replace('{seerrLabel}', ctx.seerrLabel), desc: () => $L('Show the Seerr button in the navigation bar'), when: (ctx) => whenSeerr(ctx) || ctx.seerr.issuesOnly, icon: 'seerr'},
-					{kind: KIND.TOGGLE, key: 'showCalendarButton', label: () => $L('Show Calendar Button'), desc: () => $L('Show the calendar of upcoming episodes and movies in the navigation bar'), when: whenCalendar, icon: 'calendar_month_rounded'},
-					{kind: KIND.TOGGLE, key: 'showServerMessagesButton', label: () => $L('Show Messages Button'), desc: () => $L('Adds a button to the menu for messages sent by your server admin'), icon: 'info_outline_rounded'},
-
 				]
 			},
 			{

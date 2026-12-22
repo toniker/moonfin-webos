@@ -10,7 +10,7 @@ import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
 import * as settings from '../../../state/settings.js'
 import { ease } from '../../fx.js'
-import { theme, navOnLeft } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
 import { focusNav } from '../../../app/focus.js'
@@ -169,7 +169,7 @@ export default function MakdBar(props) {
     const opacity = overlayOpacity(s.mediaBarOverlayOpacity)
     return {
       s,
-      left: navOnLeft(s),
+      left: true,
       hideDesc: s.hideHomeMediaDescription === true,
       mdb: isMdblistEnabled(s, 'mediaBar'),
       stars: isRatingSourceEnabled(ratingSettingsFor(s, 'mediaBar'), 'stars'),
@@ -499,8 +499,7 @@ export default function MakdBar(props) {
         }
         const at = order().indexOf(focusId())
         if (at > 0) setBtn(order()[at - 1])
-        else if (navOnLeft()) focusNav()
-        else go(-1, true)
+        else focusNav()
         return true
       }}
       onRight={() => {

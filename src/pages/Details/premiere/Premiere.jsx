@@ -12,12 +12,11 @@ import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/se
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { SMOOTH_SCROLL } from '../../../ui/components/details/env.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { theme } from '../../../ui/theme.js'
 import { hex } from '../../../ui/color.js'
 import { focusNav } from '../../../app/focus.js'
 import { router } from '../../../app/router.js'
 import { usePage } from '../../../app/PageStack.jsx'
-import { pageToolbar } from '../toolbar.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
 import { actionRow } from '../modern/actions.js'
@@ -53,7 +52,6 @@ const WHOLE_RING = hex('#ffffffff')
 
 export default function Premiere(props) {
   const page = props.page
-  const toolbar = pageToolbar(usePage())
   // Clear until the first paint, so the page's skeleton under it shows while the item loads.
   const [bg, setBg] = createSignal('#00000000')
   const [backdrop, setBackdrop] = createSignal('')
@@ -91,7 +89,7 @@ export default function Premiere(props) {
 
   const skeletonBoxes = () => {
     const tok = page.tokens()
-    return premiereSkeleton(premiereLeft(sideNavRoom()), tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29')
+    return premiereSkeleton(premiereLeft('rail'), tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29')
   }
 
   const paint = (v) =>
@@ -164,7 +162,7 @@ export default function Premiere(props) {
     const v = m.v
     const it = v.item
     const s = v.settings
-    const room = sideNavRoom(s)
+    const room = 'rail'
     const L = premiereLeft(room)
     const heroW = 1920 - L - HERO_PAD_X
     const out = emptyList()
@@ -262,7 +260,7 @@ export default function Premiere(props) {
   }
 
   const { focusZone, lost, setScroll, anchorStop, refocusGone, onAction, onBack, onPointerFocus } = createStopFocus({
-    m, refs, p: page, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, moreFrame: MORE_FRAME,
+    m, refs, p: page, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], moreFrame: MORE_FRAME,
   })
   // Focus lands, then the section is brought up near the top of the screen, so the page reads down
   // one section at a time.
@@ -275,7 +273,7 @@ export default function Premiere(props) {
   }
   const go = (target, direction) => {
     let next = target
-    const navbarTop = !navOnLeft()
+    const navbarTop = false
     while (next) {
       if (next === NAVBAR) {
         setScroll(0)
@@ -292,12 +290,12 @@ export default function Premiere(props) {
     }
   }
   const move = (from, direction) => {
-    go(premiereNeighbour(m.stops, from, direction, !navOnLeft()), direction)
+    go(premiereNeighbour(m.stops, from, direction, false), direction)
     return true
   }
   // Left off the start of a section beside a sidebar goes to it. Right off the end stays put.
   const sideways = (dir) => {
-    if (dir === 'left' && navOnLeft()) focusNav()
+    if (dir === 'left') focusNav()
     return true
   }
   const vertical = (dir) => dir === 'up' || dir === 'down'
@@ -306,7 +304,6 @@ export default function Premiere(props) {
 
   // The page focuses this style whenever it comes back to it, a closed dialog included.
   const setFocus = () => {
-    toolbar.follow(untrack(scroll))
     if (zone() !== SEERR_ID) focusZone(zone())
     else if (root) root.setFocus()
   }

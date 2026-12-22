@@ -68,9 +68,6 @@ assert.equal(settings.get('themeMediaBarLayout'), true)
 // Global, then tv over it. Mobile and desktop never count, and bottomNavbarStyle and keys outside
 // SCHEMA.md's list drop out. Values come out in this app's local names and forms.
 const expected = {
-  navbarPosition: 'left',
-  topNavbarStyle: 'atlas',
-  sidebarStyle: 'mosaic',
   detailScreenStyle: 'v6',
   libraryStyle: 'docked',
   calendarStyle: 'countdown',
@@ -95,7 +92,7 @@ assert.deepEqual(
     },
     defaultSettings
   ),
-  { sidebarStyle: 'reel', featuredBarStyle: 'aya', homeBackdropStyle: 'off', backdropBlurHome: 15 }
+  { featuredBarStyle: 'aya', homeBackdropStyle: 'off', backdropBlurHome: 15 }
 )
 assert.equal(layout.themeLayoutChanges(null, defaultSettings), null)
 assert.equal(layout.themeLayoutChanges({ global: [], tv: 'left' }, defaultSettings), null)
@@ -132,9 +129,6 @@ assert.equal(globalThis.__server.pushes.length, 1)
 assert.deepEqual(globalThis.__server.pushes[0], {
   profile: 'tv',
   values: {
-    navbarPosition: 'left',
-    topNavbarStyle: 'atlas',
-    sidebarStyle: 'mosaic',
     mediaBarMode: 'makd',
     calendarStyle: 'countdown',
     detailsScreenBlur: '25',
@@ -159,7 +153,6 @@ assert.equal(settings.get('homeBackdropStyle'), 'fullScreen')
 assert.equal(layout.hasLayoutSnapshot(), false)
 assert.deepEqual(JSON.parse(globalThis.__storage.themeLayoutSnapshots), {})
 await layout.restoreThemeLayout()
-assert.equal(settings.get('navbarPosition'), 'left')
 
 // Keep mine on a theme whose trees would draw turns that switch off, and Restore turns it back on.
 settings.update({ themeScreenLayouts: true, themeMediaBarLayout: true })
@@ -172,12 +165,12 @@ assert.equal(settings.get('themeMediaBarLayout'), true)
 assert.equal(layout.hasLayoutSnapshot(), false)
 
 // Use one theme's layout, then Keep mine on the next: Restore brings back what was there before the first.
-const beforeUse = settings.get('navbarPosition')
-await layout.applyThemeLayout({ navbarPosition: beforeUse === 'left' ? 'top' : 'left' })
+const beforeUse = settings.get('libraryStyle')
+await layout.applyThemeLayout({ libraryStyle: beforeUse === 'docked' ? 'classic' : 'docked' })
 await layout.declineThemeLayout(['themeScreenLayouts'])
 assert.equal(settings.get('themeScreenLayouts'), false)
 await layout.restoreThemeLayout()
-assert.equal(settings.get('navbarPosition'), beforeUse)
+assert.equal(settings.get('libraryStyle'), beforeUse)
 assert.equal(layout.hasLayoutSnapshot(), false)
 settings.set('themeScreenLayouts', true)
 

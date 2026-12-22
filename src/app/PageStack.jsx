@@ -9,7 +9,6 @@ import { useLocation, useNavigate } from '@solidjs/router'
 import { activeElement, createComponent } from '@solidtv/solid'
 import { current, entries, router, setMirror } from './router.js'
 import { setActivePage } from '../state/pages.js'
-import { focusNavEntry } from './focus.js'
 import { shellApp } from '../state/shell/shellState.js'
 
 const PageContext = createContext(null)
@@ -68,9 +67,7 @@ const PageView = (props) => {
       // the nav that sent the viewer on from this page hands focus back to the nav on the way back.
       // Quick Look's drawer also keeps focus when it comes back with the page under it.
       if (was === false && !overlayOpen() && !(shellApp() && shellApp().quickLook)) {
-        const navKey = entry.navEntry
-        entry.navEntry = null
-        if (!navKey || !focusNavEntry(navKey)) focus()
+        focus()
       }
     }),
   )

@@ -1,9 +1,7 @@
-// Which destinations the nav shows and in what order. Every bar and sidebar style reads this one
-// answer, so a button toggle reaches all of them alike.
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { seerrState } from '../../../state/seerr.js'
-import { shell, shellApp } from '../../../state/shell/shellState.js'
+import { shellApp } from '../../../state/shell/shellState.js'
 import { routeForLibrary } from '../../../state/libraryRoutes.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { goHome } from '../library/goHome.js'
@@ -11,65 +9,35 @@ import { browseRefresh } from '../../../state/browseCache.js'
 import { librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { libraryIcon } from '../../../utils/libraryLook.js'
 
-export const navVisibility = (store, prefs = null) => {
-  const s = store.settingsVersion >= 0 ? prefs || settings.all() : {}
+export const navVisibility = (store) => {
+  const s = store.settingsVersion >= 0 ? settings.all() : {}
   const seerr = store.seerrAvailable || store.seerrName ? seerrState() : seerrState()
   const libraries = store.libraries || []
 
   const navLibraries = librariesForNav(libraries)
   return {
-    showGenres: s.showGenresButton !== false,
-    showFavorites: s.showFavoritesButton !== false,
-    showSeerr: !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
-    showCalendar: s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
+    showSeerr: !!(seerr.enabled || seerr.issuesOnly),
     navLibraries,
-    showLibraries: s.showLibrariesInToolbar !== false && navLibraries.length > 0,
-    showMessages: s.showServerMessagesButton === true && shell.messages > 0,
-    librariesIndividually: s.showLibrariesIndividually === true,
     seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
-    unreadCount: shell.unread,
-    alwaysExpanded: s.navbarAlwaysExpanded === true,
     showClock: s.showClock !== false,
   }
 }
 
 const libraryEntry = (lib) => ({ key: `library:${lib._serverId || ''}:${lib._serverUserId || ''}:${lib.Id}`, view: lib.Id, label: lib.Name, icon: libraryIcon(lib), library: lib })
 
-export const navEntries = (vis, { splitLibraries = false } = {}) => {
+export const navEntries = (vis) => {
   const entries = []
-  const add = (shown, entry) => {
-    if (shown) entries.push(entry)
-  }
-  add(true, { key: 'home', view: 'home', label: $L('Home'), icon: 'icons/nav_home.webp', route: '/home' })
-  add(true, { key: 'search', view: 'search', label: $L('Search'), icon: 'icons/nav_search.webp', route: '/search' })
-  add(vis.showGenres, { key: 'genres', view: 'genres', label: $L('Genres'), icon: 'icons/nav_genres.webp', route: '/genres' })
-  add(vis.showFavorites, { key: 'favorites', view: 'favorites', label: $L('Favorites'), icon: 'icons/nav_favorites.webp', route: '/favorites' })
-  add(vis.showSeerr, { key: 'discover', view: 'seerr', label: vis.seerrLabel, icon: 'icons/nav_seerr.webp', route: '/seerr' })
-  add(vis.showCalendar, { key: 'calendar', view: 'calendar', label: $L('Calendar'), icon: 'icons/nav_calendar_month_rounded.webp', route: '/calendar' })
-  if (vis.showLibraries && (splitLibraries || vis.librariesIndividually)) {
-    vis.navLibraries.forEach((lib) => entries.push(libraryEntry(lib)))
-  } else {
-    add(vis.showLibraries, { key: 'libraries', label: $L('Libraries'), icon: 'icons/nav_libraries.webp', libraries: vis.navLibraries.map(libraryEntry) })
-  }
-  add(vis.showMessages, { key: 'messages', label: $L('Messages'), icon: 'icons/nav_messages.webp', action: 'messages', badge: vis.unreadCount })
-  add(true, { key: 'settings', view: 'settings', label: $L('Settings'), icon: 'icons/nav_settings.webp', route: '/settings' })
+  entries.push({ key: 'home', view: 'home', label: $L('Home'), icon: 'icons/nav_home.webp', route: '/home' })
+  entries.push({ key: 'search', view: 'search', label: $L('Search'), icon: 'icons/nav_search.webp', route: '/search' })
+  if (vis.showSeerr) entries.push({ key: 'discover', view: 'seerr', label: vis.seerrLabel, icon: 'icons/nav_seerr.webp', route: '/seerr' })
+  entries.push(...vis.navLibraries.map(libraryEntry))
+  entries.push({ key: 'settings', view: 'settings', label: $L('Settings'), icon: 'icons/nav_settings.webp', route: '/settings' })
   entries.forEach((e, i) => {
     e.slot = i + 1
   })
   return entries
 }
 
-// The entry for the page on screen, or Home when the page isn't one the nav lists.
-export const currentEntryIndex = (entries, view) => {
-  const i = entries.findIndex((e) => e.view && e.view === view)
-  return i >= 0 ? i : 0
-}
-
-// A badge count reads 9+ past nine, so the circle stays small enough for a collapsed icon.
-export const badgeText = (n) => (n > 9 ? '9+' : String(n))
-export const badgeWidth = (text) => Math.max(22, text.length * 9 + 12)
-
-// What picking an entry does, shared by every style. `nav` holds the store and router.
 export const openEntry = (nav, entry) => {
   if (!entry) return
   const app = shellApp()
@@ -80,10 +48,6 @@ export const openEntry = (nav, entry) => {
   }
   if (entry.action === 'account') {
     if (app) app.openAccount()
-    return
-  }
-  if (entry.action === 'messages') {
-    if (app) app.openMessages()
     return
   }
   // Home from Home refreshes the media bar and goes nowhere, and the other pages reopen only when
@@ -99,12 +63,3 @@ export const openEntry = (nav, entry) => {
   if (entry.view) nav.$store.navSection = entry.view
   if (entry.route) nav.$router.to(entry.route)
 }
-
-// The title Mosaic's Home tile shows: the media bar's first title with a backdrop. Home hands the
-// bar's items over with setNavFeatured.
-let featured = []
-export const setNavFeatured = (items) => {
-  featured = Array.isArray(items) ? items : []
-}
-export const navFeatured = () =>
-  featured.find((it) => it && (it._externalBackdropUrl || (it.BackdropImageTags && it.BackdropImageTags.length) || (it.ParentBackdropImageTags && it.ParentBackdropImageTags.length))) || null

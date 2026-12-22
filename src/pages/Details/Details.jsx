@@ -37,7 +37,7 @@ import { getStore, toast } from '../../state/store.js'
 import { shellApp } from '../../state/shell/shellState.js'
 import { browseRefresh, onBrowseRefresh } from '../../state/browseCache.js'
 import { playThemeMusic, releaseThemeMusic } from '../../state/themeMusic.js'
-import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
+import { theme } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
@@ -502,7 +502,7 @@ export default function Details(props) {
 
   // The placeholder boxes Modern shows while the record loads.
   const skeletonBoxes = () => {
-    const x = contentLeft(sideNavRoom(all()))
+    const x = contentLeft('rail')
     const tok = untrack(tokens)
     const box = tok.isGlass ? '#ffffff29' : tok.os(0.14)
     const out = [{ k: 'bg', x: 0, y: 0, w: 1920, h: 594, r: 0, top: '#ffffff19', bottom: '#ffffff00' }]
@@ -578,7 +578,7 @@ export default function Details(props) {
     const showsSection = isSeerrOnlyItem(it) ? (id) => id !== 'playlistOrder' && shown(id) : shown
     const isPerson = t === 'Person'
     const server = m.srv
-    const left = contentLeft(sideNavRoom(s))
+    const left = contentLeft('rail')
     const { back, shade, scrimUrl } = backLayers(it, s)
 
     const ms = (it.MediaSources || [])[m.tracks.version] || (it.MediaSources || [])[0]
@@ -953,7 +953,6 @@ export default function Details(props) {
       setScroll(0)
       return true
     }
-    if (!navOnLeft()) focusNav()
     return true
   }
 
@@ -961,7 +960,7 @@ export default function Details(props) {
     if (untrack(zone) === 'actions') scrollToZone()
   }
   const onActionsEdge = (dir) => {
-    if (dir === 'left' && navOnLeft()) focusNav()
+    if (dir === 'left') focusNav()
     else if (dir === 'right' && untrack(un).show) focusZone('upnext')
     else if (dir === 'right' && untrack(v2) && untrack(tb).tabs.length) {
       focusZone('tabs')
@@ -1061,7 +1060,7 @@ export default function Details(props) {
     if (dir === 'up') {
       focusZone('tabs')
       if (refs.tabs) refs.tabs.select(untrack(tb).active)
-    } else if (dir === 'left' && navOnLeft()) focusNav()
+    } else if (dir === 'left') focusNav()
   }
   const onCellSelect = (cell) => {
     const it = cell.item
@@ -1770,7 +1769,7 @@ export default function Details(props) {
           focusZone('actions')
           return true
         }
-        return navOnLeft() && focusNav()
+        return focusNav()
       }}
       onBack={() => {
         if (overviewExpanded()) {

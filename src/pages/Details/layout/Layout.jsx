@@ -12,7 +12,7 @@ import ClassicRow from '../classic/Row.jsx'
 import { reviewsRow } from '../classic/sections.js'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
+import { rgba, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { cursorShown } from '../../../app/pointer.js'
 import { hex } from '../../../ui/color.js'
@@ -29,7 +29,6 @@ import {
   EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS,
   SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, railPool, seerrParts, spaced, stageLeft,
 } from '../stage/page.jsx'
-import { pageToolbar } from '../toolbar.js'
 import { treeFocus } from './treeFocus.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
@@ -78,7 +77,6 @@ const Cut = (props) => (
 
 export default function Layout(props) {
   const page = usePage()
-  const toolbar = pageToolbar(page)
   const p = props.page
   const screen = props.screen || 'details'
   const catalog = CATALOGS[screen]
@@ -141,7 +139,7 @@ export default function Layout(props) {
   // The loading skeleton laid out by the tree, a rough box for each block it always has
   const skeletonBoxes = () => {
     setPainted(false)
-    const L = stageLeft(sideNavRoom())
+    const L = stageLeft('rail')
     const tok = props.tokens
     const color = tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29'
     const sizes = { poster: (w) => [Math.min(w, POSTER_W), Math.min(w, POSTER_W) * 1.5], title: (w) => [Math.min(w, 480), 110], info: (w) => [Math.min(w, 360), 82], actions: (w) => [w, 86] }
@@ -273,7 +271,7 @@ export default function Layout(props) {
       const v = m.v
       const it = v.item
       const s = v.settings
-      const L = stageLeft(sideNavRoom(s))
+      const L = stageLeft('rail')
       const pageW = 1920 - L - PAD_END
       const present = { title: true, info: true, actions: true }
       if (placed().poster) present.poster = true
@@ -472,7 +470,7 @@ export default function Layout(props) {
   }
 
   const { focusZone, canFocus, setScroll, anchorStop, focusStop, refocusGone, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
-    m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
+    m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
     // The tree remembers where focus went, the same for an arrow press as for the Magic Remote.
     onFocused: (z) => tf.noteTreeFocus(tf.blockOf(z)),
     enterActions: () => enterPage(),
@@ -502,13 +500,10 @@ export default function Layout(props) {
   // Nothing in the tree lies that way, so Up goes to a nav along the top and Left to a sidebar. With
   // the nav at the side, Up shows the page above a step at a time, as far as the focused part stays on screen.
   const leaveTree = (direction) => {
-    if (direction === 'up' && !navOnLeft()) {
-      setScroll(0)
-      focusNav()
-    } else if (direction === 'up') {
+    if (direction === 'up') {
       const r = tf.pieceRect(zone())
       if (r) setScroll(Math.max(0, scroll() - READ_STEP, r.bottom + REVEAL_CLEARANCE - VIEW_H))
-    } else if (direction === 'left' && navOnLeft()) focusNav()
+    } else if (direction === 'left') focusNav()
     return true
   }
   const treeLeave = (direction) => tf.treeSide(direction) || leaveTree(direction)
@@ -557,7 +552,6 @@ export default function Layout(props) {
       width={1920}
       height={1080}
       alpha={painted() ? 1 : 0}
-      onFocusChanged={(has) => has && toolbar.follow(scroll())}
       onUp={() => {
         if (!lost() && handsOn()) stepUp()
         return true
@@ -749,7 +743,6 @@ export default function Layout(props) {
     paint,
     skeletonBoxes,
     setFocus: () => {
-      toolbar.follow(scroll())
       if (isPanel(zone())) {
         if (root) root.setFocus()
       } else if (zone() === 'actions' && !canFocus('actions')) {

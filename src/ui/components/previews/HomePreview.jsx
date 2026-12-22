@@ -1,20 +1,14 @@
-import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js'
-import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
+import { For, Show, createMemo, createSignal } from 'solid-js'
+import { cssShift, fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
 import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
 import { homeBackdropStyle } from '../../../utils/homeBackdropStyle.js'
-import { librariesForNav } from '../../../utils/liveTvLibrary.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
-import { seerrState } from '../../../state/seerr.js'
 import { getStore } from '../../../state/store.js'
 import { userImageUrl } from '../../images.js'
-import { navEntries } from '../nav/navEntries.js'
-import Tabline from '../nav/Tabline.jsx'
-import Atlas from '../nav/Atlas.jsx'
-import Reel from '../nav/Reel.jsx'
-import Mosaic from '../nav/Mosaic.jsx'
+import { navEntries, navVisibility } from '../nav/navEntries.js'
 import { TypeBadge } from '../home/ClassicCard.jsx'
 import RatingsRow from '../home/RatingsRow.jsx'
 import StillLabels from '../details/StillLabels.jsx'
@@ -31,19 +25,10 @@ import { COVER, borderOf, coverAt, lineCount } from './kit.js'
 // The Home previews on the 960 by 540 design screen, by [pick].kind:
 // - home: the navbar where it's set over the rows, with the backdrop Home would draw. [pick]
 //   carries railOpen, focusCard and atUiScale, and [homeRows] Home's own rows.
-// - navbar: the wizard's navbar at pick.position.
 // - rows: the rows screen with pick.modern, focusFirst and carousel (left out it follows Row Type).
 //   pick.ground draws the screen's background, which a media bar laying rows over itself doesn't.
 // - peek: Home's first row (pick.row) from pick.top down.
 // - navOnly: the navbar alone, for one of the app's own screens drawn under it.
-// The classic bar and rail are drawn here, and Tabline, Atlas, Reel and Mosaic are the real nav
-// components at the TV's size scaled by half, handed the settings being tried through their
-// preview prop.
-// shortcut: the real nav styles keep the TV's width under a UI scale being tried. Lay the navs out at a
-// given width if that should preview too.
-
-// The middle of Home's top bar, and where the rows start under it.
-const BAR_MID = 38
 const ROWS_TOP = 46
 const CLASSIC_ROWS_TOP = 30
 const RAIL_W = 72
@@ -52,29 +37,6 @@ const PANEL_ART = coverAt(0.5, 0.62)
 const PANEL_ON_BORDER = { width: 1, color: hex('#ffffff14') }
 const PANEL_OFF_BORDER = { width: 1, color: hex('#ffffff1f') }
 const PILL_BORDER = { width: 1, color: hex('#ffffff59') }
-
-// The buttons the real navbar or the rail draws for [s], as navEntries. Messages shows whenever its
-// switch is on, even on a server without any.
-const previewEntries = (s, store, rail) => {
-
-  const seerr = seerrState()
-  const libraries = store.libraries || null
-  const navLibraries = libraries ? librariesForNav(libraries) : []
-  return navEntries(
-    {
-      showGenres: s.showGenresButton !== false,
-      showFavorites: s.showFavoritesButton !== false,
-      showSeerr: !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
-      showCalendar: s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
-      navLibraries,
-      showLibraries: s.showLibrariesInToolbar !== false && (!libraries || navLibraries.length > 0),
-      showMessages: s.showServerMessagesButton === true,
-      librariesIndividually: s.showLibrariesIndividually === true && !!libraries,
-      seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
-    },
-    { side: rail },
-  )
-}
 
 // One rated sample per item and layout key, so a new layout hands each ratings row the object it
 // already has, tagged with the key its height comes back under. `next` keeps the ones this layout
@@ -100,14 +62,12 @@ export default function HomePreview(props) {
   const list = () => props.items || []
   const rows = () => (kind() === 'home' && props.homeRows && props.homeRows.length ? props.homeRows : null)
   const live = () => !!rows() || list().length > 0
-  const hasNav = () => kind() === 'home' || kind() === 'navbar' || kind() === 'navOnly'
-  const left = () => (hasNav() ? (kind() === 'navbar' ? p().position === 'left' : props.s.navbarPosition === 'left') : false)
+  const hasNav = () => kind() === 'home' || kind() === 'navOnly'
   const zoom = () => (kind() === 'home' && p().atUiScale ? Number(props.s.uiScale) || 1 : 1)
   const screenW = () => 960 / zoom()
   const screenH = () => 540 / zoom()
-  const ground = () => live() && (kind() === 'home' || kind() === 'navbar' || (kind() === 'rows' && !!p().ground))
+  const ground = () => live() && (kind() === 'home' || (kind() === 'rows' && !!p().ground))
   const modern = () => {
-    if (kind() === 'navbar') return true
     if (kind() === 'rows') return p().modern !== false
     return props.s.homeRowsStyle !== 'v1'
   }
@@ -116,16 +76,10 @@ export default function HomePreview(props) {
     if (kind() === 'rows') return !!p().focusFirst
     return false
   }
-  // The bar or sidebar style when one is picked, or '' for the classic bar or rail.
-  const styled = () => {
-    if (!hasNav()) return ''
-    const style = left() ? props.s.sidebarStyle : props.s.topNavbarStyle
-    return (left() ? ['reel', 'mosaic'] : ['tabline', 'atlas']).indexOf(style) >= 0 ? style : ''
-  }
   const entries = createMemo(() => {
-    if (!hasNav() || styled()) return []
+    if (!hasNav()) return []
     const pal = t()
-    return previewEntries(props.s, store, left()).map((e, i) => ({ k: e.key, icon: e.icon, label: e.label, color: pal.navColorForSlot(i) || pal.onSurfaceA(0.6) }))
+    return navEntries(navVisibility(store)).map((e, i) => ({ k: e.key, icon: e.icon, label: e.label, color: pal.navColorForSlot(i) || pal.onSurfaceA(0.6) }))
   })
   const clock = () => (props.s.showClock === false ? '' : formatClockTime(shiftedNow(props.s.timeOffsetHours), props.s.clockDisplay))
   const avatar = () => {
@@ -136,28 +90,10 @@ export default function HomePreview(props) {
     const u = store.user
     return u && u.Name ? u.Name.charAt(0).toUpperCase() : '?'
   }
-  // The top bar's avatar, pill and clock, all floating over the content.
-  const topBar = createMemo(() => {
-    const on = live() && hasNav() && !left() && !styled()
-    if (!on) return { on: false, pillW: 0, pillX: 0, buttons: [], clock: '' }
-    const expanded = !!props.s.navbarAlwaysExpanded
-    let x = 0
-    const buttons = entries().map((e, i) => {
-      const labelW = expanded ? textWidth(e.label, 11, 'bold') : 0
-      const w = expanded ? Math.max(35, 24 + 18 + 5 + labelW) : 35
-      if (i > 0) x += 1
-      const ix = x + (w - (18 + (expanded ? 5 + labelW : 0))) / 2
-      const out = { ...e, x: ix, label: expanded ? e.label : '', labelX: ix + 23 }
-      x += w
-      return out
-    })
-    const pillW = Math.min(700, x)
-    return { on, pillW, pillX: (screenW() - pillW) / 2, buttons, clock: clock() }
-  })
   // The rail: the user at the top, the clock's room at the bottom, the buttons centered between,
   // and a list too long for that room running off its foot.
   const rail = createMemo(() => {
-    const on = live() && left() && !styled()
+    const on = live() && hasNav()
     const open = !!p().railOpen && kind() === 'home'
     if (!on) return { on: false, open: false, buttons: [], w: 0, listY: 0, listH: 0, clockX: 0, clockY: 0, clock: '', bg: '' }
     const top = 12 + 26 + 6
@@ -174,7 +110,7 @@ export default function HomePreview(props) {
     const k = kind()
     if (k === 'peek') return { x: 0, y: p().top || 0, clipY: p().top || 0, w: screenW() }
     if (k === 'rows') return { x: 0, y: 0, clipY: 0, w: screenW() }
-    if (left()) return { x: RAIL_W, y: 24, clipY: 0, w: screenW() - RAIL_W }
+    if (hasNav()) return { x: RAIL_W, y: 24, clipY: 0, w: screenW() - RAIL_W }
     return { x: 0, y: (rows() ? rows()[0].modern : modern()) ? ROWS_TOP : CLASSIC_ROWS_TOP, clipY: 0, w: screenW() }
   })
   const lay = createMemo(() => {
@@ -242,11 +178,10 @@ export default function HomePreview(props) {
   const fallback = createMemo(() => {
     if (live()) return []
     const k = kind()
-    if (k === 'home' || k === 'navbar') return navbarFallback(left() ? 'left' : 'top', t())
+    if (k === 'home') return navbarFallback(t())
     if (k === 'rows' && p().ground) return homeRowsFallback(modern(), t())
     return []
   })
-  const navMounted = (name) => live() && styled() === name
   const text = (tx) => (
     <text
       fontFamily={fontFor(tx().text, tx().weight)}
@@ -464,54 +399,12 @@ export default function HomePreview(props) {
           </text>
         </view>
 
-        <view alpha={topBar().on ? 1 : 0}>
-          <view alpha={avatar() ? 0.85 : 0} x={24} y={BAR_MID - 16} width={32} height={32} borderRadius={16} src={avatar()} color={avatar() ? '#ffffffff' : NONE} textureOptions={COVER} />
-          <view alpha={avatar() ? 0 : 1} x={24} y={BAR_MID - 16} width={32} height={32} borderRadius={16} color="#ffffff1a">
-            <text fontFamily={semi} fontSize={12.8} x={16} mountX={0.5} y={9.6} color="#ffffffff">
-              {initial()}
-            </text>
-          </view>
-          <view x={topBar().pillX} y={BAR_MID - 17.5} width={topBar().pillW || 1} height={35} borderRadius={t().navPill.square ? 0 : 17.5} color={t().navPill.fill} border={borderOf(t().navPill.border)} clipping>
-            <view>
-              <For each={topBar().buttons}>{(pb) => <view x={pb.x} y={8.5} width={18} height={18} src={pb.icon} color={pb.color} />}</For>
-            </view>
-            <view>
-              <For each={topBar().buttons}>
-                {(pl) => (
-                  <text fontFamily={fontFor(pl.label, 'bold')} fontSize={11} lineHeight={33} x={pl.labelX} y={2.5} color={t().onSurfaceA(0.8)}>
-                    {pl.label}
-                  </text>
-                )}
-              </For>
-            </view>
-          </view>
-          <text fontFamily={semi} fontSize={14} lineHeight={33} x={screenW() - 24} mountX={1} y={BAR_MID - 15} color={t().onSurfaceA(0.8)}>
-            {topBar().clock}
-          </text>
-        </view>
-
         <view scale={0.5} pivot={0} width={1920} height={1080}>
           <view>
             <Show when={kind() === 'home' && live() && !!p().seasonal}>
               <SeasonalTheme layer="particles" on prefs={props.s} />
               <SeasonalTheme layer="follower" on prefs={props.s} held={heldCard()} />
             </Show>
-          </view>
-          <view>
-            <Switch>
-              <Match when={navMounted('tabline')}>
-                <Tabline preview={props.s} />
-              </Match>
-              <Match when={navMounted('atlas')}>
-                <Atlas preview={props.s} />
-              </Match>
-              <Match when={navMounted('reel')}>
-                <Reel preview={props.s} />
-              </Match>
-              <Match when={navMounted('mosaic')}>
-                <Mosaic preview={props.s} />
-              </Match>
-            </Switch>
           </view>
         </view>
       </view>

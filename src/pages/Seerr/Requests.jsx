@@ -7,7 +7,7 @@ import RequestsIssueRow from '../../ui/components/seerr/RequestsIssueRow.jsx'
 import SeerrIssueThread from '../../ui/components/seerr/SeerrIssueThread.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { cssShift, textReady, uiFont } from '../../ui/text.js'
-import { theme, navOnLeft, shadowColor } from '../../ui/theme.js'
+import { theme, shadowColor } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { textWidth } from '../../ui/components/seerr/look.js'
 import { GRID, ISSUE_ROW, issueRow, requestTile, splitRequester, tileHeight } from '../../ui/components/seerr/RequestsModels.js'
@@ -610,7 +610,7 @@ export default function Requests(props) {
     start()
   })
 
-  const navLeft = () => (navOnLeft() ? focusNav() : true)
+  const navLeft = () => focusNav()
   return (
     <view
       ref={root}
@@ -648,9 +648,7 @@ export default function Requests(props) {
       }}
       onUp={() => {
         const z = zone()
-        if (z === 'tabs') {
-          if (!navOnLeft()) return focusNav()
-        } else if (z === 'filters') setZone('tabs')
+        if (z === 'filters') setZone('tabs')
         else if (z === 'list') {
           const step = view() === 'requests' ? GRID.cols : 1
           if (cur() - step >= 0) setCur(cur() - step)

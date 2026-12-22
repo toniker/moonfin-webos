@@ -200,7 +200,7 @@ const STAGE_PARTS = { actions: 'actions', [OVERVIEW_ID]: 'overview', [TRACKS_ID]
 // How focus moves between a page's stops and how the page scrolls to show them. `m` is what the page
 // laid out and `refs` holds its parts under the names `parts` gives them, with its rails by slot.
 // `zone`, `scroll`, `expanded` and `seerrPart` are [get, set] pairs. Every page passes `zone`.
-// setScroll, focusStop and onBack also need `scroll` and `toolbar`, canFocus and the overview stop
+// setScroll, focusStop and onBack also need `scroll`, canFocus and the overview stop
 // need `ov`, and the Seerr stop needs `seerrPart`, so a page that leaves one out never calls those.
 export const createStopFocus = (o) => {
   const { m, refs } = o
@@ -229,7 +229,6 @@ export const createStopFocus = (o) => {
     const max = Math.max(0, (m.contentH || VIEW_H) - VIEW_H)
     const s = Math.max(0, Math.min(max, next))
     o.scroll[1](s)
-    o.toolbar.follow(s)
   }
   const anchorStop = (before) => {
     const id = zone()
@@ -289,7 +288,6 @@ export const createStopFocus = (o) => {
       o.layout()
       return true
     }
-    o.toolbar.hide(false)
     return false
   }
   // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).

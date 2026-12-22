@@ -9,7 +9,7 @@ import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
-import { navOnLeft, theme } from '../../../ui/theme.js'
+import { theme } from '../../../ui/theme.js'
 import { highMs } from '../../../ui/tier.js'
 import { hex } from '../../../ui/color.js'
 import { seerrBadgeStyle, spacedWidth, statusBanner, statusDot } from '../../../ui/components/seerr/look.js'
@@ -159,7 +159,7 @@ export default function Frost(props) {
   // The loading skeleton: the window, the toolbar and the tab bar on the stage.
   const skeletonBoxes = () => {
     setPainted(false)
-    const st = stageFor(!navOnLeft())
+    const st = stageFor(false)
     const tok = props.tokens
     const box = tok && !tok.isGlass && tok.os ? tok.os(0.14) : '#ffffff29'
     const k = st.k
@@ -201,7 +201,7 @@ export default function Frost(props) {
         platter: c.focusFill(0.32), ink: th.onButtonNormal, active: th.accent, tag: c.surface(0.97), tagInk: th.onSurface, pane: c.surface(0.9), rimInk: c.ink,
       },
     })
-    const st = stageFor(!untrack(navOnLeft))
+    const st = stageFor(false)
     setStg(st)
     setWin({ w: st.w - 72, h: st.h - 237 })
     const shown = s.detailsBackdropEnabled !== false && bag.backdropUrl
@@ -428,7 +428,7 @@ export default function Frost(props) {
     boxes = laidKeys
     const posters = m.posters.length
     ctx = {
-      tab: m.tab, tabs: m.tabs, navbarTop: !untrack(navOnLeft), hasText: Boolean(next['overview:text']), tracks: trackList.length, pills: m.pills.length,
+      tab: m.tab, tabs: m.tabs, navbarTop: false, hasText: Boolean(next['overview:text']), tracks: trackList.length, pills: m.pills.length,
       shownPill: m.shownPill, start: m.start,
       counts: { items: posters, episodes: m.seasonEpisodes.length, seasons: m.seerrSeasons.length, cast: m.cast.length, chapters: m.chapters, extras: m.extras.length, related: posters, collections: posters, seerr: posters },
     }
@@ -626,7 +626,7 @@ export default function Frost(props) {
   const onActionsEdge = (dir) => {
     if (dir === 'up') enterContent()
     else if (dir === 'down') toTabBar()
-    else if (dir === 'left' && navOnLeft()) focusNav()
+    else if (dir === 'left') focusNav()
   }
   const onAction = (actionId) => {
     // The menu's fixed layer sits in the scaled stage, so it centers and scales with it.

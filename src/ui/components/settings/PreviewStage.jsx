@@ -41,7 +41,7 @@ export default function PreviewStage(props) {
       <view scale={scale()} pivot={0} width={960} height={540}>
         <view>
           <Switch>
-            <Match when={kind() === 'home' || kind() === 'navbar' || kind() === 'rows'}>
+            <Match when={kind() === 'home' || kind() === 'rows'}>
               <HomePreview s={s()} items={items()} pick={p()} homeRows={rows()} />
             </Match>
             <Match when={kind() === 'mediaBar'}>

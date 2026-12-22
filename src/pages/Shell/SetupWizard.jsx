@@ -10,7 +10,7 @@ import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
 import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
-import { NAVBAR_STYLE_KEYS, answeredNavbarStyles, markComplete, remainingSteps, visibleSteps } from '../../utils/setupWizardGate.js'
+import { markComplete, remainingSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
 import { columnScroll, listScroll } from '../../ui/components/account/setupScroll.js'
 import { getAudioLanguageOptions, getSubtitleLanguageOptions, getSubtitleModeOptions, subtitleModeHint } from '../Settings/settingsOptions.js'
@@ -26,12 +26,8 @@ const label = (options, value, fallback) => {
   const hit = options.find((o) => o.value === value)
   return hit ? hit.label : fallback
 }
-const questionFor = (step, position) => {
+const questionFor = (step) => {
   switch (step) {
-    case 'navbar':
-      return $L('Where should navigation go?')
-    case 'navbarStyle':
-      return position === 'left' ? $L('How should the sidebar look?') : $L('How should the top bar look?')
     case 'mediaBar':
       return $L('How should the top of your Home screen look?')
     case 'homeRows':
@@ -55,7 +51,6 @@ export default function SetupWizard() {
   const s = reactive({
     ready: false,
     steps: [],
-    answeredStyles: [],
     cur: 0,
     answers: {},
     previewed: '',
@@ -79,12 +74,9 @@ export default function SetupWizard() {
     const held = s.answers[key]
     return held != null ? held : settings.get(key)
   }
-  const position = () => (selectedFor('navbarPosition') === 'left' ? 'left' : 'top')
-  // The style step comes and goes with the bar picked on the step before it. A rerun always shows it, so a
-  // settings pull during one leaves s.cur where it was.
-  const steps = createMemo(() => visibleSteps(s.steps, position(), s.answeredStyles))
+  const steps = () => s.steps
   const step = () => (s.ready ? steps()[s.cur] : '')
-  const info = () => STEP_INFO[step() === 'navbarStyle' ? NAVBAR_STYLE_KEYS[position()] : step()] || null
+  const info = () => STEP_INFO[step()] || null
   const options = createMemo(() => {
     const i = info()
     if (!i) return []
@@ -109,7 +101,7 @@ export default function SetupWizard() {
   }
   const questionLines = createMemo(() => {
     fontsIn()
-    return wrapLines(questionFor(step(), position()), 52, 'bold', 600)
+    return wrapLines(questionFor(step()), 52, 'bold', 600)
   })
   const isLast = () => s.cur >= steps().length - 1
   const header = createMemo(() => {
@@ -302,8 +294,6 @@ export default function SetupWizard() {
     })
     keepInView()
   }
-  // A settings pull during a rerun can swap the bar under the style step, so focus moves to the new bar's options.
-  createEffect(on(position, () => step() === 'navbarStyle' && landFocus(), { defer: true }))
   const completeAndLeave = async () => {
     if (leaving) return
     leaving = true
@@ -316,8 +306,6 @@ export default function SetupWizard() {
     Object.keys(s.answers).forEach((key) => {
       if (s.answers[key] != null) changes[key] = s.answers[key]
     })
-    // Only the style of the bar that was finally picked is an answer.
-    delete changes[NAVBAR_STYLE_KEYS[position() === 'left' ? 'top' : 'left']]
     // With subtitles off the language stays as it was.
     if (selectedFor('subtitleMode') === 'none') delete changes.subtitleLanguage
     if (Object.keys(changes).length) settings.update(changes)
@@ -422,14 +410,12 @@ export default function SetupWizard() {
   const shownValue = () => `opt-${shown() ? shown().value : ''}`
   const stagePick = createMemo(() => {
     if (!shown()) return null
-    if (step() === 'navbarStyle') return { kind: 'navbar', position: position() }
     return wizardPick(step(), shown().value, selectedFor('featuredBarStyle') || 'moonfin')
   })
   // The row style tried with the row types saving it would write, so the preview shows their Details.
   const stageTried = createMemo(() => {
     if (!shown()) return null
     if (step() === 'homeRows') return withRowTypesPatch(settings.all(), { homeRowsStyle: shown().value })
-    if (step() === 'navbarStyle') return { [info().settingKey]: shown().value }
     return null
   })
   // Back never leaves on the first press. It moves to Skip, so leaving is two presses.
@@ -461,7 +447,6 @@ export default function SetupWizard() {
       })
     batch(() => {
       s.steps = remaining
-      s.answeredStyles = answeredNavbarStyles()
       s.ready = true
     })
     landFocus()
@@ -596,7 +581,7 @@ export default function SetupWizard() {
               color={t().onSurface}
               letterSpacing={spacingFor(bold())}
             >
-              {questionFor(step(), position())}
+              {questionFor(step())}
             </text>
             <view width={720} height={trackH()}>
               <Index each={rows()}>

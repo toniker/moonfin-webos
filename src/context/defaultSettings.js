@@ -124,10 +124,6 @@ export const defaultSettings = {
 	studiosRowSortOrder: 'auto',
 	collectionsRowShowEpisodes: false,
 	fullScreenRows: false,
-	showGenresButton: true,
-	showFavoritesButton: true,
-	showLibrariesInToolbar: true,
-	showLibrariesIndividually: false,
 	mergeContinueWatchingNextUp: true,
 	continueWatchingDefaultAction: 'details',
 	mergeRecentRowsByType: false,
@@ -233,11 +229,6 @@ export const defaultSettings = {
 	serverSortBy: 'name',
 	exitConfirmation: true,
 	updateNotificationsEnabled: true,
-	navbarPosition: 'top',
-	// A value this app doesn't know draws classic.
-	topNavbarStyle: 'classic',
-	sidebarStyle: 'classic',
-	navbarAlwaysExpanded: false,
 	oledMode: 'off',
 	watchedIndicatorBehavior: 'always',
 	showPosterLabels: true,
@@ -338,11 +329,9 @@ export const defaultSettings = {
 	dtsPassthrough: true,
 	dtshdPassthrough: true,
 	truehdPassthrough: true,
-	showSeerrButton: true,
 	seerrShowMissingCollectionItems: true,
 	showSeerrAvailabilityBadges: true,
 	seerrBadgeStyle: 'badge',
-	showCalendarButton: true,
 	calendarStyle: 'agenda',
 	calendarWeekStart: 'locale',
 	calendarScope: 'everything',
@@ -361,7 +350,6 @@ export const defaultSettings = {
 	showNextAirDate: true,
 	// Off until asked for. An admin who wants it on for everyone can set it in the
 	// plugin's default settings.
-	showServerMessagesButton: false,
 	// Synced with no default here, so the TV doesn't stamp one over what another client set. Cast and
 	// the parental rating cap have no screen in this app. Show Technical Details reads null as off and
 	// Recommendation System as Moonfin Recommends.
@@ -377,8 +365,6 @@ export const defaultSettings = {
 	smoothScrollingChoice: null,
 	keyboardStyle: 'docked',
 	focusBorderColor: '',
-	navbarOpacity: 50,
-	navbarColor: 'gray',
 	// When the webOS WebView rejects a server's certificate (net::ERR_INSECURE_RESPONSE), this lets
 	// the bundled Node service fetch with certificate checks off. Kept on the TV, never synced.
 	allowInsecureCerts: false,

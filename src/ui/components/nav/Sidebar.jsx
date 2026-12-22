@@ -6,7 +6,7 @@ import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
-import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
+import { navVisibility, navEntries, openEntry } from './navEntries.js'
 import { navClock, navUser } from './navKit.js'
 import { textShadowCopies } from './textShadow.js'
 import { navBack } from './navBack.js'
@@ -18,7 +18,6 @@ import SidebarRow from './SidebarRow.jsx'
 // after the last row.
 const ITEM_H = 68
 const ITEM_PITCH = 74
-const LIB_H = 50
 const USER_H = 116
 const FOOTER_H = 69
 const NAV_PAD = 10
@@ -26,7 +25,6 @@ const NAV_PAD = 10
 const SOLID = 0.942857
 const GONE = {
   key: '',
-  kind: 'item',
   y: 0,
   h: ITEM_H,
   icon: '',
@@ -34,8 +32,6 @@ const GONE = {
   font: 'roboto',
   rest: '#00000000',
   active: false,
-  toggle: false,
-  badge: '',
   i: -1,
 }
 
@@ -45,31 +41,18 @@ export default function Sidebar(props) {
   const nav = { $store: store, $router: router }
   const [cur, setCur] = createSignal(1)
   const [open, setOpen] = createSignal(false)
-  const [libsOpen, setLibsOpen] = createSignal(false)
   const [scroll, setScroll] = createSignal(0)
   const rowNodes = {}
   let userNode
   const slideMs = highMs(250)
-  const turnMs = highMs(200)
 
   const t = createMemo(() => theme())
   const vis = createMemo(() => navVisibility(store))
-  const entries = createMemo(() => navEntries(vis(), { side: true }))
-  // What each row opens, in row order.
-  const rowEntries = createMemo(() => {
-    const out = []
-    entries().forEach((e) => {
-      out.push(e)
-      if (e.libraries && libsOpen()) e.libraries.forEach((lib) => out.push(lib))
-    })
-    return out
-  })
+  const entries = createMemo(() => navEntries(vis()))
   const navTop = (contentH) => {
     const avail = 1080 - USER_H - (vis().showClock ? FOOTER_H : 0) - NAV_PAD * 2
     return USER_H + NAV_PAD + Math.max(0, Math.floor((avail - contentH) / 2))
   }
-  // Every row under the user button, top to bottom, with its y on the 1080 stage. The libraries
-  // open in place under their toggle.
   const rows = createMemo(() => {
     const th = t()
     const out = []
@@ -78,7 +61,6 @@ export default function Sidebar(props) {
       const label = e.label || ''
       out.push({
         key: e.key,
-        kind: 'item',
         y: y + 3,
         h: ITEM_H,
         icon: e.icon,
@@ -86,28 +68,8 @@ export default function Sidebar(props) {
         font: fontFor(label, 'medium'),
         rest: th.navSlot(e.slot),
         active: !!e.active,
-        toggle: !!e.libraries,
-        badge: e.badge > 0 ? badgeText(e.badge) : '',
       })
       y += ITEM_PITCH
-      if (e.libraries && libsOpen()) {
-        e.libraries.forEach((lib, i) => {
-          out.push({
-            key: 'lib:' + lib.key,
-            kind: 'lib',
-            y,
-            h: LIB_H,
-            icon: '',
-            label: lib.label,
-            font: fontFor(lib.label, 'medium'),
-            rest: th.navSlot((i % 16) + 1),
-            active: false,
-            toggle: false,
-            badge: '',
-          })
-          y += LIB_H
-        })
-      }
     })
     const top = navTop(y)
     out.forEach((r, i) => {
@@ -116,8 +78,6 @@ export default function Sidebar(props) {
     })
     return out
   })
-  // Rows are kept by key, so a row that stays (the libraries opening under it) slides to its new
-  // place instead of being built again.
   const rowKeys = createMemo(() => rows().map((r) => r.key))
   const rowByKey = createMemo(() => {
     const out = {}
@@ -127,11 +87,8 @@ export default function Sidebar(props) {
   // A row on its way out can read once more before its component goes.
   const row = (k) => rowByKey()[k] || GONE
   const navClipH = () => 1080 - USER_H - (vis().showClock ? FOOTER_H : 0)
-  const contentH = () => {
-    const list = rows()
-    const last = list[list.length - 1]
-    return last ? last.y + last.h + (last.kind === 'item' ? 3 : 0) - (list[0].y - 3) : 0
-  }
+  const contentH = () => rows().length * ITEM_PITCH
+
   const maxScroll = () => Math.max(0, contentH() + NAV_PAD * 2 - navClipH())
   const railW = () => (open() ? SIDEBAR_OPEN_W : SIDEBAR_W)
   const itemW = () => railW() - NAV_PAD * 2
@@ -187,13 +144,10 @@ export default function Sidebar(props) {
       // The sidebar enters on Home, or on the item under the Magic Remote's cursor.
       setCur(pointIn >= 0 ? pointIn : 1)
       pointIn = -1
-      setLibsOpen(false)
       setOpen(true)
       keepInView()
     } else {
-      // The column keeps its scroll, held to the shorter list once the libraries fold away.
       setOpen(false)
-      setLibsOpen(false)
       setScroll(Math.min(scroll(), maxScroll()))
     }
   }
@@ -202,14 +156,7 @@ export default function Sidebar(props) {
       openEntry(nav, { action: 'account' })
       return true
     }
-    const r = rows()[cur() - 1]
-    if (!r) return true
-    if (r.toggle) {
-      setLibsOpen(!libsOpen())
-      keepInView()
-      return true
-    }
-    openEntry(nav, rowEntries()[cur() - 1])
+    openEntry(nav, entries()[cur() - 1])
     return true
   }
 
@@ -359,8 +306,6 @@ export default function Sidebar(props) {
                   open={open()}
                   fx={fx}
                   widthMs={widthMs}
-                  turnMs={turnMs}
-                  libsOpen={libsOpen()}
                 />
               )}
             </For>

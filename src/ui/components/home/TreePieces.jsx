@@ -4,7 +4,7 @@ import RatingsRow from './RatingsRow.jsx'
 import { MoonfinMeta } from './MoonfinPieces.jsx'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../text.js'
 import { textWidth } from '../details/measure.js'
-import { theme, navOnLeft, rgba } from '../../theme.js'
+import { theme, rgba } from '../../theme.js'
 import { hex } from '../../color.js'
 import * as settings from '../../../state/settings.js'
 import { api } from '../../../services/jellyfinApi.js'
@@ -116,7 +116,7 @@ export const createTreeButtons = (bar, props, slides, item, has) => {
     if (next >= 0 && next < ids().length) {
       setBtn(next)
       slides.restart()
-    } else if (d < 0 && navOnLeft()) focusNav()
+    } else if (d < 0) focusNav()
     else slides.go(d, true)
     return true
   }

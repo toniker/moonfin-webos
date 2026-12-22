@@ -14,7 +14,6 @@ import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
 import { allRowsBand, rowSettings, rowTypeId, rowTypesOf } from '../utils/homeRowTypes.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
 import { backdropFor, createBackdropFocus, createRowLooks, createRowPreview, infoBand, sameBand, shapeRows } from '../ui/components/home/rowStack.js'
-import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
 import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, noteHomeRows, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
@@ -208,8 +207,6 @@ export default function Home(props) {
       setBarTree(mediaBarTree(settings.all()))
       setFeatured(items || [])
     })
-    // Mosaic's Home tile takes its art from the bar's titles.
-    setNavFeatured(items || [])
     if (!(items && items.length) && mode() === 'bar') {
       setMode('rows')
       if (active()) focusZone()

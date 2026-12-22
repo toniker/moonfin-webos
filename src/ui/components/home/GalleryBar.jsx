@@ -6,7 +6,7 @@ import CarouselArrow from './CarouselArrow.jsx'
 import { arrowSpots } from './moonfinLayout.js'
 import GalleryGround from './GalleryGround.jsx'
 import { cssShift, fontFor, textReady, textWidth, themeSpacing, uiFont } from '../../text.js'
-import { theme, navOnLeft } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { api } from '../../../services/jellyfinApi.js'
@@ -84,7 +84,7 @@ export default function GalleryBar(props) {
     const t = theme()
     const low = perfTier() === 'low'
     return {
-      left: navOnLeft(s),
+      left: true,
       hideDesc: s.hideHomeMediaDescription === true,
       mdb: isMdblistEnabled(s, 'mediaBar'),
       bg: t.background,

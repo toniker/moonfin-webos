@@ -6,7 +6,7 @@ import { keyed } from '../library/pageKit.js'
 import { drawn } from '../shell/sprite.js'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { navOnLeft, theme } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { reactive } from '../../../state/reactive.js'
 import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
@@ -559,19 +559,18 @@ export default function CalCountdown(props) {
       color={st.pg}
       onFocusChanged={setHas}
       onLeft={key(() => {
-        const sidebar = navOnLeft(my.s)
         if (st.message) {
-          if (sidebar) focusNav()
+          focusNav()
           return
         }
         if (st.zone === 'hero') {
           if (st.heroAt > 0) st.heroAt = st.heroAt - 1
-          else if (sidebar) focusNav()
+          else focusNav()
           return
         }
         const row = my.rows[rowIndex()]
         if (row.at > 0) focusCard(row, row.at - 1)
-        else if (sidebar) focusNav()
+        else focusNav()
       })}
       onRight={key(() => {
         if (st.message) return
@@ -587,11 +586,9 @@ export default function CalCountdown(props) {
       onUp={key(() => {
         if (st.message) {
           if (st.zone === 'retry') st.zone = 'full'
-          else if (!navOnLeft(my.s)) focusNav()
           return
         }
         if (st.zone === 'hero') {
-          if (!navOnLeft(my.s)) focusNav()
           return
         }
         const i = rowIndex()

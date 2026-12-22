@@ -3,7 +3,6 @@ import { activeElement } from '@solidtv/solid'
 import * as settings from '../../../state/settings.js'
 import { normalizeSeasonalDensity, normalizeSeasonalTheme } from '../../../utils/seasonalEffects.js'
 import { perfTier } from '../../tier.js'
-import { sideNavRoom } from '../../theme.js'
 import { buildSeasonalParticles } from './seasonal/seasonalParticles.js'
 import { FOLLOWERS, HIDDEN, placeFollower } from './seasonal/followerPlacement.js'
 import { buildScene } from './seasonal/scene.js'
@@ -42,7 +41,7 @@ const readFocus = () => {
   if (zone.seasonalZone === 'nav') {
     // It lands beside the classic sidebar's tall rail and below anything else, the Reel and Mosaic
     // controls included, whose nav container has no size.
-    focus.landing = sideNavRoom() === 'rail' ? 'right' : 'below'
+    focus.landing = 'right'
     const right = typeof zone.navRight === 'function' ? zone.navRight() : zone.navRight
     if (focus.landing === 'right') focus.navRight = typeof right === 'number' ? right : rect.left + rect.width
   }

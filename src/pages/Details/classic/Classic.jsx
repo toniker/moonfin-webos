@@ -4,7 +4,7 @@ import Overview from '../../../ui/components/details/Overview.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../../ui/text.js'
-import { glowShadow, theme, sideNavRoom, navOnLeft } from '../../../ui/theme.js'
+import { glowShadow, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { backdropBlur, createBlur } from '../stage/page.jsx'
@@ -131,7 +131,7 @@ export default function Classic(props) {
   const skeletonBoxes = () => {
     const t = detailTokens()
     const box = t.isGlass ? '#ffffff29' : t.os(0.14)
-    const left = classicLeft(sideNavRoom())
+    const left = classicLeft('rail')
     const w = 1920 - 70 - left
     const infoW = w - 46 - 239
     const out = [{ k: 'bg', x: 0, y: 0, w: 1920, h: 486, r: 0, top: '#ffffff14', bottom: '#ffffff00' }]
@@ -183,7 +183,7 @@ export default function Classic(props) {
       comp._person.raw = raw
       comp._person.credits = { appearances: seerrPersonCards(raw.cast, false, s), crew: seerrPersonCards(raw.crew, true, s) }
     }
-    const left = classicLeft(sideNavRoom(s))
+    const left = classicLeft('rail')
     const contentW = 1920 - 70 - left
 
     const isPerson = it.Type === 'Person'
@@ -424,7 +424,7 @@ export default function Classic(props) {
       page.moveCard(it, dir === 'left' ? -1 : 1)
       return
     }
-    if (dir === 'left' && navOnLeft()) focusNav()
+    if (dir === 'left') focusNav()
   }
   // The entry under the one removed takes focus, or the one above when it was the last.
   const onRemove = (row, c) => {
@@ -529,7 +529,7 @@ export default function Classic(props) {
       onUp={() => move('up')}
       onDown={() => move('down')}
       onLeft={() => {
-        if (navOnLeft()) focusNav()
+        focusNav()
         return true
       }}
       onRight={() => true}

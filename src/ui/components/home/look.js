@@ -1,5 +1,5 @@
 // What Home's rows look like for the current settings, theme and platform, in pixels and colors.
-import { navOnLeft, theme, rgba } from '../../theme.js'
+import { theme, rgba } from '../../theme.js'
 import { getPlatform } from '../../../platform.js'
 import { getPerfTier } from '../../../utils/perfTier.js'
 import { homeRowSpacing } from './modernCardLayout.js'
@@ -14,8 +14,6 @@ export const homeLook = (s) => {
   const t = theme()
   const platform = getPlatform()
   const tier = getPerfTier()
-  // Home has only the sidebar's offset and the top bar's, and Reel and Mosaic take the sidebar's.
-  const left = navOnLeft(s)
   const style = s.homeRowsStyle === 'v1' ? 'classic' : s.homeRowsStyle === 'carousel' ? 'carousel' : 'modern'
   // A modern card's open speeds. The lower tiers open it at once.
   const openMs = tier === 'high' ? { extraSlow: 450, slow: 300, medium: 180, fast: 90 }[s.modernCardTransitionSpeed] || 0 : 0
@@ -23,12 +21,12 @@ export const homeLook = (s) => {
     style,
     platform,
     tier,
-    left,
+    left: true,
     // The rows scroller starts 50px in beside the sidebar, and its rows pad 60px more.
-    clipX: left ? 50 : 0,
+    clipX: 50,
     pad: 60,
-    inset: (left ? 50 : 0) + 60,
-    viewW: 1920 - (left ? 50 : 0),
+    inset: 110,
+    viewW: 1870,
     // A row clips its cards this far left of the first one. That's room for a focused card's zoom,
     // while a card scrolled past stays hidden behind the 24px gap.
     lead: 20,
