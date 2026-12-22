@@ -11,6 +11,7 @@
     "icons": "node scripts/icons.mjs",
     "check": "node scripts/checks.mjs",
     "dev": "vite",
+    "test:visual": "playwright test -c tools/visual.config.mjs",
     "test:tv:full": "MOONFIN_STREAM_CHECK=1 npm run test:tv",
     "test:tv": "MOONFIN_FLAVOR=test MOONFIN_TV_CHECK=1 npm run package:webos && node tools/validate-tv.mjs"
   },
@@ -26,6 +27,7 @@
     "solid-js": "1.9.20"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@lightningjs/msdf-generator": "1.4.0",
     "@vitejs/plugin-legacy": "8.2.4",
     "opentype.js": "2.0.0",

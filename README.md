@@ -56,7 +56,9 @@ The release in `out/Moonfin_webOS_v*.ipk` uses `org.moonfin.webos` and includes 
 
 ### Desktop snapshots
 
-Run `npx playwright install chromium --only-shell`, then `node tools/visual-login.mjs <private-password-file>` once for the snapshots account. The session stays in `~/.moonfin-visual/session.json`. Run `npm run test:visual -- --update-snapshots` to record Home and `npm run test:visual` to compare. Keep `out/visual` private; live artwork can change.
+The suite uses the SolidTV screen preferences captured on 22 December 2026, with a fixed clock and snow animation. It runs against the snapshots account without connecting to the TV.
+
+Run `npx playwright install chromium --only-shell`, export `JELLYFIN_URL` with the server's HTTPS origin, then run `node tools/visual-login.mjs <private-password-file>` once for the snapshots account. The session stays in `~/.moonfin-visual/session.json`. Run `npm run test:visual` to compare Home and Nouveau Details for the first movie by sort name. Review live artwork changes before updating `tools/visual-baselines` with `npm run test:visual -- --update-snapshots`. Keep `out/visual` private.
 
 ## TV validation
 
