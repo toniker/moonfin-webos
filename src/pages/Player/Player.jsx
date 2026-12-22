@@ -2429,7 +2429,8 @@ export default function Player(props) {
         if (stale()) return null
         at = reloadPos()
         s.buffering = true
-        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
+        const target = ((my.info && my.info.audioStreams) || []).find((x) => x.index === index)
+        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative, !!(target && target.playable) && engine.listsAudioTracks())
       })
       const settled = ask.catch(() => {}).then(() => {
         if (my.audioAsk === settled) my.audioAsk = null
@@ -2439,13 +2440,15 @@ export default function Player(props) {
       if (!info || stale()) return
       // A direct play url the element already has wouldn't load again.
       const direct = info.playMethod === playback.PlayMethod.DirectPlay
+      // Back on the file from a Jellyfin conversion, a track the TV doesn't list is asked of the server again.
+      const fromServer = direct && !notNative && !(info.mediaSource && info.mediaSource.SiloDelivery)
       const url = direct ? `${info.url}${info.url.indexOf('?') >= 0 ? '&' : '?'}_audioSwitch=${Date.now()}` : info.url
       if (info.audioStreams) s.audioCount = info.audioStreams.length
       if (info.subtitleStreams) s.subCount = info.subtitleStreams.length
       my.reloadTo = { at, gen: mine, since: Date.now() }
       await restart({ ...info, url }, at, {
         ...keptTracks(info),
-        audio: direct ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
+        audio: direct ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: !fromServer } : null,
       })
     } catch (e) {
       // A refused ask leaves the old stream playing, so the loader it put up doesn't stay over it.

@@ -19,8 +19,9 @@ const STUBS = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
         state.limit = body.MaxStreamingBitrate
+        state.direct = body.EnableDirectPlay
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
-          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, TranscodingUrl: state.transcodingUrl, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
@@ -37,7 +38,7 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
     export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
+  'services/video.js': `export const getPlayMethod = () => globalThis.__state.method || 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
@@ -145,6 +146,30 @@ await open('a', { item })
 await playback.reportStart(0)
 await playback.reportStop(1)
 assert.deepEqual(taken(), [['start', 'a'], ['stop', 'a']])
+
+// Leaving a converted track goes back to the file only for a track the TV plays, and never once the file failed.
+state.type = 'jellyfin'
+state.method = 'Transcode'
+state.streams = [{ Type: 'Video', Index: 0, Codec: 'hevc' }, { Type: 'Audio', Index: 1, Codec: 'dts' }, { Type: 'Audio', Index: 2, Codec: 'ac3' }]
+const SOURCE_URL = 'http://server/videos/m/master.m3u8'
+state.transcodingUrl = SOURCE_URL
+const convert = (extra = {}) => playback.getPlaybackInfo('movie', { maxBitrate: 1000000, audioStreamIndex: 1, ...extra })
+const directAfter = async (...args) => {
+  await playback.changeAudioStream(2, 0, ...args)
+  return state.direct
+}
+await convert()
+assert.equal(await directAfter(false, true), true)
+assert.equal(await directAfter(true, true), false)
+assert.equal(await directAfter(false, false), false)
+await convert({ enableDirectPlay: false, directPlayFailed: true })
+assert.equal(await directAfter(false, true), false)
+assert.equal(await directAfter(false, true), false)
+await playback.reportStop(0)
+taken()
+delete state.method
+delete state.streams
+delete state.transcodingUrl
 
 // A fallback from AV1 the TV refused leaves out the AV1 only profile, so the server encodes the video
 // instead of copying the AV1 into it again. Any other codec keeps it.

@@ -634,6 +634,9 @@ export const setZoom = (mode0, aspect) => {
   applyVideoGeometry()
 }
 
+// Whether this browser lists a file's audio tracks, which switching them in the player needs.
+export const listsAudioTracks = () => typeof HTMLMediaElement !== 'undefined' && 'audioTracks' in HTMLMediaElement.prototype
+
 // Switches the audio to a stream index in the player itself, without the server. True when it took.
 // The caller checks the play method and whether the set decodes the track.
 export const switchAudio = (index, streams) => {

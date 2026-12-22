@@ -917,6 +917,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
 		allowDirectStream,
+		directTried: options.directPlayFailed === true || playing?.directTried === true,
 		serverCredentials: creds
 	});
 
@@ -1331,8 +1332,14 @@ export const getNextEpisode = async (item, step = 1) => {
 };
 
 // notNative: the TV can't play the track from the original file itself.
-export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false) => {
+// `playsNatively` says the player can put this track on itself once the file is open.
+export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false, playsNatively = false) => {
 	if (!currentSession) return null;
+
+	const serverType = currentSession.serverCredentials?.serverType || jellyfinApi.getServerType();
+	// Leaving a converted track for one the TV decodes goes back to the file, unless the TV already failed to play it.
+	const backToFile = playsNatively && !notNative && serverType === 'jellyfin' &&
+		currentSession.playMethod === PlayMethod.Transcode && !currentSession.directTried;
 
 	// Direct play serves the file as it is, which always plays the default audio track whatever
 	// AudioStreamIndex says. A server remux has the same quality and honors the track choice.
@@ -1341,7 +1348,7 @@ export const changeAudioStream = async (streamIndex, currentPositionTicks, notNa
 		item: currentSessionItem(),
 		audioStreamIndex: streamIndex,
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
-		enableDirectPlay: false,
+		enableDirectPlay: backToFile,
 		audioNotNative: notNative === true
 	});
 

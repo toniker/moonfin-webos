@@ -31,8 +31,16 @@ The 72-second grid test sent 256 keys. Of those, 151 had a draw within 220 ms. R
 
 Startup now shares a settings snapshot and overlaps independent reads. Median launch went from 989 to 1074 ms and reload from 594 to 545 ms. Three trials per mode with 125 ms polling were inconclusive.
 
+## Audio, subtitles and resume
+
+Tested on the 51.4 Mbps HDR10 and 56.1 Mbps Dolby Vision titles. AC-3 track changes in Direct Play took under 1 s and selected the right native track. Embedded and external subtitles were drawn, and resume returned to within about 1 s. A 5-minute Dolby Vision run had no stalls. Panel HDR held throughout.
+
+After a DTS conversion, picking AC-3 used to stay on the server stream and had not started after 40 s. It now returns to Direct Play in 3.5 to 4.7 s. This applies only on Jellyfin, for a track the TV can decode, and only if Direct Play has not already failed for the title. If the TV does not list the track, the server is asked for it.
+
+The owner confirmed language and sync on TV speakers for English AC-3, Spanish AC-3 and DTS converted to AAC. AC-3 seemed to have less dynamic range than the converted DTS. The cause was not measured. No receiver was available, so passthrough is untested. Subtitles on the converted DTS title and saved track preferences were not checked.
+
 ## Next steps in priority order
 
-1. **Reduce HDR10 seek latency.** Repeat `hdr` on the same source. Measure playlist fetch, first segment availability and player buffering separately for startup and seeking. Preserve `videoDirect=true`, `audioDirect=false` and panel HDR10. Keep URLs, tokens and media identifiers out of reports.
-2. **Verify audio and sustained playback.** Arrange an audible check with the owner for language, sync and receiver output. Exercise explicit track changes, subtitles and resume. Try a sustained stream closer to 120 Mbps if available. The highest measured source was 68.2 Mbps and the native decoder supplied no useful dropped-frame counters.
+1. **Reduce HDR10 seek latency.** Transfer time is the largest stage. In three `hdr-stages` runs on the 68.2 Mbps source, the first segment was ready within 1.9 to 2.4 s of the seek request, but playback resumed after 7.8 to 8.7 s. The target scene runs at 80 to 90 Mbps, and its first two segments total 125 MB. The TV was on Wi-Fi and read the original file at 112 to 128 Mbps in the browser. Forcing `SegmentLength=3` in a temporary profiler copy gave seeks of 6.7, 6.9 and 10.7 s. First playback fell from 4.8 to 7.1 s to about 2.9 s, but one run stalled for 5 s after 11 s of playback. The owner confirmed the link cannot be made faster, so further gains must come from sending less data before playback resumes. Preserve `videoDirect=true`, `audioDirect=false` and panel HDR10. Keep URLs, tokens and media identifiers out of reports.
+2. **Fix sustained playback of the 68.2 Mbps DTS title.** In a 10-minute run from 20:00 it stalled about 30 times, nearly all after the first six minutes, and lost about a minute. HDR10 and video copy held. The buffer reached 0.2 s. The likely cause is scene bitrate close to the Wi-Fi rate, but server output speed during the stalls was not measured. Compare the two before choosing a lower bitrate or another delivery method. Switching to DTS mid-film took 15 to 17 s in two runs and over 40 s in a third.
 3. **Improve measurement precision.** Add an in-app timestamp for focused, authenticated home readiness. Repeat launches under comparable cache conditions. For browsing, record actual focus moves and test a larger grid that triggers texture eviction before tuning cache limits.
